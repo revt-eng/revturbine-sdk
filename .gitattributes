@@ -1,0 +1,3 @@
+# The vendored Rust schema types are generated (13 MB) and would otherwise make
+# GitHub label this repository Rust. Exclude them from the language statistics.
+server-rust/src/types.rs linguist-generated=true
