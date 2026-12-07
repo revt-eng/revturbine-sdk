@@ -47,6 +47,21 @@ also require a changelog entry.
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- **Python: an out-of-range integer `used` or Playbook limit no longer raises
+  `OverflowError` (BUG-1737).** `can` / `check_entitlement` converted
+  `context.used` and a rule's `limit_value` (and the same `resolve_limit_value`
+  path for credits/seats) with `float()` / `math.isfinite`, which raise on an
+  int beyond the IEEE-754 range (`10**400`). Cost and balance were guarded in
+  0.16.0; these two were not. A huge `used` is read as infinity (over any
+  finite limit); a huge Playbook limit is not a usable finite cap, matching
+  TypeScript `Number.isFinite`. **Proving test:**
+  `server-python/tests/entitlements/test_entitlement_check.py`
+  (`TestHugeIntegerUsedAndLimit`).
+
 ## 0.19.0
 
 Release RL-3.

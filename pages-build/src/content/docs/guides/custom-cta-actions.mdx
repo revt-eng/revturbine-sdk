@@ -41,6 +41,11 @@ what is actually charged. Pass a trusted price identifier into checkout and
 verify it server-side rather than charging an amount from a browser-rendered
 card. See [source of truth](/concepts/source-of-truth/).
 
+When the action opens a Stripe Checkout, put the RevTurbine user and account
+ids on it too (`client_reference_id`, the session `metadata`, and
+`subscription_data.metadata` or `payment_intent_data.metadata`), so the purchase
+is attributed: [What to put on Stripe](/guides/billing/#what-to-put-on-stripe).
+
 Test the resolved action type and parameters, missing-resolver behavior, a
 successful action, a rejected backend action, and price formatting for each
 currency your application supports.

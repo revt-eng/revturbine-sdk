@@ -58,6 +58,32 @@ retention figures, and no conversion can be credited to the prompt that drove
 it. Link them from day one, in your own Stripe calls. **RevTurbine never writes
 to your Stripe account**; the metadata below is yours to set.
 
+#### What to put on Stripe
+
+Put the same two keys, `revturbine_user_id` and `revturbine_account_id`, on
+every Stripe object a purchase creates. Then every event of that purchase names
+its user and account by itself, without depending on a link RevTurbine has to
+find:
+
+| Stripe object | What to set |
+|---|---|
+| The Customer, when you create it, and every customer that already exists | `metadata` with both keys |
+| Each Checkout Session | `client_reference_id` set to the user id, and `metadata` with both keys |
+| A subscription, through Checkout | `subscription_data.metadata` with both keys. Stripe copies it onto every renewal invoice, failed or recovered. |
+| A one-time payment (a credit pack, say), through Checkout | `payment_intent_data.metadata` with both keys |
+
+- **`revturbine_user_id`** is the same id your app gives the SDK as the user's
+  `id`.
+- **`revturbine_account_id`** is the same `account_id` your app reports to
+  RevTurbine. With teams or workspaces, it's the team's id. A product without
+  teams has no separate account: each user is their own account, so
+  `revturbine_account_id` is the user id, and that's the `account_id` you give
+  the SDK too.
+- **Customers who already exist** and won't check out again need a one-off
+  backfill of both keys on the Customer (`linkExistingCustomer` below).
+  Subscriptions created before you added the keys carry none of their own, so
+  their invoices resolve only through their Customer.
+
 RevTurbine looks for these three pieces of evidence for each payer:
 
 1. **Customer metadata.** `revturbine_account_id` and `revturbine_user_id`.
@@ -72,6 +98,10 @@ collects all that exist, and when they agree on one account the payer is
 linked. **When they point to two different accounts, the payer is left
 unlinked** until you correct the data. Keep the keys, the Checkout metadata and
 your customer records consistent.
+
+A `revturbine_user_id` on its own finds an account only when RevTurbine already
+knows that user's account. When it doesn't, the payer is held in a provisional
+account until it can be linked. Setting both keys avoids that.
 
 Matching a payer by email is not available: no SDK call writes a user's email
 to RevTurbine from your server yet, so there is nothing to match against. Do not
@@ -146,19 +176,59 @@ export async function startCheckout(
     success_url: 'https://app.example.com/billing/done',
   });
 }
+
+/** A one-time purchase, such as a credit pack: the payment carries the keys. */
+export async function buyCreditPack(
+  user: { id: string },
+  accountId: string,
+  stripeCustomerId: string,
+  stripePriceId: string,
+) {
+  const ids = { revturbine_account_id: accountId, revturbine_user_id: user.id };
+  return stripe.checkout.sessions.create({
+    mode: 'payment',
+    customer: stripeCustomerId,
+    line_items: [{ price: stripePriceId, quantity: 1 }],
+    client_reference_id: user.id,
+    metadata: ids, // on the session
+    payment_intent_data: { metadata: ids }, // and on the payment
+    success_url: 'https://app.example.com/billing/done',
+  });
+}
 ```
+
+In a product without teams, pass the user id as `accountId` in all of these,
+so both keys hold the user id.
 
 If you cannot pre-create the customer (a Checkout in `payment` mode, say, with
 `customer_creation: 'always'`), copy the same two keys onto the Customer from
 your `checkout.session.completed` handler with `stripe.customers.update`. The
 placement attribution bag from `checkoutMetadata()` below goes on the same
-session and subscription metadata.
+session, subscription and payment metadata.
 
 #### Use the same account id in the SDK
 
-Pass the same `account_id` to the SDK that you put in `revturbine_account_id`,
-so what the SDK reports and what Stripe bills describe the same account. Never
-use an email as the id.
+Use one account id everywhere: the `account_id` in every SDK user context,
+in the browser and on your servers, and `revturbine_account_id` on the Stripe
+customer, the Checkout Session, `subscription_data` and `payment_intent_data`.
+Then what the SDK reports and what Stripe bills describe the same account.
+Never use an email as the id.
+
+Set `account_id` explicitly, even in a product without teams, where it is the
+user id. When a context has no `account_id`, the SDK reports
+`user-fallback:<user id>`, a key that is deliberately not a real account. If
+Stripe names the account as the plain id while the SDK reports
+`user-fallback:<id>`, the user's activity and the money land under two
+different accounts, and account-level attribution does not join them.
+
+- **Browser:** `user: { id, account_id }` at init (`RevTurbineProvider`'s
+  `options`), or `identify()` / `setUserContext()`.
+- **Servers (Node, Python, Rust):** `account_id` in each `user_context` you
+  build. Build it per request or job from the owner's stored record.
+
+Keep the context current. Rebuild it from the signed-in session, never from
+request input, and call `setUserContext()` when billing state changes
+mid-session, for example after a checkout completes.
 
 ```tsx docs-check=strict
 import { useRevTurbine } from '@revturbine/sdk';
@@ -285,6 +355,9 @@ const session = await stripe.checkout.sessions.create({
   `customer.subscription.*` event carries it and every invoice snapshots it
   under `parent.subscription_details.metadata` — renewals, failed payments and
   recoveries stay attributed to the placement without a customer mapping.
+- For a one-time payment (`mode: 'payment'`), put the bag in
+  `payment_intent_data.metadata` instead of `subscription_data`, so the payment's
+  own events carry it.
 - `client_reference_id` is Stripe's own caller-side key for the session;
   RevTurbine reads it as the user id when the metadata is absent.
 
@@ -293,7 +366,10 @@ The bag's keys are `revturbine_user_id`, `revturbine_account_id`,
 `revturbine_rule_id` and `revturbine_plan_handle`. A key the SDK does not hold
 is absent rather than empty — no id is ever invented — so an unidentified user
 yields no `revturbine_user_id` and no `client_reference_id`, and a CTA that
-names no plan yields no `revturbine_plan_handle`.
+names no plan yields no `revturbine_plan_handle`. Your server knows who is
+signed in, so when the bag lacks `revturbine_user_id` or
+`revturbine_account_id`, add them from your own session: every purchase should
+carry both ([What to put on Stripe](#what-to-put-on-stripe)).
 
 <Aside type="caution" title="Customer metadata cannot be set from Checkout">
   Checkout cannot set metadata on the Stripe Customer inline. Create the

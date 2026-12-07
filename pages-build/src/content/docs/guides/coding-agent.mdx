@@ -73,6 +73,107 @@ entitlements, usage limits and upgrade prompts.
 Everything in the Playbook can change without a deploy once you move to connected mode, so a new app should never hard-code what RevTurbine decides. The validator catches a reference that would silently grant nothing. See [Runtime Modes](/guides/runtime-modes/) and [Client vs Server Enforcement](/concepts/enforcement/).
 </Aside>
 
+## Stripe checkout: name the user and account on every purchase
+
+When the app takes payments through Stripe, paste this as well, after either
+prompt above. RevTurbine attributes Stripe money to a user and an account by
+the ids your app puts on its Stripe objects, and RevTurbine never writes to
+Stripe itself, so this edit lives in the app.
+
+```text
+This app takes payments through Stripe. Make every Stripe purchase name its
+RevTurbine user and account, so RevTurbine can attribute the money.
+
+1. Find every place the app creates or updates a Stripe Customer and every
+   place it creates a Checkout Session (customers.create, customers.update,
+   checkout.sessions.create).
+2. Work out the two ids. revturbine_user_id is the same id the app gives the
+   RevTurbine SDK as user.id. revturbine_account_id is the account_id the app
+   reports to RevTurbine: the team or workspace id, or, in an app without
+   teams, the user id again (each user is their own account).
+3. Set account_id in every RevTurbine SDK user context to that same account
+   id: in the browser (user: { id, account_id } at init, or identify /
+   setUserContext) and in every server-side user_context. Set it explicitly,
+   even when it equals the user id; a context without it reports a
+   user-fallback:<user id> account that never joins the Stripe account. Build
+   the context from the signed-in session (on servers, per request or job from
+   the owner's stored record), never from request input, and call
+   setUserContext when billing state changes mid-session.
+4. On each Customer, set metadata with both keys when it's created.
+5. On each Checkout Session, set client_reference_id to the user id and
+   metadata with both keys. Also set subscription_data.metadata with both keys
+   for a subscription, and payment_intent_data.metadata with both keys for a
+   one-time payment such as a credit pack.
+6. Customers that already exist won't get the keys from new code. Write a
+   one-off backfill script that sets both keys on each existing customer, show
+   it to me, and don't run it until I say so.
+7. Add ids only: don't change prices, amounts, modes or any other part of
+   the checkout. Then explain the diff.
+```
+
+Why each key and what RevTurbine reads: [What to put on Stripe](/guides/billing/#what-to-put-on-stripe).
+
+## Check the complete connected lifecycle
+
+A user context is only as good as its last update. Run this check once the app
+is in connected mode with Stripe, and again before launch. It catches a common
+failure: a user changes plan in the Stripe billing portal, the app's webhook
+ignores the event, and nothing reveals the stale plan until something
+unrelated, such as a credit grant, does.
+
+```text
+Run this checklist against the app's codebase. For each item, show where it
+happens (file and line), fix it where it's missing, and report what you
+changed and what you couldn't verify.
+
+1. Identity: one id each, everywhere.
+   - The SDK user id is the app's stable user id, taken from the signed-in
+     session, never from request input.
+   - account_id is set explicitly in every SDK context, browser and server:
+     the user id in a product without teams, otherwise the team id. The SDK
+     must never be left to report a user-fallback: key.
+   - The same two ids appear as revturbine_user_id and revturbine_account_id
+     in the Stripe metadata.
+2. Checkout. Every checkout or payment creation path sets
+   client_reference_id, the session metadata, subscription_data.metadata for
+   subscriptions and payment_intent_data.metadata for one-time purchases.
+   Every customer creation path sets the customer metadata, and existing
+   customers are backfilled.
+3. Plan. The context's plan comes from the subscription's Stripe price id,
+   matched against the Playbook's plan_variations[].stripe_price_id. A
+   mapping by product key or name is only a fallback, for test mode and
+   unlisted prices. Monthly, annual and legacy prices all resolve. Free users
+   get the free plan explicitly.
+4. Lifecycle events update the context. Each of these must reach the user
+   context: mid-session in the browser through setUserContext (or a fresh
+   identify), and in server contexts on their next build. List where each one
+   happens in the code:
+   - first checkout;
+   - upgrade, downgrade or interval change, including through the Stripe
+     billing portal, where the subscription id stays the same;
+   - a scheduled change taking effect;
+   - renewal;
+   - payment failure, past_due and recovery;
+   - cancellation, at period end and immediately;
+   - trial start and end;
+   - one-time purchases and credit packs;
+   - refunds.
+   Flag any event the app's webhook ignores (customer.subscription.updated,
+   for example) that would leave the context stale.
+5. Server-side contexts (workers, API routes) are built per request or job
+   from the owner's stored record, with the same user id, account id and plan
+   source as the browser.
+6. Sign-out and a user switch replace the context. No previous user's facts
+   carry over to the next.
+7. Verify in Stripe test mode: a checkout, a plan change, a cancellation and a
+   renewal. After each, confirm that the context's user_id, account_id and
+   plan_handle agree with the Stripe objects' metadata. Test-mode price ids
+   differ from live ones, so in test mode the fallback mapping is what
+   resolves the plan.
+```
+
+Background: [What to put on Stripe](/guides/billing/#what-to-put-on-stripe), [Visitor, user, and account identity](/guides/identity-lifecycle/) and [Client sessions](/guides/client-sessions/).
+
 ## Automate the config loop with the CLI
 
 Everything RevTurbine decides lives in the Playbook, and the CLI (`@revturbine/cli`, command `revturbine`) manages the Playbook lifecycle from the terminal — so a customer's own agent can enhance monetization on a cadence with deterministic guardrails. Anything you can do in the dashboard, you can do through the CLI.
