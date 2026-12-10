@@ -145,6 +145,8 @@ interface PlacementOutput {
   };
   content: Record<string, unknown>; // toast duration is in seconds
   cta_path?: Record<string, unknown>;
+  // Each button carries its own authored settings.
+  ctas?: ReadonlyArray<{ config?: Record<string, string> }>;
   promotion?: Record<string, unknown>;
   rule_id: string;
   decision_id: string;
@@ -245,7 +247,9 @@ Every placement carries a `cta_path` — the action its button triggers. Its `ty
 Earlier versions renamed `open_checkout` to `open_checkout_modal` and `view_plans` to `navigate_to_plans` before delivery. Those two legacy names still work as registrations — a resolver under either one runs for the authored CTA — but they are deprecated: the SDK logs a one-time warning. Register `open_checkout` and `view_plans` instead.
 :::
 
-The SDK never navigates, opens checkout, or calls your backend on its own. On click it looks up a resolver for `cta_path.type` and calls it with the authored `cta_path` record (`plan_handle`, `promotion_id`, `placement_handle`, `url`, plus any custom params). If no resolver is registered, it tracks the click and calls the slot's `onCtaClick` fallback — nothing else happens. `snooze` has a built-in resolver; everything else needs one from you.
+On click, the SDK calls the registered resolver with the action path and the clicked button's context. For checkout, `path.plan_handle` identifies the target plan. Read the button's authored string settings from `context.config`, including any `fit`, `billing_period`, or `promotion_id` setting. A decision exposes the same settings on each `output.ctas[index].config`. The renderer supplies an empty map for older decisions. Your app can use the settings to present choices, and the shopper's selection determines the price at checkout.
+
+If no resolver is registered, the SDK tracks the click and calls the slot's `onCtaClick` fallback. `snooze` has a built-in resolver.
 
 Register resolvers once, at init, keyed by action type:
 
@@ -256,7 +260,7 @@ Register resolvers once, at init, keyed by action type:
     user: { id: 'user_123' }, // required in every mode
     uiPathResolvers: {
       view_plans: () => router.push('/pricing'),
-      open_checkout: (path) => openCheckout(path.plan_handle, path.promotion_id),
+      open_checkout: (path, context) => openCheckout(path.plan_handle, context?.config?.promotion_id),
       open_rt_placement: async (path) => {
         if (typeof path.placement_handle !== 'string') return;
         const next = await rt.getPlacement({ placementHandle: path.placement_handle });

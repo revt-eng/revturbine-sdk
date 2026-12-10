@@ -309,7 +309,7 @@ describe('hosted CDN Playbook delivery', () => {
   );
 
   it.each([false, true])(
-    'rejects expired inline and fetched manifests with signature verification=%s, then falls back',
+    'rejects expired manifests and preserves configured signature trust=%s',
     async (verifySignatures) => {
       const now = Date.UTC(2026, 7, 30, 12);
       vi.spyOn(Date, 'now').mockReturnValue(now);
@@ -333,9 +333,16 @@ describe('hosted CDN Playbook delivery', () => {
         requests,
       }));
 
-      expect((await sdk({ trustedManifestKeys }).checkEntitlement('generations')).allowed).toBe(true);
-      expect(requests.some(({ url }) => url.endsWith('/api/sdk/config'))).toBe(true);
+      const client = sdk({ trustedManifestKeys });
+      expect((await client.checkEntitlement('generations')).allowed).toBe(!verifySignatures);
+      expect(requests.some(({ url }) => url.endsWith('/api/sdk/config'))).toBe(!verifySignatures);
       expect(requests.some(({ url }) => url.includes('/api/bundles/'))).toBe(false);
+      if (verifySignatures) {
+        await expect(client.whenEnvironmentAdmitted()).rejects.toMatchObject({
+          code: 'environment_manifest_trust_failed',
+        });
+      }
+      client.dispose();
     },
   );
 

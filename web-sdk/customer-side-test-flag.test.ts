@@ -12,6 +12,7 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineInitOptions } from './customer-side';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 
 type FetchCall = { url: string; init: RequestInit };
 let calls: FetchCall[];
@@ -36,8 +37,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function makeSdk(over: Partial<RevTurbineInitOptions> = {}): RevTurbineCustomerSdk {
-  return new RevTurbineCustomerSdk({
+function makeSdk(over: Partial<RevTurbineInitOptions> = {}): Promise<RevTurbineCustomerSdk> {
+  return admittedSdk({
     user: { id: 'u_test' },
     tenantId: 'tenant_abc',
     apiKey: 'sk_secret_key',
@@ -66,7 +67,7 @@ async function interactionRow(sdk: RevTurbineCustomerSdk): Promise<Record<string
 
 describe('init({ test: true }) — clickstream (plan 164)', () => {
   it('stamps test: true on every /api/track wire row', async () => {
-    const sdk = makeSdk({ test: true });
+    const sdk = await makeSdk({ test: true });
     await sdk.capture('feature_used', { plan: 'pro' });
     await sdk.capture('cta_clicked', {});
     await sdk.flushEvents();
@@ -77,7 +78,7 @@ describe('init({ test: true }) — clickstream (plan 164)', () => {
   });
 
   it('omits the test key entirely when the option is absent (wire unchanged)', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.capture('feature_used', {});
     await sdk.flushEvents();
 
@@ -87,7 +88,7 @@ describe('init({ test: true }) — clickstream (plan 164)', () => {
   });
 
   it('treats test: false the same as absent — no key on the wire', async () => {
-    const sdk = makeSdk({ test: false });
+    const sdk = await makeSdk({ test: false });
     await sdk.capture('feature_used', {});
     await sdk.flushEvents();
 
@@ -97,7 +98,7 @@ describe('init({ test: true }) — clickstream (plan 164)', () => {
 
 describe('init({ test: true }) — treatment interactions (plan 164)', () => {
   it('stamps test: true on the placement_interaction wire row', async () => {
-    const sdk = makeSdk({ test: true });
+    const sdk = await makeSdk({ test: true });
     await sdk.trackTreatmentInteraction({
       userId: 'u-1',
       placementId: 'pl-1',
@@ -109,7 +110,7 @@ describe('init({ test: true }) — treatment interactions (plan 164)', () => {
   });
 
   it('omits the test key when the option is absent', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.trackTreatmentInteraction({
       userId: 'u-1',
       placementId: 'pl-1',

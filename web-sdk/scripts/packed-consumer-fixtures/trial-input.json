@@ -1,0 +1,60 @@
+{
+  "records": [
+    {
+      "id": "ti_active",
+      "tenant_id": "tenant_parity",
+      "created_at": "2026-01-08T12:00:00Z",
+      "updated_at": "2026-01-08T12:00:00Z",
+      "customer_id": "cust_parity",
+      "rule_id": "ftr_pro_14d",
+      "rule_type": "free_trial",
+      "plan_id": "pro",
+      "status": "active",
+      "started_at": "2026-01-08T12:00:00Z",
+      "expires_at": "2026-01-22T12:00:00Z",
+      "converted_at": null,
+      "cancelled_at": null,
+      "metadata": {}
+    }
+  ],
+  "nowIso": "2026-01-15T12:00:00Z",
+  "tenantId": "tenant_parity",
+  "userId": "user_trials",
+  "playbook": {
+    "artifact_type": "playbook",
+    "format_version": "1.0.0",
+    "playbook_handle": "default",
+    "playbook_version_id": "pbv_trial_status",
+    "tenant_id": "tenant_parity",
+    "environment_id": "production",
+    "project_id": "project_parity",
+    "plans": [
+      {
+        "unique_handle": "pro",
+        "name": "Pro",
+        "tier_position": 1,
+        "sort_order": 0
+      }
+    ],
+    "entitlements": [],
+    "entitlement_rules": [],
+    "segments": [],
+    "content_ui_paths": [],
+    "free_trial_rules": [
+      {
+        "id": "ftr_pro_14d",
+        "name": "Pro 14d",
+        "handle": "pro_14d",
+        "plan_id": "pro",
+        "duration_days": 14,
+        "grace_period_days": 0,
+        "require_payment_method": false,
+        "auto_convert": true,
+        "limit_per_customer": 1,
+        "is_active": true,
+        "metadata": {}
+      }
+    ],
+    "reverse_trial_rules": []
+  }
+}

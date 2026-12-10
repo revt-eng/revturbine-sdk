@@ -21,7 +21,7 @@ The sandbox preview is generated as virtual files for Sandpack:
 - `/pages/<scenario-id>.tsx` — one page per scenario (thin wrappers)
 - `/scenarios.ts` — scenario catalog
 - `/demoUsers.ts` — user presets
-- `/playbook.json` — exported config source for local mode
+- `/playbook.json` — Playbook source for local mode
 
 ## Scenario Page Contract
 
@@ -93,7 +93,7 @@ const options = {
 
 - Scenario catalog: `revturbine-sdk-internal/pages-build/src/sandpack/scenarios.ts`
 - User presets: `revturbine-sdk-internal/pages-build/src/sandpack/demoUsers.ts`
-- Exported config copy source:
+- Playbook copy source:
   - `revturbine-sdk-internal/pages-build/src/sandpack/example-playbook.json`
 
 ## Run
@@ -109,7 +109,7 @@ Then open the local Vite URL and navigate scenario pages from the index.
 ### CTA arrays in local demos
 
 The modal and banner examples use the built-in surface renderer, which displays
-up to five resolved `ctas` with their own paths, roles and emphasis in 0.18.0.
+up to five resolved `ctas` with their own paths, roles and emphasis since 0.18.0.
 Existing `uiPathResolvers` registrations continue to dispatch by the clicked path
 and may read the optional second context argument (`index`, `role`, `kind`).
 Legacy two-label outputs remain renderable; no demo data migration is required.

@@ -24,6 +24,7 @@ The option names are fixed, and they are not interchangeable:
 |---|---|---|
 | `publicKey` | the browser | Your ingest key (`rtk_…`, type `public`). Safe to ship in a bundle. |
 | `apiKey` | headless server initialization and `RevTurbineServer` | Your server key (`rtk_…`, type `server`). Secret. Never in a browser bundle, never a `NEXT_PUBLIC_` variable. |
+| `environmentId` | anywhere | Selects the environment for connected delivery and events. With a local Playbook, its declared environment wins. An explicit mismatch warns in development and production. A scoped key used for a different connected environment fails initialization with `environment_key_mismatch`. |
 | `localRuntime.playbook` | anywhere | The Playbook you load yourself (`revturbine.playbook.json`). |
 | `clientSession` | the browser | A function that returns a short-lived session token from **your** server. See [Client sessions](/guides/client-sessions/). |
 
@@ -61,6 +62,13 @@ their plans map onto this is on [Connect your existing users](/getting-started/e
   id, or rejects, you get the same `user_id_required` error and the SDK stays
   disabled. Keep the promise stable (memoise it, like `options`); an
   `identify()` call while it is pending wins.
+
+Connected asynchronous `initRevTurbine()` waits for that promise and the first
+eligible environment admission before returning a session. Resolve identity
+independently of awaiting init; resolving it through the returned session would
+wait indefinitely. Local-only init and synchronous SDK construction return
+their disabled, pending instance immediately. React unmount and SDK disposal
+cancel pending admission.
 
 <Aside type="caution" title="Upgrading from 0.12">
 Before 0.13.0 `user` was optional, and an SDK without one evaluated against a

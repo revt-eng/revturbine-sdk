@@ -31,6 +31,7 @@ from revturbine.core.decisions.types import (
 )
 from revturbine.core.entitlements.entitlement_check import (
     _cost_exceeds_limit,
+    _to_double,
     context_balance,
     derive_result_from_rule_type_fields,
     evaluate_cost_limit,
@@ -295,7 +296,7 @@ class DecisionEngine:
                     return with_rule_handle(
                         derive_result_from_rule_type_fields(
                             type_fields,
-                            float(ctx_used) if ctx_used is not None else 0.0,
+                            _to_double(ctx_used) if ctx_used is not None else 0.0,
                             matched.get("effective_allowance"),
                             context_balance(context),
                             None if context is None else context.get("cost"),

@@ -106,7 +106,7 @@ def normalize_placement_output(
     }
     if is_record(data.get("promotion")):
         result["promotion"] = data["promotion"]
-    from revturbine.core.cta_resolution import project_compatibility, resolve_ctas
+    from revturbine.core.cta_resolution import copy_cta_config, project_compatibility, resolve_ctas
 
     raw_ctas = data.get("ctas")
     if isinstance(raw_ctas, list) and raw_ctas:
@@ -117,6 +117,7 @@ def normalize_placement_output(
             normalized = {
                 "label": cta["label"] if isinstance(cta.get("label"), str) else "",
                 "path": cta["path"] if is_record(cta.get("path")) else {},
+                "config": copy_cta_config(cta.get("config")),
                 "role_overridden": cta.get("role_overridden") is True,
                 "emphasis": cta.get("emphasis")
                 if cta.get("emphasis") in ("primary", "secondary", "link")

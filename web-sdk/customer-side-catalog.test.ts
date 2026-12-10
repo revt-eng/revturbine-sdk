@@ -103,3 +103,31 @@ describe('Plan 161 catalog eligibility and price tokens', () => {
     });
   });
 });
+
+it('evaluates plans and add-ons over the portable file’s selected price links', async () => {
+  const original = config();
+  const portable = {
+    ...original, environment_id: 'production',
+    plan_variations: original.plan_variations?.map(row => ({ ...row, stripe_price_id: 'price_live_' + row.handle })),
+    addon_variations: original.addon_variations?.map(row => ({ ...row, stripe_price_id: 'price_live_' + row.handle })),
+    environments: { sandbox: { price_links: {
+      plan_variations: [{ handle: 'pro_startup', stripe_price_id: 'price_sandbox_pro' }],
+      addon_variations: [{ handle: 'support_default', stripe_price_id: 'price_sandbox_support' }],
+    } } },
+  };
+  const instance = new RevTurbineCustomerSdk({
+    tenantId: 'tenant_catalog', environmentId: 'sandbox', runtimeMode: 'local_only',
+    localRuntime: { playbook: portable }, analytics: false, anonymousTelemetry: false,
+    contextPolicy: { inferUser: false, inferPage: false, routerAutoTrack: false },
+    user: { id: 'user_1', plan_handle: 'free', custom: { stage: 'startup' } },
+  });
+  try {
+    const plans = await instance.getEligiblePlans();
+    const addons = await instance.getEligibleAddons();
+    const view = instance.getPlaybook();
+    const chosenPlan = plans.find(plan => plan.handle === 'pro')?.variationHandle;
+    expect(view?.plan_variations?.find(row => row.handle === chosenPlan)?.stripe_price_id).toBe('price_sandbox_pro');
+    expect(view?.addon_variations?.find(row => row.handle === addons[0]?.variationHandle)?.stripe_price_id).toBe('price_sandbox_support');
+    expect(view?.plan_variations?.find(row => row.handle === 'pro_default')?.stripe_price_id).toBeNull();
+  } finally { instance.dispose(); }
+});

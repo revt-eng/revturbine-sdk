@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineInitOptions } from './customer-side';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 
 type FetchCall = { url: string; init: RequestInit };
 let calls: FetchCall[];
@@ -32,8 +33,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function makeSdk(over: Partial<RevTurbineInitOptions> = {}): RevTurbineCustomerSdk {
-  return new RevTurbineCustomerSdk({
+function makeSdk(over: Partial<RevTurbineInitOptions> = {}): Promise<RevTurbineCustomerSdk> {
+  return admittedSdk({
     user: { id: 'u_test' },
     tenantId: 'tenant_abc',
     apiKey: 'sk',
@@ -56,7 +57,7 @@ function eventNames(): string[] {
 
 describe('rt.gate active sequence', () => {
   it('allowed: emits gate_attempted → gate_allowed and RUNS the action', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     vi.spyOn(sdk, 'checkEntitlement').mockResolvedValue({ status: 'allowed', allowed: true } as never);
     const fn = vi.fn().mockResolvedValue('exported');
 
@@ -70,7 +71,7 @@ describe('rt.gate active sequence', () => {
   });
 
   it('denied: emits gate_attempted → gate_denied and does NOT run the action', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     vi.spyOn(sdk, 'checkEntitlement').mockResolvedValue({ status: 'denied', allowed: false, reason: 'no_plan' } as never);
     const fn = vi.fn();
 

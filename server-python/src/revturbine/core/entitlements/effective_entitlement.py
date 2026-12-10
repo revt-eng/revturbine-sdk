@@ -149,7 +149,10 @@ def _finite(value: Any) -> float | int | None:
     not a JSON number, so it never counts."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    return value if math.isfinite(value) else None
+    try:
+        return value if math.isfinite(value) else None
+    except OverflowError:
+        return None
 
 
 def _from_mirrored(value: Any) -> dict[str, Any] | None:

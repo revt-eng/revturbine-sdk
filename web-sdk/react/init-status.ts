@@ -27,6 +27,7 @@
 export type RevTurbineInitPhase =
   | 'construct'
   | 'identify'
+  | 'environment'
   | 'theme'
   | 'placements'
   | 'bootstrap';
@@ -47,6 +48,8 @@ export interface RevTurbineInitStatus {
   readonly phase?: RevTurbineInitPhase;
   /** The underlying error message, unmodified. Absent while healthy. */
   readonly message?: string;
+  /** Original typed initialization error, also passed to the provider's onError callback. */
+  readonly cause?: Error;
   /** What to actually change, in the caller's own code. Absent while healthy. */
   readonly remediation?: string;
 }
@@ -135,6 +138,7 @@ export function initStatusForError(
     ok: false,
     phase,
     message,
+    ...(error instanceof Error ? { cause: error } : {}),
     remediation: remediationFor(message),
   });
 }

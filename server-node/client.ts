@@ -282,6 +282,7 @@ export class RevTurbineServer {
     // @revturbine-graph source:revturbine-sdk-internal:server-node/client.ts#createClientSession
     const response = await this.apiCall(requestId, '/api/sdk/client-sessions', {
       subject: input.subject,
+      environment_id: input.environmentId,
       surface: input.surface,
       capabilities: input.capabilities ?? ['context:read'],
     });

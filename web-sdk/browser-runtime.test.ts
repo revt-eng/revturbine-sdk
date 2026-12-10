@@ -6,6 +6,21 @@ import type { RevTurbineConfig } from '@revt-eng/schema';
 import { createStaticProviders, InMemoryStorage } from '@revt-eng/core';
 import { BrowserRuntime } from './browser-runtime';
 
+describe('BrowserRuntime caller environment intent', () => {
+  it.each([undefined, '', '  ', 'staging', 'production'])('preserves the stamped environment for caller %j', (environmentId) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const config = createTestConfig({ environment_id: 'staging' });
+      const runtime = new BrowserRuntime({
+        tenantId: 'tenant_test', userId: 'user_1', environmentId,
+        playbook: config, providers: createStaticProviders({ config, planHandle: 'starter' }), autoHydrate: false,
+      });
+      expect(Reflect.get(runtime, 'playbook')).toMatchObject({ environment_id: 'staging' });
+      expect(warn.mock.calls.filter(([message]) => String(message).includes('declares environment_id'))).toHaveLength(environmentId === 'production' ? 1 : 0);
+    } finally { warn.mockRestore(); }
+  });
+});
+
 /* ================================================================== */
 /*  Fixtures                                                           */
 /* ================================================================== */

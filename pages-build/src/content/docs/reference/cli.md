@@ -66,6 +66,39 @@ not launch it. `-t`/`--tenant-id` selects the destination but does not grant
 permission to a tenant your credential cannot access. Do not confuse an SDK
 public key with a CLI login credential.
 
+## Environments and price links
+
+```bash
+revturbine environments list --json
+revturbine environments create sandbox --label Sandbox
+revturbine environments price-links get sandbox --json
+revturbine environments price-links set sandbox ./price-links.json
+revturbine ingest-keys mint --environment sandbox --origin https://app.example.com
+```
+
+Review the complete settings before running `price-links set`. It replaces the environment’s grouped price links immediately and removes omitted links. Save the new key when `ingest-keys mint` prints its one-time value.
+
+For `plans` and `plan-variations` list/get, specify `--environment production` or a named handle and exactly one shared Playbook source with `--live`, `--draft`, or `--release <id>`. Named environments support catalog reads. Catalog creates and analytics commands retain their production scope. For customer account and user reads, omitting the optional environment selects production.
+
+```bash
+revturbine plans list --environment sandbox --live --all --json
+revturbine plan-variations get pro_monthly --environment sandbox --draft --json
+```
+
+## Downloading environment settings
+
+Use `--environment` to include a sandbox’s price links alongside a shared Playbook version.
+
+```bash
+revturbine download --live --environment sandbox --save ./sandbox.playbook.json
+```
+
+A plain download omits the optional `environments` section. If you upload a
+file containing that section where environment price settings are enabled,
+the named settings take effect immediately. Review its environment names and
+price links before uploading. Changes to the shared Playbook still follow the
+normal draft and launch process.
+
 ## Evaluate without confusing it with the application
 
 `evaluate` fetches the selected Playbook and runs the engine locally; RevTurbine
@@ -114,7 +147,8 @@ your repository pins.
 | `generate types` | Generate typed Playbook handle objects and literal unions |
 | `analytics catalog`, `templates`, `views`, `view` | Inspect the hosted Semantic Catalog and accessible analytics views |
 | `analytics create`, `preview`, `query` | Save, validate, preview, or run canonical analytics-view documents |
-| `ingest-keys create`, `list`, `revoke` | Manage public SDK telemetry keys; creation prints the secret once |
+| `environments list`, `create`, `price-links get`, `price-links set` | List or create environments and read or replace their grouped price links |
+| `ingest-keys create` (alias `mint`), `list`, `revoke` | Manage public SDK telemetry keys; creation prints the secret once |
 
 Read commands support `--json` where documented. Results go to stdout and
 diagnostics go to stderr, so scripts can consume output safely.

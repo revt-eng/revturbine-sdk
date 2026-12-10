@@ -7,10 +7,10 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-The Rust SDK is a **headless *server* library**: it decides entitlements and
-placements **in-process**, with no network call and no persistence beyond
-memory. Your service holds the user context and a `Playbook` snapshot and
-passes both to the SDK; the SDK decides locally.
+The Rust SDK evaluates entitlements and placements in your server process using
+a Playbook snapshot and user context. Each decision uses local data.
+With the `connected-delivery` feature, the `ConnectedDelivery` adapter can retrieve and refresh the Playbook for a selected environment. See
+[Connected delivery](/guides/environments/#backend-user-context).
 
 It is the same decision core as the TypeScript SDK's headless `LocalRuntime`
 and the [Python SDK](/getting-started/python/), exposed as a small public type.
@@ -163,9 +163,7 @@ Playbook can silently over-grant, so construction refuses it rather than guessin
 
 ## Runtime model
 
-Unlike the TypeScript SDK (which has `revturbine_server` / `custom_endpoints` /
-`local_only` runtime modes), the Rust SDK is **local-only by design**. There is
-no runtime-mode switch and no network path:
+The local evaluator takes a Playbook snapshot and user context from your application. Enable the `connected-delivery` crate feature and use `ConnectedDelivery` to load or refresh a Playbook for a named environment. Decisions still run locally. See [Test a Playbook in a named environment](/guides/environments/#backend-user-context).
 
 | | Rust `RevTurbineCustomerSdk` |
 |---|---|
@@ -177,8 +175,7 @@ no runtime-mode switch and no network path:
 
 ## Refreshing the Playbook
 
-The `Playbook` is a snapshot exported from the RevTurbine control plane. The
-SDK never fetches or caches it — your service owns its lifecycle:
+When you supply the `Playbook` directly, your service owns its refresh lifecycle:
 
 1. Fetch/export the latest `Playbook` JSON (on boot, on a timer, or on a
    webhook from the control plane).
@@ -201,13 +198,11 @@ the same user context — not only the same pre-resolved traits.
 
 ## Non-goals
 
-The Rust SDK is the headless server decision core only. The following are
-**intentionally not ported** — they are browser/full-SDK concerns with no
-server equivalent:
+The following features are outside the server evaluator's scope.
 
 - UI components, hooks, and theming (no Rust equivalent).
 - Browser storage, `localStorage` theme persistence, `window.RevTurbine`.
-- HTTP-backed / dual-mode dispatch — the Rust crate is local-only.
+- Remote decision evaluation. Connected delivery retrieves the Playbook and decisions run locally.
 - `identify`, `dismiss` / `snooze` / `convert`, treatment-interaction
   tracking, `capture`, `bootstrap_placement_decisions`, decision-cache and
   interaction-state hydration.
@@ -225,3 +220,5 @@ contract itself needs to change, it changes in all three ports together.
 
 This is what lets you gate in Rust and render in TypeScript and trust they
 decided the same thing.
+
+For environment-scoped delivery, sandbox price links and staging setup, see [Test a Playbook in a named environment](../../guides/environments/).

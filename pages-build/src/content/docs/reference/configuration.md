@@ -27,6 +27,24 @@ In `revturbine_server` and `custom_endpoints` modes the browser needs `publicKey
 | `endpointOverrides` | `Partial<RevTurbineEndpointOverrides>` | — | Route the SDK's non-decision calls through your own endpoints (`custom_endpoints` mode) |
 | `configProvider` | `RevTurbineConfigProvider` | — | Custom provider for the Playbook; implement `getPlaybook()` |
 | `localRuntime` | `RevTurbineLocalRuntimeOptions` | — | Local mode configuration |
+| `environmentId` | `string` | From the key or local Playbook | Selects the environment for connected delivery. A local Playbook retains its declared environment. See [Environment selection](#environment-selection). |
+| `playbook` | `'draft' \| 'launched'` | `'launched'` | Selects the source for connected Playbook delivery. |
+
+### Environment selection
+
+With a RevTurbine public or server key valid for production, omit `environmentId` to use production. To use a sandbox named `staging` in the same tenant, set `environmentId: 'staging'` with that same key. The key keeps its existing permissions. A client session created for staging stays in staging.
+
+With a key restricted to a named sandbox, omit the selector to use that sandbox. Selecting a different environment returns `environment_key_mismatch`. Playbook reads, optional context enrichment and events use the verified environment.
+
+Connected asynchronous initialization waits for authenticated Playbook delivery. A delayed `user` promise must resolve independently of awaiting initialization. Delivery refusal rejects initialization with `RevTurbineEnvironmentError`; inspect its `code` for the reason. In React, use `onError` or `initStatus.cause` to show your application's fallback. Optional context enrichment can fail without invalidating an already admitted Playbook.
+
+An explicit local Playbook retains precedence over connected delivery. In `local_only` mode, omitting `environmentId` uses the artifact's environment; an explicit mismatch produces a warning and the artifact's declared environment wins. Local artifacts and hydrated data cannot establish a connected key's authority. Connected initialization verifies delivery again rather than trusting a persisted decision from an earlier session.
+
+### Testing a draft
+
+Where draft delivery is enabled, pass `playbook: 'draft'`, a named non-production `environmentId`, and a key restricted to that environment. For a browser or React app, use a public key configured for the app's origin. Keep a private server key on your backend. Omitting `playbook` selects launched content.
+
+After `const session = await initRevTurbine(options)`, call `session.sdk.getPlaybookDeliveryInfo()` to read the selected source, version and SHA-256. If no draft is open, the source is `{ kind: 'released', reason: 'no_active_draft' }`. Call `await session.sdk.refreshPlaybook()` to load current content after changing the draft. If the current draft is invalid, the refresh rejects with `draft_invalid` and its validation findings. The SDK withdraws the previous content until a valid refresh succeeds. A bundled local Playbook uses the existing `localRuntime.playbook` option.
 
 ### Provider Configuration
 
@@ -42,6 +60,21 @@ In `revturbine_server` and `custom_endpoints` modes the browser needs `publicKey
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `uiPathResolvers` | `RevTurbineUiPathResolverMap` | — | Map of CTA action types to resolver functions |
+| `checkoutSelection` | `RevTurbineCheckoutSelectionResolver` | — | Returns the actual selected plan or add-on variation for a checkout CTA, or `undefined` while the shopper is choosing. |
+
+Before invoking a checkout resolver, the SDK checks the exact selection returned by `checkoutSelection`. A selected paid Stripe variation with no price binding in a non-production Playbook calls your `onCtaClick(path, reason)` fallback with `reason.code === 'price_not_bound_in_environment'`. The resolver is not invoked. Bound prices, free purchases and other payment providers keep their existing behavior. An absent or ambiguous selection continues to your chooser; the SDK never picks the first variation or infers one from a plan handle.
+
+```ts
+import type { RevTurbineCheckoutSelectionResolver } from '@revturbine/sdk';
+
+// Update this when the shopper actually chooses a catalog variation.
+let selected: { planHandle: string; variationHandle: string } | undefined;
+const checkoutSelection: RevTurbineCheckoutSelectionResolver = () => selected
+  ? { kind: 'plan', ...selected }
+  : undefined;
+```
+
+Pass `checkoutSelection` to initialization. React placement components forward the typed refusal as the optional second argument of `onCtaClick`. For a custom headless UI, call `session.sdk.dispatchCtaClick(path, context, registry, fallback)` so the same check runs before the registered resolver. If your chooser selects a variation after the CTA click, check `session.sdk.getCheckoutUnavailableReason(selection)` immediately before starting checkout and handle a returned reason in your application.
 
 ### Branding
 
@@ -275,3 +308,5 @@ interface RevTurbineStorage {
 
 - [Runtime Modes](/guides/runtime-modes/) — mode comparison and migration
 - [Error Codes Reference](/reference/errors/) — error handling options
+
+For environment-scoped delivery, sandbox price links and staging setup, see [Test a Playbook in a named environment](../../guides/environments/).

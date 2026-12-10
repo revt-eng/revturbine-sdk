@@ -26,6 +26,7 @@ import { RevTurbineConfigSchema, validateEventPayload } from '@revt-eng/schema';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineInitOptions } from './customer-side';
 import { PlacementController } from './controllers';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 
 interface CapturedPost {
   url: string;
@@ -91,8 +92,8 @@ const BASE_OPTIONS = {
 } satisfies Partial<RevTurbineInitOptions>;
 
 /** A headless SDK with no decision in scope — the pre-282 caller's shape. */
-function headlessSdk(): RevTurbineCustomerSdk {
-  return new RevTurbineCustomerSdk({ ...BASE_OPTIONS, user: { id: USER } });
+function headlessSdk(): Promise<RevTurbineCustomerSdk> {
+  return admittedSdk({ ...BASE_OPTIONS, user: { id: USER } });
 }
 
 function upgradeOutput(): PlacementOutput {
@@ -137,8 +138,8 @@ function seedSlot(sdk: RevTurbineCustomerSdk): RevTurbineCustomerSdk {
  * slugs, the way a hosted context does. Not `local_only` — that mode sends
  * nothing, and the wire body is what these tests assert.
  */
-function hostedSdk(): RevTurbineCustomerSdk {
-  return seedSlot(new RevTurbineCustomerSdk({
+async function hostedSdk(): Promise<RevTurbineCustomerSdk> {
+  return seedSlot(await admittedSdk({
     ...BASE_OPTIONS,
     user: { id: USER, plan_handle: 'free' },
     domainProviders: [{
@@ -176,7 +177,7 @@ afterEach(() => {
 
 describe('given explicitly, the decision context reaches the wire', () => {
   it('sends decision_id, segment_handles and segment_ids, and the body still parses against the scaffold contract', async () => {
-    await headlessSdk().trackTreatmentInteraction(interaction({
+    await (await headlessSdk()).trackTreatmentInteraction(interaction({
       decisionId: 'dec_1',
       segmentHandles: ['seg_a', 'seg_b'],
       segmentIds: [MINTED_ID],
@@ -194,7 +195,7 @@ describe('given explicitly, the decision context reaches the wire', () => {
   });
 
   it('the contract keeps segment_handles, so ingest sees the join key', async () => {
-    await headlessSdk().trackTreatmentInteraction(interaction({ segmentHandles: ['seg_a'] }));
+    await (await headlessSdk()).trackTreatmentInteraction(interaction({ segmentHandles: ['seg_a'] }));
     await settle();
 
     const verdict = validateEventPayload('placement_interaction', sentInteraction());
@@ -202,7 +203,7 @@ describe('given explicitly, the decision context reaches the wire', () => {
   });
 
   it('sends segment_handles: [] as the real observation it is', async () => {
-    await headlessSdk().trackTreatmentInteraction(interaction({ decisionId: 'dec_1', segmentHandles: [] }));
+    await (await headlessSdk()).trackTreatmentInteraction(interaction({ decisionId: 'dec_1', segmentHandles: [] }));
     await settle();
 
     const body = sentInteraction();
@@ -212,7 +213,7 @@ describe('given explicitly, the decision context reaches the wire', () => {
   });
 
   it('honours the plan-144 metadata.decision_id convention, and lets the explicit field win', async () => {
-    const sdk = headlessSdk();
+    const sdk = await headlessSdk();
     await sdk.trackTreatmentInteraction(interaction({ metadata: { decision_id: 'dec_meta' } }));
     await settle();
     expect(sentInteraction().decision_id).toBe('dec_meta');
@@ -224,7 +225,7 @@ describe('given explicitly, the decision context reaches the wire', () => {
   });
 
   it('carries the explicit decision_id on the clickstream placement_interaction too', async () => {
-    const sdk = headlessSdk();
+    const sdk = await headlessSdk();
     const spy = vi.spyOn(sdk, 'emitPlatformEvent').mockResolvedValue(undefined);
     await sdk.trackTreatmentInteraction(interaction({ decisionId: 'dec_1' }));
 
@@ -235,7 +236,7 @@ describe('given explicitly, the decision context reaches the wire', () => {
 
 describe('not given, with no decision in scope, the row is the pre-282 row', () => {
   it('sends none of the three keys — absent, never null or empty', async () => {
-    await headlessSdk().trackTreatmentInteraction(interaction());
+    await (await headlessSdk()).trackTreatmentInteraction(interaction());
     await settle();
 
     const body = sentInteraction();
@@ -246,7 +247,7 @@ describe('not given, with no decision in scope, the row is the pre-282 row', () 
   });
 
   it('sends none for a payloadId this SDK never decided', async () => {
-    await headlessSdk().trackTreatmentInteraction(interaction({ payloadId: 'out_unknown' }));
+    await (await headlessSdk()).trackTreatmentInteraction(interaction({ payloadId: 'out_unknown' }));
     await settle();
 
     const body = sentInteraction();
@@ -258,7 +259,7 @@ describe('not given, with no decision in scope, the row is the pre-282 row', () 
 
 describe('for an output this SDK decided, the index fills what the caller did not give', () => {
   it('a headless click naming the output carries the decision, the handle set, and — apart from it — the hosted minted ids', async () => {
-    const sdk = hostedSdk();
+    const sdk = await hostedSdk();
     const decision = await sdk.getPlacementDecision({ placementId: SLOT, userId: USER });
     posts = [];
 
@@ -275,7 +276,7 @@ describe('for an output this SDK decided, the index fills what the caller did no
   });
 
   it('the React controller’s click carries them the same way', async () => {
-    const sdk = hostedSdk();
+    const sdk = await hostedSdk();
     const controller = new PlacementController(sdk, { surfaceSlot: { id: SLOT, name: SLOT }, userId: USER });
     (controller as unknown as { _placementId: string })._placementId = SLOT;
     await controller.load();
@@ -293,7 +294,7 @@ describe('for an output this SDK decided, the index fills what the caller did no
   });
 
   it('an output-addressed convert() carries them too', async () => {
-    const sdk = hostedSdk();
+    const sdk = await hostedSdk();
     const decision = await sdk.getPlacementDecision({ placementId: SLOT, userId: USER });
     posts = [];
 
@@ -308,7 +309,7 @@ describe('for an output this SDK decided, the index fills what the caller did no
   });
 
   it('an explicit value still wins over the index', async () => {
-    const sdk = hostedSdk();
+    const sdk = await hostedSdk();
     const decision = await sdk.getPlacementDecision({ placementId: SLOT, userId: USER });
     posts = [];
 
@@ -339,7 +340,7 @@ describe('segments are handles: local mode carries the evaluated handle set and 
   const ANCHOR = 'dim_anchor_0001';
 
   /** A Playbook whose one segment matches `custom.region = 'eu'`; the SDK evaluates it, the test never does. */
-  function playbookSdk(over: Partial<RevTurbineInitOptions> = {}): RevTurbineCustomerSdk {
+  async function playbookSdk(over: Partial<RevTurbineInitOptions> = {}): Promise<RevTurbineCustomerSdk> {
     const playbook = RevTurbineConfigSchema.parse({
       version: '1.0.0',
       exported_at: '2026-09-29T00:00:00Z',
@@ -356,8 +357,9 @@ describe('segments are handles: local mode carries the evaluated handle set and 
         predicates: [{ field: 'region', operator: 'eq', value: 'eu' }],
       }],
     });
-    return seedSlot(new RevTurbineCustomerSdk({
+    return seedSlot(await admittedSdk({
       ...BASE_OPTIONS,
+      user: { id: USER },
       ...over,
       localRuntime: { playbook, resolvers: resolvers(upgradeOutput()) },
     }));
@@ -374,7 +376,7 @@ describe('segments are handles: local mode carries the evaluated handle set and 
   };
 
   it('(1) local mode: the row carries segment_handles with the evaluated handle and NO segment_ids key', async () => {
-    const sdk = playbookSdk();
+    const sdk = await playbookSdk();
     await sdk.identify(USER, { plan_handle: 'free', custom: { region: 'eu' } });
     const decision = await sdk.getPlacementDecision({ placementId: SLOT, userId: USER });
     const effective = [...effectiveHandles(sdk)];
@@ -393,7 +395,7 @@ describe('segments are handles: local mode carries the evaluated handle set and 
   });
 
   it('in local mode the checkout_started envelope’s legacy segment_ids stamp is that same handle set', async () => {
-    const sdk = playbookSdk();
+    const sdk = await playbookSdk();
     await sdk.identify(USER, { plan_handle: 'free', custom: { region: 'eu' } });
     const decision = await sdk.getPlacementDecision({ placementId: SLOT, userId: USER });
     posts = [];
@@ -413,7 +415,7 @@ describe('segments are handles: local mode carries the evaluated handle set and 
   });
 
   it('a user the segment does not match carries the effective set without the handle, still no segment_ids', async () => {
-    const sdk = playbookSdk();
+    const sdk = await playbookSdk();
     await sdk.identify(USER, { plan_handle: 'free', custom: { region: 'us' } });
     const decision = await sdk.getPlacementDecision({ placementId: SLOT, userId: USER });
     const effective = [...effectiveHandles(sdk)];
@@ -429,7 +431,7 @@ describe('segments are handles: local mode carries the evaluated handle set and 
   });
 
   it('(2) a hosted-resolved context adds its slugs to segment_handles and its minted ids to segment_ids only', async () => {
-    const sdk = playbookSdk({
+    const sdk = await playbookSdk({
       domainProviders: [{
         domain: 'segments',
         resolve: () => ({ segmentIds: [MINTED_ID], segmentSlugs: ['hosted_vip'] }),

@@ -69,6 +69,17 @@ def _normalize_cta_path(cta: Any) -> dict[str, Any]:
     return {"type": raw_path, **config}
 
 
+def copy_cta_config(config: Any) -> dict[str, str]:
+    """A resolved CTA's ``config``: the authored config's string entries, or ``{}``.
+
+    Mirrors ``copyCtaConfig`` in @revt-eng/core (0.1.564), which the TS runtime
+    applies to every resolved and normalized CTA.
+    """
+    if not is_record(config):
+        return {}
+    return {key: value for key, value in config.items() if isinstance(value, str)}
+
+
 def _read_authored(raw: Any) -> dict[str, Any] | None:
     if not isinstance(raw, dict) or not isinstance(raw.get("label"), str):
         return None
@@ -127,6 +138,7 @@ def resolve_ctas(
         resolved = {
             "label": cta["label"],
             "path": _normalize_cta_path(cta),
+            "config": copy_cta_config(cta.get("config")),
             "role_overridden": bool(cta.get("role") and cta["role"] != inherited),
             "emphasis": emphasis,
         }

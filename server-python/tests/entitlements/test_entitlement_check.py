@@ -248,6 +248,76 @@ class TestCostRule:
         assert len(caught) == 1 and issubclass(caught[0].category, RuntimeWarning)
 
 
+class TestHugeIntegerUsedAndLimit:
+    """BUG-1737: an int beyond the IEEE-754 range must not raise OverflowError
+    on ``used`` or a Playbook limit. Cost and balance were fixed in 0.16.0;
+    these two conversions were not.
+    """
+
+    HUGE = 10**400
+
+    def test_out_of_range_used_does_not_raise(self) -> None:
+        cfg = _cfg(
+            [_rule("u", {"kind": "usage_limit", "limit_value": 10, "enforcement": "hard_block"})]
+        )
+        r = _derive(cfg, "u", context={"used": self.HUGE})
+        assert r is not None
+        assert r["allowed"] is False
+        assert r["reason"] == "usage_limit_reached"
+        assert r["remaining"] == 0
+
+    def test_out_of_range_negative_used_does_not_raise(self) -> None:
+        cfg = _cfg(
+            [_rule("u", {"kind": "usage_limit", "limit_value": 10, "enforcement": "hard_block"})]
+        )
+        r = _derive(cfg, "u", context={"used": -self.HUGE})
+        assert r is not None
+        assert r["allowed"] is True
+
+    def test_out_of_range_playbook_limit_does_not_raise(self) -> None:
+        cfg = _cfg(
+            [
+                _rule(
+                    "u",
+                    {
+                        "kind": "usage_limit",
+                        "limit_value": self.HUGE,
+                        "enforcement": "hard_block",
+                    },
+                )
+            ]
+        )
+        r = _derive(cfg, "u", context={"used": 1})
+        assert r is not None
+        assert r["allowed"] is True
+        assert "limit" not in r
+
+    def test_resolve_limit_value_treats_overflow_as_unusable(self) -> None:
+        from revturbine.core.entitlements.unlimited import resolve_limit_value
+
+        assert resolve_limit_value(self.HUGE) is None
+        assert resolve_limit_value(-self.HUGE) is None
+        assert resolve_limit_value(10) == 10.0
+        assert resolve_limit_value(999_999) == float("inf")
+
+    def test_out_of_range_credits_allowance_does_not_raise(self) -> None:
+        cfg = _cfg(
+            [
+                _rule(
+                    "c",
+                    {
+                        "kind": "credits",
+                        "allowance_value": self.HUGE,
+                        "enforcement": "hard_block",
+                    },
+                )
+            ]
+        )
+        r = _derive(cfg, "c", context={"used": 1})
+        assert r is not None
+        assert r["allowed"] is True
+
+
 class TestWinningRuleHandle:
     """BL-0062 (analytics worksheet gap G3) — the §2.6.5 selection must NAME
     its winner, not merely return its outcome.

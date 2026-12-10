@@ -2,6 +2,8 @@ import {
   type Playbook,
   type RevTurbineConfig,
 } from '@revt-eng/schema';
+import { projectLocalEnvironment } from './local-environment-prices';
+import { normalizeEnvironmentId } from './environment';
 import { isDevelopmentBuild } from './build-mode';
 import { assertPlaybookExtensionsSupported, assertPlaybookPayloadReadable } from '@revt-eng/core/bundle';
 
@@ -51,13 +53,11 @@ export type UnvalidatedConfigArtifact =
 /**
  * The target (tenant + environment) the SDK was initialized against.
  *
- * These are the **authority** on which tenant a runtime decides for. An
- * artifact's own `tenant_id` / `environment_id` are a *guard*: they exist so the
- * CLI can refuse to upload a config to the wrong tenant while setting up demo
- * environments, and they are not a runtime input (plan 233 REQ-2, Kent 2026-09-10).
- *
- * A disagreement between the two warns and proceeds on these values — it never
- * fails init. See {@link normalizeConfigArtifactOrThrow}.
+ * An explicit tenant wins over the artifact's tenant. For local evaluation,
+ * a plain artifact keeps its stamped environment. A portable file with environment
+ * settings selects the configured environment, defaulting to production.
+ * An explicit disagreement warns without preventing initialization. Defaulted
+ * placeholders do not represent a caller choice and do not warn.
  *
  * @public
  */
@@ -76,18 +76,40 @@ export interface ConfigTargetDefaults {
    * it does not warn (ST-1447, BUG-825).
    */
   tenantIdDefaulted?: boolean;
-  /** Environment the SDK was initialized with. Wins over the artifact's `environment_id`. */
+  /** Normalized environment fallback, used when the artifact has no environment stamp. */
   environmentId: string;
+  /**
+   * True when the environment fallback came from omitted or blank input.
+   * Undefined or false means an explicit caller choice, including production.
+   * A stamped artifact keeps precedence in either case.
+   */
+  environmentIdDefaulted?: boolean;
 }
 
 /**
- * @deprecated Renamed to {@link ConfigTargetDefaults} in plan 233 — these values
- * are no longer "legacy defaults" applied only to pre-stamping artifacts; they
- * are the authoritative target for every artifact shape. Kept as an alias so the
- * already-shipped export keeps resolving.
+ * @deprecated Use {@link ConfigTargetDefaults}. The alias retains the same
+ * tenant precedence, local artifact environment precedence and provenance flags.
  * @public
  */
 export type LegacyConfigTargetDefaults = ConfigTargetDefaults;
+
+const environmentMismatchWarnings = new WeakMap<ConfigTargetDefaults, Set<string>>();
+
+function environmentWarningContext(defaults: ConfigTargetDefaults): Set<string> {
+  let warnings = environmentMismatchWarnings.get(defaults);
+  if (!warnings) {
+    warnings = new Set<string>();
+    environmentMismatchWarnings.set(defaults, warnings);
+  }
+  return warnings;
+}
+
+/** Retain one normalization warning context when a verified delivery changes the tenant. @internal */
+export function configTargetDefaultsWithTenant(defaults: ConfigTargetDefaults, tenantId: string | undefined): ConfigTargetDefaults {
+  const delivered = { ...defaults, tenantId };
+  environmentMismatchWarnings.set(delivered, environmentWarningContext(defaults));
+  return delivered;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> { // sdk-ok: boundary-parse
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -171,21 +193,8 @@ function optionalHeaderFieldsAreValid(value: Record<string, unknown>): boolean {
 }
 
 /**
- * Resolve one target field, with the init option as the authority.
- *
- * Plan 233 REQ-2. The previous rule was the inverse — the artifact won, and the
- * init option was a fallback applied only to legacy artifacts
- * (`canonical ? undefined : legacyTargetDefaults?.tenantId`). That combination
- * killed every integration that served a canonical Playbook and passed the
- * tenant at init: the artifact had no `tenant_id` to win with, and the option
- * was withheld because the artifact was canonical, so init threw. The provider
- * logged it and rendered children anyway, so the SDK simply never started.
- *
- * The artifact's value is now a *guard*, not an input: when the two disagree we
- * warn (naming both, so the mismatch is actionable) and proceed on the init
- * option. A mismatch never fails init — a config uploaded to the wrong tenant is
- * a CLI-time concern, and refusing to start is a worse outcome at runtime than
- * deciding against the tenant the host explicitly asked for.
+ * Resolve the tenant against explicit init authority and the environment
+ * against the local artifact stamp. Diagnostics preserve both precedence rules.
  */
 function resolveTarget(
   artifactValue: unknown, // sdk-ok: boundary-parse
@@ -193,21 +202,27 @@ function resolveTarget(
   field: 'tenant_id' | 'environment_id',
   source: string,
   initValueDefaulted = false,
+  warningContext?: ConfigTargetDefaults,
 ): string | undefined {
   const fromArtifact = typeof artifactValue === 'string' && artifactValue.length > 0
     ? artifactValue
     : undefined;
 
-  // `environment_id` is deliberately NOT inverted. Callers route it through
-  // `normalizeEnvironmentId`, which substitutes 'production' whenever the host
-  // omitted it — so by the time it reaches here an explicit environment and a
-  // defaulted one are indistinguishable, and treating it as authoritative would
-  // silently rewrite a Playbook stamped `staging` to `production` for every
-  // integration that never passed one. It stays a fallback, which is what
-  // `normalizeEnvironmentId` documents it as ("used to normalize an unstamped
-  // legacy Playbook"). Warning on an environment mismatch needs the caller to
-  // carry explicitness down; that is tracked separately, not assumed here.
-  if (field === 'environment_id') return fromArtifact ?? initValue;
+  if (field === 'environment_id') {
+    if (initValue && fromArtifact && initValue !== fromArtifact && !initValueDefaulted) {
+      const pair = JSON.stringify([initValue, fromArtifact]);
+      const warnings = warningContext ? environmentWarningContext(warningContext) : undefined;
+      if (!warnings?.has(pair)) {
+        warnings?.add(pair);
+        console.warn(
+          `[RevTurbine] ${source} declares environment_id "${fromArtifact}" but the SDK was explicitly initialized with `
+            + `"${initValue}". Keeping artifact environment "${fromArtifact}" for local evaluation. `
+            + `Re-export the Playbook for "${initValue}", or correct environmentId at init.`,
+        );
+      }
+    }
+    return fromArtifact ?? initValue;
+  }
 
   if (initValue && fromArtifact && initValue !== fromArtifact && !initValueDefaulted) {
     console.warn(
@@ -268,11 +283,15 @@ export function normalizeConfigArtifactOrThrow(
     source,
     targetDefaults?.tenantIdDefaulted === true,
   );
+  const prepared = Object.prototype.hasOwnProperty.call(raw, 'environments')
+    ? projectLocalEnvironment(raw, normalizeEnvironmentId(targetDefaults?.environmentId)) : raw;
   const environmentId = resolveTarget(
-    raw.environment_id,
+    prepared.environment_id,
     targetDefaults?.environmentId,
     'environment_id',
     source,
+    targetDefaults?.environmentIdDefaulted === true,
+    targetDefaults,
   );
   if (!tenantId) {
     throw new Error(
@@ -298,7 +317,7 @@ export function normalizeConfigArtifactOrThrow(
     version: _legacyVersion,
     change_set_id: legacyPlaybookVersionId,
     ...withoutLegacyHeader
-  } = raw;
+  } = prepared;
   const playbookVersionId = canonical
     ? raw.playbook_version_id ?? null
     : legacyPlaybookVersionId ?? null;
@@ -332,4 +351,12 @@ export function configArtifactForRuntime(
   targetDefaults?: ConfigTargetDefaults,
 ): RevTurbineConfig | undefined {
   return normalizeConfigArtifactOrThrow(raw, source, targetDefaults);
+}
+
+/** An authenticated delivery cannot acquire local-file authority from transient settings. */
+export function deliveredConfigForRuntime(raw: unknown, source: string, targetDefaults: ConfigTargetDefaults) { // sdk-ok: boundary-parse
+  if (isRecord(raw) && Object.prototype.hasOwnProperty.call(raw, 'environments')) {
+    throw new Error('A delivered Playbook cannot contain local environment settings.');
+  }
+  return configArtifactForRuntime(raw, source, targetDefaults);
 }

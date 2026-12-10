@@ -1,5 +1,7 @@
 // BUG-711 consumer fixture — the Node server / headless entry, React-free.
 // Compiled against the PACKED public package by check-packed-consumer.mjs.
+import type { PublicModelCompatibility } from './public-models.js';
+export type PublicModels = PublicModelCompatibility;
 import {
   RevTurbineServer,
   RevTurbineClientSessionError,

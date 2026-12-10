@@ -28,8 +28,7 @@ and neither involves pasting API keys:
   finishes provisioning, the account is linked automatically.
 
 <Aside type="note">
-RevTurbine never asks for a Stripe secret key. If an integration guide tells you
-to paste one, it isn't describing RevTurbine.
+Production uses Stripe Connect. When setting up a sandbox environment, use its scoped Stripe credential in that environment's settings. Keep it on the backend.
 </Aside>
 
 Once connected, plan variations link to Stripe prices (`stripe_price_id`), the
@@ -164,15 +163,18 @@ export async function startCheckout(
   accountId: string,
   stripeCustomerId: string,
   stripePriceId: string,
+  mode: 'subscription' | 'payment' = 'subscription',
 ) {
   const ids = { revturbine_account_id: accountId, revturbine_user_id: user.id };
   return stripe.checkout.sessions.create({
-    mode: 'subscription',
+    mode,
     customer: stripeCustomerId, // created above, with the metadata
     line_items: [{ price: stripePriceId, quantity: 1 }],
     client_reference_id: user.id,
     metadata: ids, // on the session
-    subscription_data: { metadata: ids }, // and on the subscription
+    ...(mode === 'subscription'
+      ? { subscription_data: { metadata: ids } }
+      : { payment_intent_data: { metadata: ids } }),
     success_url: 'https://app.example.com/billing/done',
   });
 }
@@ -200,6 +202,9 @@ export async function buyCreditPack(
 In a product without teams, pass the user id as `accountId` in all of these,
 so both keys hold the user id.
 
+For a one-time purchase such as a credit pack, pass `'payment'`. Both identity
+keys must reach the PaymentIntent through `payment_intent_data.metadata`.
+
 If you cannot pre-create the customer (a Checkout in `payment` mode, say, with
 `customer_creation: 'always'`), copy the same two keys onto the Customer from
 your `checkout.session.completed` handler with `stripe.customers.update`. The
@@ -209,10 +214,11 @@ session, subscription and payment metadata.
 #### Use the same account id in the SDK
 
 Use one account id everywhere: the `account_id` in every SDK user context,
-in the browser and on your servers, and `revturbine_account_id` on the Stripe
-customer, the Checkout Session, `subscription_data` and `payment_intent_data`.
-Then what the SDK reports and what Stripe bills describe the same account.
-Never use an email as the id.
+in the browser and on your servers. On the Stripe customer, the Checkout
+Session, `subscription_data` and `payment_intent_data`, set both
+`revturbine_account_id` (that `account_id`) and `revturbine_user_id` (the
+user's id). Then what the SDK reports and what Stripe bills describe the same
+account. Never use an email as the id.
 
 Set `account_id` explicitly, even in a product without teams, where it is the
 user id. When a context has no `account_id`, the SDK reports
@@ -382,3 +388,5 @@ carry both ([What to put on Stripe](#what-to-put-on-stripe)).
   either way; the Customer copy is what makes later, checkout-less billing
   events resolvable without a customer mapping.
 </Aside>
+
+For environment-scoped delivery, sandbox price links and staging setup, see [Test a Playbook in a named environment](../../guides/environments/).

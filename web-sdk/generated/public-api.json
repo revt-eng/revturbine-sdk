@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "count": 89,
+  "count": 95,
   "exports": [
     {
       "name": "AccessDeniedPlaceholder",
@@ -36,7 +36,7 @@
       "name": "ConfigTargetDefaults",
       "kind": "interface",
       "file": "web-sdk/config-artifact.ts",
-      "signature": "export interface ConfigTargetDefaults { tenantId?: string; tenantIdDefaulted?: boolean; environmentId: string; }"
+      "signature": "export interface ConfigTargetDefaults { tenantId?: string; tenantIdDefaulted?: boolean; environmentId: string; environmentIdDefaulted?: boolean; }"
     },
     {
       "name": "createHttpSdkTelemetryProvider",
@@ -141,6 +141,18 @@
       "signature": "export interface RevTurbineAuthoredSlotRef { slotId: string; placementId: string; category?: string; }"
     },
     {
+      "name": "RevTurbineCheckoutSelection",
+      "kind": "type",
+      "file": "web-sdk/checkout-availability.ts",
+      "signature": "export type RevTurbineCheckoutSelection = | { kind: 'plan'; planHandle: string; variationHandle: string } | { kind: 'addon'; addonHandle: string; variationHandle: string }"
+    },
+    {
+      "name": "RevTurbineCheckoutUnavailableError",
+      "kind": "class",
+      "file": "web-sdk/checkout-availability.ts",
+      "signature": "export class RevTurbineCheckoutUnavailableError extends Error"
+    },
+    {
       "name": "RevTurbineColorScheme",
       "kind": "type",
       "file": "web-sdk/theme/defaults.ts",
@@ -183,6 +195,12 @@
       "signature": "async dismiss(outputId: string): Promise<void>"
     },
     {
+      "name": "RevTurbineCustomerSdk.dispatchCtaClick",
+      "kind": "method",
+      "file": "web-sdk/customer-side.ts",
+      "signature": "dispatchCtaClick( uiPath: PlacementUiPath, context: CtaResolverContext, resolvers: CtaResolverRegistry = getDefaultCtaResolverRegistry(), fallback?: CtaFallback, ): boolean"
+    },
+    {
       "name": "RevTurbineCustomerSdk.emitPlatformEvent",
       "kind": "method",
       "file": "web-sdk/customer-side.ts",
@@ -223,6 +241,12 @@
       "kind": "method",
       "file": "web-sdk/customer-side.ts",
       "signature": "getBranding(): ResolvedBranding"
+    },
+    {
+      "name": "RevTurbineCustomerSdk.getCheckoutUnavailableReason",
+      "kind": "method",
+      "file": "web-sdk/customer-side.ts",
+      "signature": "getCheckoutUnavailableReason(selection?: RevTurbineCheckoutSelection): RevTurbineCheckoutUnavailableError | undefined"
     },
     {
       "name": "RevTurbineCustomerSdk.getEffectiveUserContext",
@@ -405,22 +429,28 @@
       "signature": "async validateUiPathResolvers( options: RevTurbineUiPathResolverValidationOptions ="
     },
     {
+      "name": "RevTurbineEnvironmentError",
+      "kind": "class",
+      "file": "web-sdk/delivery-environment.ts",
+      "signature": "export class RevTurbineEnvironmentError extends Error"
+    },
+    {
       "name": "RevTurbineHeldUserContext",
       "kind": "type",
       "file": "web-sdk/customer-side.ts",
-      "signature": "export type RevTurbineHeldUserContext = Omit<UserContext, 'entitlements'> & { entitlements: Record<string, MirroredEntitlement>; }"
+      "signature": "export type RevTurbineHeldUserContext = Omit<SdkUserContextSnapshot, 'entitlements'> & { entitlements: Record<string, MirroredEntitlement>; }"
     },
     {
       "name": "RevTurbineInitPhase",
       "kind": "type",
       "file": "web-sdk/react/init-status.ts",
-      "signature": "export type RevTurbineInitPhase = | 'construct' | 'identify' | 'theme' | 'placements' | 'bootstrap'"
+      "signature": "export type RevTurbineInitPhase = | 'construct' | 'identify' | 'environment' | 'theme' | 'placements' | 'bootstrap'"
     },
     {
       "name": "RevTurbineInitStatus",
       "kind": "interface",
       "file": "web-sdk/react/init-status.ts",
-      "signature": "export interface RevTurbineInitStatus { readonly ok: boolean; readonly phase?: RevTurbineInitPhase; readonly message?: string; readonly remediation?: string; }"
+      "signature": "export interface RevTurbineInitStatus { readonly ok: boolean; readonly phase?: RevTurbineInitPhase; readonly message?: string; readonly cause?: Error; readonly remediation?: string; }"
     },
     {
       "name": "RevTurbineInitUser",
@@ -433,6 +463,12 @@
       "kind": "type",
       "file": "web-sdk/customer-side.ts",
       "signature": "export type RevTurbineInitUserPromise = PromiseLike<{ id: string } & IdentifyContextInput>"
+    },
+    {
+      "name": "RevTurbinePlaybookDeliveryInfo",
+      "kind": "interface",
+      "file": "web-sdk/customer-side.ts",
+      "signature": "export interface RevTurbinePlaybookDeliveryInfo { requested: 'draft'; source: PlaybookSource; environmentId: string; versionId: string; sha256: string; }"
     },
     {
       "name": "RevTurbinePlaybookLoadFailure",

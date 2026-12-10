@@ -20,6 +20,7 @@
  *     emits.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createHash, webcrypto } from 'node:crypto';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineConfig, RevTurbineInitOptions } from './customer-side';
 
@@ -39,10 +40,19 @@ function okResponse(): Response {
 
 beforeEach(() => {
   calls = [];
+  vi.stubGlobal('crypto', webcrypto);
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init: RequestInit) => {
       calls.push({ url: String(url), init: init ?? {} });
+      if (String(url).includes('/api/sdk/bootstrap')) return Promise.resolve(new Response(null, { status: 404 }));
+      if (String(url).includes('/api/sdk/config')) {
+        const body = JSON.stringify({ ...makeConfig(), bundle_schema_version: 16, tenant_id: 'tenant_abc', environment_id: 'staging' });
+        return Promise.resolve(new Response(body, { headers: {
+          'x-rt-environment-id': 'staging',
+          'x-bundle-sha256': createHash('sha256').update(body).digest('hex'),
+        } }));
+      }
       return Promise.resolve(okResponse());
     }),
   );
@@ -113,7 +123,8 @@ describe('TASK-6 — clickstream batching flush policy', () => {
   it('flushes buffered events to /api/track on the interval timer', async () => {
     vi.useFakeTimers();
     // Keyed install: no keyless beacon, so /api/track is the only sink.
-    makeSdk({ eventBatching: { flushIntervalMs: 5_000 } });
+    const sdk = makeSdk({ eventBatching: { flushIntervalMs: 5_000 } });
+    await sdk.whenEnvironmentAdmitted();
     // The constructor buffered a `page_view` but hasn't flushed (below the
     // size threshold, timer not yet elapsed).
     expect(trackCalls()).toHaveLength(0);
@@ -126,7 +137,8 @@ describe('TASK-6 — clickstream batching flush policy', () => {
   });
 
   it('flushes buffered events on a page-unload (pagehide) signal', async () => {
-    makeSdk({ eventBatching: { flushIntervalMs: 0 } }); // timer disabled
+    const sdk = makeSdk({ eventBatching: { flushIntervalMs: 0 } }); // timer disabled
+    await sdk.whenEnvironmentAdmitted();
     expect(trackCalls()).toHaveLength(0);
 
     window.dispatchEvent(new Event('pagehide'));
@@ -138,6 +150,7 @@ describe('TASK-6 — clickstream batching flush policy', () => {
     // page_view can buffer a variable number of envelopes depending on page
     // context, so drain first, then assert the threshold triggers a flush.)
     const sdk = makeSdk({ eventBatching: { maxBatchSize: 1, flushIntervalMs: 0 } });
+    await sdk.whenEnvironmentAdmitted();
     await sdk.flushEvents();
     const before = trackCalls().length;
 

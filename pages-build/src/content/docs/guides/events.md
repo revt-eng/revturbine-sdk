@@ -299,3 +299,5 @@ Events that carry the `area` / `action` / `purpose` taxonomy (from `TelemetrySco
 - [Placements Guide](/guides/placements/) — placement lifecycle and interactions
 - [Runtime Modes](/guides/runtime-modes/) — local vs connected mode
 - [Error Handling](/guides/error-handling/) — graceful event-delivery failures
+
+For environment-scoped delivery, sandbox price links and staging setup, see [Test a Playbook in a named environment](../../guides/environments/).

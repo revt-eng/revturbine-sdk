@@ -1,0 +1,89 @@
+---
+title: Test a Playbook in a named environment
+description: Select scoped prices, test current draft content, and supply matching application context.
+---
+
+Use a named environment such as `staging` for your staging app. Environments share the tenant's Playbook, draft and releases. The selected environment supplies its own price links. Saving a price link affects subsequent connected reads immediately. A previously downloaded file keeps its old contents until you export it again.
+
+Create the environment in **Settings → Environments**. Give your staging browser a public key bound to that environment and allow its origin. Use a server key on your backend for private draft delivery. An origin allowlist limits browser access. A public key embedded in an application can also be used by a scripted client.
+
+## Connected JavaScript
+
+```ts
+import { initRevTurbine } from '@revturbine/sdk';
+
+const session = await initRevTurbine({
+  publicKey: stagingPublicKey,
+  environmentId: 'staging',
+  user: { id: 'qa_user_1' },
+  test: true,
+});
+```
+
+For launched content, omitting the environment uses the bound key's environment. A tenant-wide credential defaults to production. An explicit environment that conflicts with a bound key produces an error. An archived or unknown environment also produces an error. Set `test: true` when the traffic should be classified as test traffic.
+
+Where draft delivery is enabled, add `playbook: 'draft'` with a named sandbox environment and its bound key. Read `session.sdk.getPlaybookDeliveryInfo()` to inspect the admitted source and digest. With no active draft, the response identifies the launched release and carries the reason `no_active_draft`. Refresh with `await session.sdk.refreshPlaybook()`. On `draft_invalid`, inspect the findings, correct the draft and refresh again. The invalid draft makes decisions unavailable until a valid Playbook is admitted.
+
+## Scoped prices and portable files
+
+Connect the sandbox's Stripe account in the environment settings and confirm the intended sandbox price for each paid plan and add-on variation before a checkout rehearsal. Production uses its existing connection. If a shopper selects an unbound sandbox price, the app checkout fallback receives `price_not_bound_in_environment`. A shopper can continue choosing while the variation is unresolved.
+
+When bundling a file, export it for the intended environment. Readers supporting the portable `environments` section select only the named environment's links and remove the settings before evaluation. A sandbox variation without a configured link stays unbound. Production uses the file's ordinary price links. An older file without the section keeps its authored environment. Offline readers cannot verify a price's Stripe account or check the tenant's current environment catalog.
+
+## Backend user context
+
+Load the user's plan, holdings, usage and entitlements from your application data for the same tenant and environment. A backend loader retrieves the Playbook. Your application is responsible for the provenance of the user context. An app-supplied plan or entitlement keeps its existing precedence. Changing user, tenant or environment requires a new session.
+
+In Python, use the same scoped session for each decision and refresh:
+
+```python
+import os
+from revturbine.delivery import (
+    ConnectedDelivery, DeliveryError, DeliveryScope, ScopedUserContext, init_revturbine,
+)
+
+scope = DeliveryScope("my-tenant", "staging")
+context = ScopedUserContext(scope, {"tenant_id": "my-tenant", "user_id": "qa-user"})
+session = init_revturbine(
+    delivery=ConnectedDelivery(
+        os.environ["REVTURBINE_API_ORIGIN"], os.environ["REVTURBINE_SERVER_KEY"],
+        environment_id="staging", playbook_source="draft",
+    ),
+    scoped_context=context,
+)
+try:
+    session.refresh(scoped_context=context)
+    allowed = session.can("export")["allowed"]
+except DeliveryError as error:
+    if error.code != "draft_invalid":
+        raise
+    allowed = False
+    # Correct the draft before calling session.refresh(scoped_context=context) again.
+```
+
+In Rust, enable the `connected-delivery` crate feature. The default local evaluator requires no HTTP client.
+
+```rust
+use std::sync::Arc;
+use revturbine::delivery::{init_revturbine, ConnectedDelivery, Delivery, DeliveryError, DeliveryScope, HttpTransport, RequestedPlaybook, ScopedUserContext};
+
+fn run(api_origin: String, server_key: String) -> Result<(), DeliveryError> {
+    let context = || ScopedUserContext {
+        scope: DeliveryScope { tenant_id: "my-tenant".into(), environment_id: "staging".into() },
+        context: revturbine::sdk::UserContext { tenant_id: "my-tenant".into(), user_id: "qa-user".into(), ..Default::default() },
+    };
+    let session = init_revturbine(Delivery::Connected(ConnectedDelivery {
+        origin: api_origin, server_key, environment_id: Some("staging".into()), playbook_source: Some(RequestedPlaybook::Draft),
+    }), context(), Arc::new(HttpTransport))?;
+    if let Err(error) = session.refresh(context()) {
+        if error.code == "draft_invalid" {
+            assert!(session.can("export").is_err());
+        }
+        return Err(error);
+    }
+    let _access = session.can("export")?;
+    Ok(())
+}
+```
+
+Provision the staging environment once for your pipeline. Store backend credentials in its secret store and restrict the public key to the staging app's origins. Check the admitted environment before running a purchase rehearsal. After correcting an invalid draft, refresh with a newly loaded context from that same tenant and environment. A previously returned grant is a past result; ask the session again for a current decision.

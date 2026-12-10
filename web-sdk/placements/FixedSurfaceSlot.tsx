@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import type { PersonalizationContext, PlacementUiPath } from './types';
+import type { PersonalizationContext, CtaFallback } from './types';
 import type { PlacementTypeRegistry } from './registry';
 import type {
   RevTurbineContextMode,
@@ -31,7 +31,7 @@ export type FixedSurfaceSlotProps = {
   ttlMs?: number;
   personalization?: PersonalizationContext;
   registry?: PlacementTypeRegistry;
-  onCtaClick?: (uiPath: PlacementUiPath) => void;
+  onCtaClick?: CtaFallback;
   /**
    * Called after the user dismisses the placement (plan 233 TASK-9).
    *

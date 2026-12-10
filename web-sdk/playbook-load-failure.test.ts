@@ -70,6 +70,28 @@ function warnings(spy: ReturnType<typeof vi.spyOn>): string[] {
 }
 
 describe('BL-0012: a refused publicKey is named, not silent', () => {
+  it('unavailable connected content cannot be bypassed by an unbound hydration grant', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    stubFetch(() => ({ status: 503 }));
+    const sdk = makeSdk({ user: { id: 'user_1' } });
+    sdk.hydrate({
+      version: '1.0.0', request_id: 'unbound', tenant_id: 'tenant_bl0012',
+      evaluated_at: '2026-12-04T00:00:00Z', ttl_seconds: 60, user: { id: 'user_1' },
+      entitlements: { sso: { status: 'allowed', allowed: true } }, decisions: [],
+    });
+    expect((await sdk.can('sso')).allowed).toBe(false);
+    expect(sdk.getEntitlements()).toEqual({});
+    sdk.dispose();
+  });
+
+  it('preserves local-only initialData entitlement grants', async () => {
+    const sdk = makeSdk({ user: { id: 'user_1' }, runtimeMode: 'local_only',
+      localRuntime: { initialData: { entitlementByHandle: { sso: { status: 'allowed', allowed: true } } } },
+    });
+    expect((await sdk.can('sso')).allowed).toBe(true);
+    sdk.dispose();
+  });
+
   it.each(['hosted', 'resolver-version', 'resolver-extension'])('an incompatible %s Playbook cannot be bypassed by hydrated entitlements', async (kind) => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     stubFetch((url) => url.includes('/bootstrap') ? { status: 404 } : {
@@ -100,7 +122,7 @@ describe('BL-0012: a refused publicKey is named, not silent', () => {
     sdk.dispose();
   });
 
-  it.each([false, true])('actual session cache: compatibility refusal=%s', async (refused) => {
+  it.each([false, true])('unadmitted connected cache cannot bypass load failure: compatibility refusal=%s', async (refused) => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     stubFetch((url) => url.includes('/bootstrap') || !refused ? { status: 500 } : {
       status: 200, body: JSON.stringify({ ...LEGACY_CONFIG, bundle_schema_version: 999 }),
@@ -115,12 +137,19 @@ describe('BL-0012: a refused publicKey is named, not silent', () => {
     const placementId = await seed.registerPlacement({ name: 'Cached upsell' });
     expect((await seed.getPlacementDecision({ placementId, userId: 'user_1' })).visible).toBe(true);
     seed.dispose();
+    const restoredLocal = makeSdk({ ...stores, runtimeMode: 'local_only', user: { id: 'user_1' } });
+    expect(await restoredLocal.registerPlacement({ name: 'Cached upsell' })).toBe(placementId);
+    expect((await restoredLocal.getPlacementDecision({ placementId, userId: 'user_1' })).decisionSource).toBe('cache');
+    restoredLocal.dispose();
+    const reads = vi.spyOn(stores.sessionStorage, 'getItem');
+    const writes = vi.spyOn(stores.sessionStorage, 'setItem');
     const sdk = makeSdk({ ...stores, user: { id: 'user_1' } });
     expect(await sdk.registerPlacement({ name: 'Cached upsell' })).toBe(placementId);
     const decision = await sdk.getPlacementDecision({ placementId, userId: 'user_1' });
-    expect(decision.visible).toBe(!refused);
-    if (refused) expect(decision.reasonCodes).toContain('config_unavailable');
-    else expect(decision.decisionSource).toBe('cache');
+    expect(decision.visible).toBe(false);
+    expect(decision.reasonCodes).toContain('config_unavailable');
+    expect(reads.mock.calls.filter(([key]) => key.includes('decision-cache'))).toHaveLength(0);
+    expect(writes.mock.calls.filter(([key]) => key.includes('decision-cache'))).toHaveLength(0);
     sdk.dispose();
   });
 

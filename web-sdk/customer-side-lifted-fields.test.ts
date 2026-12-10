@@ -11,6 +11,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineInitOptions } from './customer-side';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 
 type FetchCall = { url: string; init: RequestInit };
 let calls: FetchCall[];
@@ -42,8 +43,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function makeSdk(over: Partial<RevTurbineInitOptions> = {}): RevTurbineCustomerSdk {
-  return new RevTurbineCustomerSdk({
+function makeSdk(over: Partial<RevTurbineInitOptions> = {}): Promise<RevTurbineCustomerSdk> {
+  return admittedSdk({
     user: { id: 'u_test' },
     tenantId: 'tenant_abc',
     apiKey: 'sk',
@@ -66,7 +67,7 @@ function trackedEvent(): Record<string, unknown> {
 
 describe('lifted clickstream fields — one canonical extraction path', () => {
   it('lifts a field carried FLAT at the top level', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.capture(
       'thing_happened',
       { placement_id: 'pl_flat', surface_slot_id: 'slot_flat' },
@@ -78,7 +79,7 @@ describe('lifted clickstream fields — one canonical extraction path', () => {
   });
 
   it('lifts the SAME field carried NESTED under `payload`', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     // The shape emitSemantic produces, and that some capture callers pass.
     await sdk.capture(
       'thing_happened',
@@ -91,7 +92,7 @@ describe('lifted clickstream fields — one canonical extraction path', () => {
   });
 
   it('lifts every canonical field from emitSemantic output', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.emitSemantic(
       'placement_interaction',
       { placement_id: 'pl_9', payload_id: 'pay_9', experiment_id: 'exp_1', variant_key: 'B' },
@@ -107,7 +108,7 @@ describe('lifted clickstream fields — one canonical extraction path', () => {
   });
 
   it('top-level wins over nested for the same field (precedence unchanged)', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.capture(
       'thing_happened',
       { placement_id: 'pl_top', payload: { placement_id: 'pl_nested' } },
@@ -117,7 +118,7 @@ describe('lifted clickstream fields — one canonical extraction path', () => {
   });
 
   it('leaves the lifted columns null when the field is absent', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.capture('thing_happened', { unrelated: 'x' }, { immediate: true });
     const ev = trackedEvent();
     expect(ev.placement_id).toBeNull();

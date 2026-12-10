@@ -1674,6 +1674,11 @@ export class SdkSession {
  * The returned {@link SdkSession} exposes the full imperative API:
  * user context management, placement controllers, entitlement gates,
  * and event tracking.
+ * Connected initialization waits for a supplied user promise and the first
+ * eligible environment admission. Resolve identity independently of awaiting
+ * this function; code that needs the returned session to resolve its user
+ * would otherwise wait indefinitely. Local-only initialization retains its
+ * immediate disabled session while identity is pending.
  *
  * @example
  * ```ts
@@ -1707,6 +1712,13 @@ export async function initRevTurbine<TUser extends RevTurbineInitUser = RevTurbi
   if (user && typeof user === 'object' && !('then' in user) && user.id) {
     const { id, ...context } = user;
     sdk.identify(id, context as IdentifyContextInput);
+  }
+
+  try {
+    await sdk.whenEnvironmentAdmitted();
+  } catch (error) {
+    sdk.dispose();
+    throw error;
   }
 
   // Resolve theme — BL-0477: the same branding ladder and the same opt-in as

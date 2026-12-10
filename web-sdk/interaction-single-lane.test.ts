@@ -150,15 +150,16 @@ function seedPlaybook(capRules: unknown[] = []) {
 }
 
 /**
- * A hosted (`revturbine_server`) SDK whose delivery is refused (404), so the
- * seed decides: the hosted lane is live (ingest would be reachable) but the
- * Playbook is local, which is what lets the test read cooldowns and caps.
+ * A hosted SDK with an authenticated production delivery. Cooldown/cap tests
+ * exercise admitted content, rather than an unauthenticated startup seed.
  */
 async function connectedSdk(
   over: Partial<RevTurbineInitOptions> = {},
   capRules: unknown[] = [],
   slotMetadata: Record<string, string> = {},
 ): Promise<{ sdk: RevTurbineCustomerSdk; placementId: string }> {
+  configStatus = 200;
+  delivered = { ...seedPlaybook(capRules), bundle_schema_version: 16 };
   const sdk = new RevTurbineCustomerSdk({
     user: { id: USER },
     tenantId: 'tenant_lane',
@@ -172,6 +173,7 @@ async function connectedSdk(
     localRuntime: { playbook: seedPlaybook(capRules) as never },
     ...over,
   });
+  await sdk.whenEnvironmentAdmitted();
   const placementId = await sdk.registerSurfaceSlot({
     id: 'slot_home',
     name: 'slot_home',
@@ -428,18 +430,23 @@ describe('AC-8: a connected startup seed keeps the hosted defaults in a browser'
     sdk.dispose();
   });
 
-  it('the seed answers before delivery, and the delivered Playbook replaces it', async () => {
+  it('withholds the seed while delivery is pending and evaluates only the admitted Playbook', async () => {
     delivered = hostedPlaybook;
     configStatus = 200;
     let release: () => void = () => undefined;
     configGate = new Promise<void>((resolve) => { release = resolve; });
     const sdk = keyOnlyInit();
 
-    // Delivery is requested and still unanswered: the seed decides.
+    // Delivery is requested but the seed cannot prove the key's authority.
     await vi.waitFor(() => expect(deliveryCalls().length).toBeGreaterThan(0));
     expect(deliveryCalls().every((c) => c.url.startsWith(DEFAULT_HOSTED_ENDPOINT))).toBe(true);
     expect(Reflect.get(sdk, 'playbookLoadInFlight')).not.toBeNull();
-    expect(await shownHeader(sdk)).toBe('Seed');
+    expect(sdk.getPlaybook()).toBeUndefined();
+    sdk.setPlaybookWaitBoundMs(1);
+    const placementId = await sdk.registerSurfaceSlot({ id: 'slot_home', name: 'slot_home', surfaceTemplateIds: ['banner_placement'] });
+    expect(await sdk.getPlacementDecision({ placementId, userId: USER })).toMatchObject({
+      visible: false, reasonCodes: ['config_unavailable'],
+    });
 
     release();
     await vi.waitFor(() => expect(Reflect.get(sdk, 'playbookLoadInFlight')).toBeNull());
@@ -449,16 +456,18 @@ describe('AC-8: a connected startup seed keeps the hosted defaults in a browser'
     sdk.dispose();
   });
 
-  it('keeps the seed and reports a readable load failure when delivery is refused', async () => {
+  it('keeps refused connected content unavailable and reports a readable load failure', async () => {
     configStatus = 403;
     const sdk = keyOnlyInit();
 
     await vi.waitFor(() => expect(sdk.getPlaybookLoadFailure()).toBeDefined());
     expect(sdk.getPlaybookLoadFailure()).toBeTruthy();
     expect(deliveryCalls().every((c) => c.url.startsWith(DEFAULT_HOSTED_ENDPOINT))).toBe(true);
-    // The seed still decides.
-    expect(await shownHeader(sdk)).toBe('Seed');
-    expect(Reflect.get(sdk, 'getConfiguredPlaybook').call(sdk)?.playbook_version_id).toBe('pbv_seed');
+    expect(sdk.getPlaybook()).toBeUndefined();
+    const placementId = await sdk.registerSurfaceSlot({ id: 'slot_home', name: 'slot_home', surfaceTemplateIds: ['banner_placement'] });
+    expect(await sdk.getPlacementDecision({ placementId, userId: USER })).toMatchObject({
+      visible: false, reasonCodes: ['config_unavailable'],
+    });
     expect(vi.mocked(console.warn).mock.calls.flat().join(' ')).not.toMatch(/does not match the key's tenant/);
     sdk.dispose();
   });

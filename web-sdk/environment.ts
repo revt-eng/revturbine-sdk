@@ -8,5 +8,14 @@ export const PRODUCTION_ENVIRONMENT_ID = 'production';
  * @internal
  */
 export function normalizeEnvironmentId(environmentId?: string): string {
-  return environmentId?.trim() || PRODUCTION_ENVIRONMENT_ID;
+  return classifyEnvironmentId(environmentId).environmentId;
+}
+
+/** Preserve caller intent before applying the shared environment default. @internal */
+export function classifyEnvironmentId(environmentId?: string) {
+  const explicit = environmentId?.trim();
+  return {
+    environmentId: explicit || PRODUCTION_ENVIRONMENT_ID,
+    environmentIdDefaulted: !explicit,
+  };
 }

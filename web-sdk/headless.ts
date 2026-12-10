@@ -32,7 +32,7 @@
  */
 
 // ── Schema types (canonical, from @revt-eng/schema) ─────────────────────────
-export * from './generated';
+export type * from '@revt-eng/schema/sdk-public-types';
 
 // ── Portable config dual-read boundary ─────────────────────────────────────
 export {
@@ -47,6 +47,8 @@ export type {
 
 // ── Core SDK class + init + config builders ─────────────────────────────────
 export * from './customer-side';
+export { CtaResolverRegistry, dispatchCtaClick } from './placements/cta-resolvers';
+export type { CtaResolverContext, CtaFallback, CtaCheckoutGuard } from './placements/types';
 // Branding resolution (plan 118 TASK-20). Named re-exports so the @internal
 // test-reset helper stays out of the public surface.
 export { DEFAULT_BRANDING, resolveBranding } from './branding';

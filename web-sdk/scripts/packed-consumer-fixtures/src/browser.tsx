@@ -1,11 +1,16 @@
 // BUG-711 consumer fixture — the React root entry. Shared types must be
 // importable here too, and React-only props must type-check.
+import type { PublicModelCompatibility } from './public-models.js';
+export type PublicModels = PublicModelCompatibility;
 import { RevTurbineProvider, Gate, Slot, useCan, RevTurbineServer } from '@revturbine/sdk';
 import type {
   CreateClientSessionInput,
   ClientSessionResult,
   EntitlementResult,
   GateProps,
+  RevTurbineCustomerSdk,
+  RevTurbineUserContext,
+  UserContextInput,
   RevTurbineProviderProps,
 } from '@revturbine/sdk';
 
@@ -18,6 +23,21 @@ export const notAny: [IsAny<GateProps>, IsAny<RevTurbineProviderProps>, IsAny<Cr
 ];
 
 export type SessionTypes = [CreateClientSessionInput, ClientSessionResult, typeof RevTurbineServer];
+
+export const appSuppliedPlan: RevTurbineUserContext = {
+  id: 'user_1',
+  plan_handle: 'starter',
+  custom: { credits: 17 },
+};
+export type StorageScopeAbsent = 'environment_id' extends keyof UserContextInput ? false : true;
+export const storageScopeAbsent: StorageScopeAbsent = true;
+
+export function readAppUser(sdk: RevTurbineCustomerSdk) {
+  const user = sdk.getUserContext();
+  // @ts-expect-error The server's storage partition is outside the app-visible snapshot.
+  user.environment_id;
+  return user.user_id;
+}
 
 function ExportButton() {
   const { can, isLoading } = useCan('export');

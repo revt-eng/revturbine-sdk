@@ -34,13 +34,16 @@ const ROOT = join(HERE, '..');
  *   (cd <revturbine-cli> && git show origin/main:src/cli.ts \
  *      | grep -oE "\\.command\\('[a-z][a-z-]*'" | sed "s/.*'\\(.*\\)'/\\1/" | sort -u)
  *
- * Captured 2026-08-20 against revturbine-cli@origin/main.
+ * Captured 2026-08-20 against revturbine-cli@origin/main. `environments`, `plans` and
+ * `plan-variations` were added 2026-12-10 (RL-4's CLI registers `plans` and
+ * `plan-variations` from its catalog resource list, so the grep above misses them).
  */
 const CLI_COMMANDS = new Set([
-  'create', 'diff', 'discard', 'docs', 'download', 'evaluate', 'generate',
-  'history', 'ingest-keys', 'init', 'launch', 'list', 'login', 'logout',
-  'preview', 'restore', 'revoke', 'schema', 'show', 'signup', 'status',
-  'types', 'upload', 'validate', 'whoami',
+  'create', 'diff', 'discard', 'docs', 'download', 'environments', 'evaluate',
+  'generate', 'history', 'ingest-keys', 'init', 'launch', 'list', 'login',
+  'logout', 'plan-variations', 'plans', 'preview', 'restore', 'revoke',
+  'schema', 'show', 'signup', 'status', 'types', 'upload', 'validate',
+  'whoami',
 ]);
 
 /** Named so they stay dead: taught in the docs, never registered. */

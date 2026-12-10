@@ -116,9 +116,9 @@ export type { SurfaceSlotComponentProps as RTSlotProps } from './placements/Surf
  * artifact (typically distributed as `playbook.json`); `RevTurbineConfig`
  * remains exported as a legacy type alias — prefer `Playbook`.
  */
-export type { Playbook } from './generated';
+export type { Playbook } from './headless';
 /**
  * Legacy alias of {@link Playbook} — the original name for the same config
  * artifact. Prefer `Playbook` in new code.
  */
-export type { Playbook as RevTurbineConfig } from './generated';
+export type { Playbook as RevTurbineConfig } from './headless';

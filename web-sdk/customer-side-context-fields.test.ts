@@ -9,6 +9,7 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineInitOptions } from './customer-side';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 
 type FetchCall = { url: string; init: RequestInit };
 let calls: FetchCall[];
@@ -33,8 +34,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function makeSdk(over: Partial<RevTurbineInitOptions> = {}): RevTurbineCustomerSdk {
-  return new RevTurbineCustomerSdk({
+function makeSdk(over: Partial<RevTurbineInitOptions> = {}): Promise<RevTurbineCustomerSdk> {
+  return admittedSdk({
     tenantId: 'tenant_abc',
     apiKey: 'sk_secret_key',
     publicKey: 'pub_ingest_key',
@@ -66,8 +67,9 @@ function contextFieldsEvent() {
 
 describe('web-SDK user-context field-names signal → /api/track', () => {
   it('identify emits the custom field NAMES under user_context_observed (AC-4)', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     sdk.identify('end_user_1', { custom: { plan_tier: 'gold', seat_count: 12 } });
+    await sdk.whenEnvironmentAdmitted();
     await sdk.flushEvents();
 
     const { fields } = contextFieldsEvent();
@@ -75,10 +77,11 @@ describe('web-SDK user-context field-names signal → /api/track', () => {
   });
 
   it('the signal event carries names only — no field VALUES, no traits (AC-9 / PII-safe)', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     sdk.identify('end_user_1', {
       custom: { plan_tier: 'PLATINUM_SECRET_VALUE', api_token: 'TKN_9f8e7d_secret' },
     });
+    await sdk.whenEnvironmentAdmitted();
     await sdk.flushEvents();
 
     const { ev, props, fields } = contextFieldsEvent();
@@ -92,8 +95,9 @@ describe('web-SDK user-context field-names signal → /api/track', () => {
   });
 
   it('setUserContext emits the custom field NAMES too', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     sdk.setUserContext({ id: 'u1', custom: { theme: 'dark', locale: 'en-US' } } as never);
+    await sdk.whenEnvironmentAdmitted();
     await sdk.flushEvents();
 
     const { fields } = contextFieldsEvent();
@@ -101,8 +105,9 @@ describe('web-SDK user-context field-names signal → /api/track', () => {
   });
 
   it('observes only the customer-owned custom map', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     sdk.identify('u1', { custom: { role: 'editor', department: 'growth' } });
+    await sdk.whenEnvironmentAdmitted();
     await sdk.flushEvents();
 
     const { fields } = contextFieldsEvent();
@@ -110,18 +115,20 @@ describe('web-SDK user-context field-names signal → /api/track', () => {
   });
 
   it('emits nothing for unrecognized top-level keys — they are dropped, not observed (plan 191)', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     // The retired legacy-traits shape: these no longer land in `custom`, so
     // there is no observed-field signal to emit.
     sdk.identify('u1', { role: 'editor', department: 'growth' } as never);
+    await sdk.whenEnvironmentAdmitted();
     await sdk.flushEvents();
 
     expect(trackedEvents().some((e) => e.event_name === 'user_context_observed')).toBe(false);
   });
 
   it('emits nothing when no custom fields are set', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     sdk.identify('u1', { plan_handle: 'pro' }); // canonical field, no custom bag
+    await sdk.whenEnvironmentAdmitted();
     await sdk.flushEvents();
 
     expect(trackedEvents().some((e) => e.event_name === 'user_context_observed')).toBe(false);

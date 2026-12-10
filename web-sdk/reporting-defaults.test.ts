@@ -11,6 +11,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RevTurbineCustomerSdk, RuntimeMode } from './customer-side';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 
 interface Call { url: string; body: string }
 let calls: Call[];
@@ -33,8 +34,8 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-function build(extra: Record<string, unknown> = {}): RevTurbineCustomerSdk {
-  const sdk = new RevTurbineCustomerSdk({
+async function build(extra: Record<string, unknown> = {}): Promise<RevTurbineCustomerSdk> {
+  const sdk = await admittedSdk({
     user: { id: 'u1' },
     runtimeMode: RuntimeMode.Server,
     publicKey: 'rtk_public',
@@ -65,27 +66,27 @@ async function report(sdk: RevTurbineCustomerSdk): Promise<string[]> {
 
 describe('defaults: reporting is ON', () => {
   it('with neither option set, clickstream and placement-interaction events are sent', async () => {
-    const names = await report(build());
+    const names = await report(await build());
     expect(names).toContain('feature_used');
     expect(names.some((n) => n.includes('placement_interaction'))).toBe(true);
   });
 
-  it('the consent default is granted', () => {
-    expect(build().getTelemetryConsent()).toBe('granted');
+  it('the consent default is granted', async () => {
+    expect((await build()).getTelemetryConsent()).toBe('granted');
   });
 });
 
 describe('explicit opt-outs stop reporting', () => {
   it('analytics: false', async () => {
-    expect(await report(build({ analytics: false }))).toEqual([]);
+    expect(await report(await build({ analytics: false }))).toEqual([]);
   });
 
   it.each(['denied', 'pending'] as const)('telemetry.consent: %s', async (consent) => {
-    expect(await report(build({ telemetry: { consent } }))).toEqual([]);
+    expect(await report(await build({ telemetry: { consent } }))).toEqual([]);
   });
 
   it('setTelemetryConsent() stops and resumes reporting at runtime', async () => {
-    const sdk = build();
+    const sdk = await build();
     sdk.setTelemetryConsent('denied');
     expect(await report(sdk)).toEqual([]);
     sdk.setTelemetryConsent('granted');

@@ -1,5 +1,5 @@
 import type { JsonObject, UserContextInput } from '../customer-side';
-import type { CtaResolver, CtaResolverContext, PlacementUiPath } from './types';
+import type { CtaResolver, CtaResolverContext, PlacementUiPath, CtaFallback, CtaCheckoutGuard } from './types';
 
 /** Context supplied to an app-owned server mutation handler. */
 export interface ServerActionContext {
@@ -331,8 +331,16 @@ export function dispatchCtaClick(
   uiPath: PlacementUiPath,
   context: CtaResolverContext,
   resolvers: CtaResolverRegistry,
-  fallback?: (uiPath: PlacementUiPath) => void,
+  fallback?: CtaFallback,
+  checkoutGuard?: CtaCheckoutGuard,
 ): boolean {
+  if (canonicalCtaActionType(uiPath.type) === 'open_checkout') {
+    const unavailable = checkoutGuard?.(uiPath, context);
+    if (unavailable) {
+      fallback?.(uiPath, unavailable);
+      return false;
+    }
+  }
   const resolver = resolvers.get(uiPath.type);
   if (resolver) {
     resolver(uiPath, context);

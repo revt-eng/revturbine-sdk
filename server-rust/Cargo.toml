@@ -1,6 +1,6 @@
 [package]
 name = "revturbine"
-version = "0.19.0"
+version = "0.19.1"
 edition = "2021"
 # MSRV (plan 185 Q-2). VERIFIED — `cargo +1.88 check --all-targets` passes,
 # 1.85 and 1.82 both fail.
@@ -47,6 +47,14 @@ regress = "0.10"
 # `URL_SAFE_NO_PAD` is exactly the TS `btoa(...)` + `+`/`/` substitution +
 # padding strip, so the encoding cannot drift from the golden corpus.
 base64 = "0.22"
+
+# Local-only applications retain the original dependency footprint.
+sha2 = { version = "0.10", optional = true }
+ureq = { version = "2.12", optional = true, default-features = false, features = ["tls"] }
+url = { version = "2.5", optional = true }
+
+[features]
+connected-delivery = ["dep:sha2", "dep:ureq", "dep:url"]
 
 [lints.rust]
 # Kept at `deny` (not `forbid`) so a future generated module could scope an

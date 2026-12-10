@@ -18,6 +18,7 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineInitOptions } from './customer-side';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 import { fallbackAccountId, isFallbackAccountId } from './account-identity';
 
 type FetchCall = { url: string; init: RequestInit };
@@ -48,8 +49,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function makeSdk(over: Partial<RevTurbineInitOptions> = {}): RevTurbineCustomerSdk {
-  return new RevTurbineCustomerSdk({
+function makeSdk(over: Partial<RevTurbineInitOptions> = {}): Promise<RevTurbineCustomerSdk> {
+  return admittedSdk({
     user: { id: 'u_test' },
     tenantId: 'tenant_abc',
     // No `apiKey` by default: on a backend (this test's Node runtime) a server
@@ -71,8 +72,21 @@ function trackCall(): { url: string; init: RequestInit; body: { events: Array<Re
 }
 
 describe('web-SDK clickstream ingest → /api/track', () => {
+  it('keeps local artifact precedence without connected reads or ingest when explicitly local-only', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const sdk = await makeSdk({ runtimeMode: 'local_only', environmentId: 'production', localRuntime: { playbook: {
+      version: '1.0.0', tenant_id: 'tenant_abc', environment_id: 'staging',
+      plans: [], entitlements: [], entitlement_rules: [], segments: [], content_ui_paths: [],
+    } } });
+    try {
+      await sdk.capture('environment_probe', {}, { immediate: true });
+      expect(sdk.getPlaybook()?.environment_id).toBe('staging');
+      expect(calls.filter((call) => call.url.includes('/api/track') || call.url.includes('/api/sdk/config'))).toHaveLength(0);
+      expect(warn.mock.calls.filter(([message]) => String(message).includes('declares environment_id'))).toHaveLength(1);
+    } finally { sdk.dispose(); }
+  });
   it('POSTs a TrackIngestBatch to /api/track with the public ingest key', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.capture(
       'placement_presented',
       { experiment_id: 'exp_1', variant_key: 'B', payload: { placement_id: 'pl_9', surface_slot_id: 'slot_3' } },
@@ -115,7 +129,7 @@ describe('web-SDK clickstream ingest → /api/track', () => {
   });
 
   it('never calls the retired /api/events/ingest or /api/telemetry routes', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.capture('feature_used', {}, { immediate: true });
     expect(calls.some((c) => c.url.includes('/api/events/ingest'))).toBe(false);
     expect(calls.some((c) => c.url.includes('/api/telemetry'))).toBe(false);
@@ -127,7 +141,7 @@ describe('web-SDK clickstream ingest → /api/track', () => {
       if (u.endsWith('/api/track')) throw new Error('network down');
       return okResponse();
     };
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await expect(sdk.capture('feature_used', {}, { immediate: true })).resolves.toBeUndefined();
     // The retired telemetry sink is never attempted as a fallback.
     expect(calls.some((c) => c.url.includes('/api/telemetry'))).toBe(false);
@@ -141,7 +155,7 @@ describe('web-SDK clickstream ingest → /api/track', () => {
     // credential (hosted-server-key.test.ts).
     vi.stubGlobal('window', { location: { hostname: 'app.example.com' }, addEventListener: () => undefined });
     vi.stubGlobal('document', { addEventListener: () => undefined });
-    const sdk = makeSdk({ publicKey: undefined, apiKey: 'sk_secret_key' });
+    const sdk = await makeSdk({ publicKey: undefined, apiKey: 'sk_secret_key' });
     await sdk.capture('feature_used', {}, { immediate: true });
     const headers = trackCall().init.headers as Record<string, string>;
     expect(headers.authorization).not.toContain('sk_secret_key');
@@ -153,7 +167,7 @@ describe('web-SDK clickstream ingest → /api/track', () => {
     ['empty', ''],
     ['whitespace-only', '   '],
   ])("defaults environment_id to 'production' when environmentId is %s", async (_label, environmentId) => {
-    const sdk = makeSdk({ environmentId });
+    const sdk = await makeSdk({ environmentId });
     await sdk.capture('feature_used', {}, { immediate: true });
     const ev = trackCall().body.events.find((e) => e.event_name === 'feature_used')!;
     expect(ev.environment_id).toBe('production');

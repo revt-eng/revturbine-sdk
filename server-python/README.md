@@ -59,10 +59,12 @@ decision = sdk.get_placement_decision(
 - `get_placement_decision(input) -> PlacementDecision`
 - `get_placement_decisions(inputs) -> list[PlacementDecision]`
 
-That is the entire public surface. Browser/full-SDK concerns (React, hooks,
-HTTP/dual-mode, decision cache, segment/targeting derivation,
-`identify`/`dismiss`/`snooze`/`convert`/`get_trial_status`/`capture`/…) are
-intentionally **not** ported — plan 33 REQ-14 non-goals.
+`revturbine.delivery.init_revturbine` prepares a connected or portable
+Playbook for an application-supplied scoped user context. It returns a session
+that checks readiness on every decision. Call `refresh` with the same identity
+and scope to read current content. A rejected refresh invalidates the session
+until a later refresh succeeds. A validated `draft_invalid` error includes
+the producer's structured findings, request ID when available, and HTTP status.
 
 ## Project layout
 
@@ -72,19 +74,8 @@ server-python/
 ├── tox.ini                 ← test/lint/type matrix
 ├── .pre-commit-config.yaml ← ruff + mypy hooks (scoped to this dir)
 ├── src/revturbine/         ← the headless SDK (sdk.py + core/ port)
-├── revturbine_server/      ← legacy thin-RPC client (see below)
 └── tests/                  ← pytest suite (incl. tests/test_public_api.py)
 ```
-
-## Legacy `revturbine_server`
-
-A historical thin-RPC HTTP client (`from revturbine_server import
-RevTurbineServer`) also ships in this package. It is **independent of and
-unrelated to** `RevTurbineCustomerSdk` — not folded in, not a dual-mode of it.
-It currently depends on an unmaintained generated `revturbine.types` module
-(plan REQ-4 / TASK-2) and is **not standalone-importable** until that
-generator lands. Prefer `RevTurbineCustomerSdk` for all new server
-integrations.
 
 ## Local development
 
@@ -122,6 +113,4 @@ scripts; the check fails until the pin ships those types.
 ## Dependencies
 
 - Runtime: `pydantic>=2.0`.
-- Stdlib only otherwise. The legacy `revturbine_server` client uses only
-  `urllib` / `json` / `uuid` (plus the unmaintained generated-types import
-  noted above).
+- Connected delivery uses the Python standard library for its HTTPS transport.

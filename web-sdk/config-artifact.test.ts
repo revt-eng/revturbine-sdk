@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   configArtifactForRuntime,
+  configTargetDefaultsWithTenant,
   normalizeConfigArtifactOrThrow,
 } from './config-artifact';
+import portable from '../tests/parity/portable-file/price-links.json';
+import { classifyEnvironmentId } from './environment';
 
 const BODY = {
   plans: [],
@@ -11,6 +14,75 @@ const BODY = {
   segments: [],
   content_ui_paths: [],
 };
+
+describe('caller environment intent at the artifact boundary', () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
+
+  for (const shape of ['canonical', 'legacy']) {
+    it(`${shape} preserves artifact precedence across explicit, implicit, matching and unstamped inputs`, () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      for (const raw of [undefined, '', ' \t ', 'production', 'staging', ' staging ']) {
+        for (const stamped of [undefined, 'production', 'staging', 'qa']) {
+          warn.mockClear();
+          const artifact = {
+            ...BODY, tenant_id: 't_1', ...(stamped ? { environment_id: stamped } : {}),
+            ...(shape === 'canonical' ? { artifact_type: 'playbook', format_version: '1.0.0', playbook_handle: 'default', playbook_version_id: null } : { version: '1.0.0' }),
+          };
+          const before = JSON.stringify(artifact);
+          const defaults = { tenantId: 't_1', ...classifyEnvironmentId(raw) };
+          const result = normalizeConfigArtifactOrThrow(artifact, `${shape} fixture`, defaults);
+          expect(result?.environment_id).toBe(stamped ?? defaults.environmentId);
+          expect(JSON.stringify(artifact)).toBe(before);
+          const messages = warn.mock.calls.map(([message]) => String(message)).filter((message) => message.includes('declares environment_id'));
+          const mismatched = Boolean(raw?.trim() && stamped && raw.trim() !== stamped);
+          expect(messages).toHaveLength(mismatched ? 1 : 0);
+          if (mismatched) {
+            expect(messages[0]).toContain(`${shape} fixture`);
+            expect(messages[0]).toContain(`"${stamped}"`);
+            expect(messages[0]).toContain(`"${raw?.trim()}"`);
+            expect(messages[0]).toContain(`Keeping artifact environment "${stamped}"`);
+            expect(messages[0]).toContain('Re-export the Playbook');
+            expect(messages[0]).toContain('correct environmentId at init');
+          }
+        }
+      }
+    });
+  }
+
+  it('treats absent/false metadata as explicit and true metadata as defaulted', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const environmentIdDefaulted of [undefined, false, true]) {
+      warn.mockClear();
+      normalizeConfigArtifactOrThrow({ ...BODY, version: '1.0.0', tenant_id: 't_1', environment_id: 'staging' }, 'fixture', {
+        tenantId: 't_1', environmentId: 'production', environmentIdDefaulted,
+      });
+      expect(warn.mock.calls.filter(([message]) => String(message).includes('declares environment_id'))).toHaveLength(environmentIdDefaulted ? 0 : 1);
+    }
+  });
+
+  it('scopes suppression to each normalization context and preserves it through delivery copies', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const defaults = { tenantId: 't_1', ...classifyEnvironmentId('production') };
+    const artifact = { ...BODY, version: '1.0.0', tenant_id: 't_1', environment_id: 'staging' };
+    normalizeConfigArtifactOrThrow(artifact, 'get', defaults);
+    normalizeConfigArtifactOrThrow(artifact, 'refresh', defaults);
+    normalizeConfigArtifactOrThrow(artifact, 'delivered refresh', configTargetDefaultsWithTenant(defaults, 't_1'));
+    normalizeConfigArtifactOrThrow(artifact, 'separate instance', { ...defaults });
+    normalizeConfigArtifactOrThrow({ ...artifact, environment_id: 'qa' }, 'new pair', defaults);
+    normalizeConfigArtifactOrThrow(artifact, 'original pair again', defaults);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes('declares environment_id'))).toHaveLength(3);
+  });
+
+  it('keeps the explicit mismatch diagnostic visible in production builds', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const result = normalizeConfigArtifactOrThrow({ ...BODY, version: '1.0.0', tenant_id: 't_1', environment_id: 'staging' }, 'production fixture', {
+      tenantId: 't_1', ...classifyEnvironmentId('production'),
+    });
+    expect(result?.environment_id).toBe('staging');
+    expect(warn.mock.calls.filter(([message]) => String(message).includes('declares environment_id'))).toHaveLength(1);
+  });
+});
 
 describe('config artifact dual-read normalization', () => {
   it('does not warn about a missing bundle_schema_version on an authored Playbook (BUG-1191)', () => {
@@ -261,17 +333,14 @@ describe('target precedence — init option is the authority (plan 233 REQ-2)', 
   });
 
   it('does NOT let a defaulted environmentId overwrite a stamped one', () => {
-    // `normalizeEnvironmentId` substitutes 'production' whenever the host omitted
-    // an environment, so at this layer an explicit environment and a defaulted one
-    // look identical. Inverting environment precedence the way tenant is inverted
-    // would silently rewrite every `staging` Playbook to `production` — caught by
-    // browser-runtime.test.ts's "preserves an explicit legacy environment".
+    // Omission is distinct from explicitly requesting production, while both
+    // retain artifact-first environment precedence.
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     const normalized = normalizeConfigArtifactOrThrow(
       { ...CANONICAL, tenant_id: 't_1', environment_id: 'staging' },
       'localRuntime.playbook',
-      { tenantId: 't_1', environmentId: 'production' },
+      { tenantId: 't_1', environmentId: 'production', environmentIdDefaulted: true },
     );
 
     expect(normalized?.environment_id).toBe('staging');
@@ -313,5 +382,45 @@ describe('target precedence — init option is the authority (plan 233 REQ-2)', 
 
     expect(normalized?.tenant_id).toBe('t_init');
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('portable local Playbook price settings', () => {
+  const { file } = portable;
+  const read = (input: unknown, target?: string) => normalizeConfigArtifactOrThrow(input, 'local file', classifyEnvironmentId(target));
+
+  it.each(portable.expected)('matches the shared local-file contract for $environment', expected => {
+    const view = read(file, expected.environment);
+    expect(view?.plan_variations?.[0].stripe_price_id).toBe(expected.plan_price);
+    expect(view?.addon_variations?.[0].stripe_price_id).toBe(expected.addon_price);
+    expect(view?.extension_rules).toHaveLength(expected.extension_count);
+  });
+
+  it('applies kind-qualified links without inheriting live fields or mutating the input', () => {
+    const before = JSON.stringify(file);
+    const result = read(file, 'sandbox');
+    expect(result).toMatchObject({ environment_id: 'sandbox', plan_variations: [{ stripe_price_id: null }],
+      addon_variations: [{ stripe_price_id: 'price_sandbox_pack' }], extra: { provider_price_ids: null },
+      extension_rules: [{ kind: 'other', marker: 'safe-value' }] });
+    expect(result).not.toHaveProperty('environments');
+    expect(read(file, 'other')).toMatchObject({ addon_variations: [{ stripe_price_id: null }] });
+    expect(read(file)).toMatchObject({ addon_variations: [{ stripe_price_id: 'price_live_pack' }] });
+    expect(JSON.stringify(file)).toBe(before);
+  });
+
+  it('refuses invalid, unknown, duplicate or production-linked entries even outside the selected environment', () => {
+    expect(() => read(file, 'simulation')).toThrow();
+    expect(() => read({ ...file, extension_rules: [{ kind: 'future', must_understand: true }] }, 'sandbox')).toThrow();
+    expect(() => read({ ...file, bundle_schema_version: 9999 }, 'sandbox')).toThrow();
+    expect(() => read({ ...file, addon_variations: [{ handle: 'monthly', price_source: 'clerk' }] }, 'sandbox')).toThrow();
+
+    const link = { handle: 'monthly', stripe_price_id: 'price_sandbox' };
+    for (const environments of [
+      null, { production: {} }, { sandbox: { price_lnks: {} } }, { sandbox: { price_links: { plan_variation: [link] } } },
+      { sandbox: { price_links: { plan_variations: [{ ...link, misspelled: true }] } } },
+      { sandbox: { price_links: { plan_variations: [{ ...link, handle: 'missing' }] } } },
+      { sandbox: { price_links: { plan_variations: [link], addon_variations: [link] } } },
+      { sandbox: { price_links: { plan_variations: [{ ...link, stripe_price_id: 'price_live_pack' }] } } },
+    ]) expect(() => read({ ...file, environments }, 'other')).toThrow();
   });
 });

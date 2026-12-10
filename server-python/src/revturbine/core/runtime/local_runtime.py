@@ -590,7 +590,11 @@ class LocalRuntime:
             # `Number.isFinite(entry.used)`: a real, finite number — never a bool.
             if isinstance(used, bool) or not isinstance(used, (int, float)):
                 continue
-            if math.isfinite(used):
+            try:
+                finite = math.isfinite(used)
+            except OverflowError:
+                continue
+            if finite:
                 usage_balances[usage_handle] = used
         segments = providers.get("segments")
         segment_ids: set[str] = set()

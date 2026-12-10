@@ -14,6 +14,7 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineInitOptions } from './customer-side';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 import { createAnalyticsProvider } from './analytics';
 
 type FetchCall = { url: string; init: RequestInit };
@@ -50,7 +51,7 @@ afterEach(() => {
 type Captured = Array<{ name: string; props: Record<string, unknown> }>;
 
 function makeSdk(captured: Captured, over: Partial<RevTurbineInitOptions> = {}) {
-  return new RevTurbineCustomerSdk({
+  return admittedSdk({
     user: { id: 'u_test' },
     tenantId: 'tenant_abc',
     apiKey: 'sk_secret_key',
@@ -91,7 +92,7 @@ function trackProperties(): Record<string, unknown> {
 describe('external-destination delivery', () => {
   it('redacts before consumer fan-out — a mirror never sees raw PII', async () => {
     const captured: Captured = [];
-    const sdk = makeSdk(captured);
+    const sdk = await makeSdk(captured);
 
     await sdk.capture(
       'support_ticket_opened',
@@ -112,7 +113,7 @@ describe('external-destination delivery', () => {
 
   it('hashes an email-shaped user_id before it reaches a consumer', async () => {
     const captured: Captured = [];
-    const sdk = makeSdk(captured);
+    const sdk = await makeSdk(captured);
     sdk.identify('jane.doe@acme.com');
 
     // `plan_viewed` is platform vocabulary since plan 228 — the generic lane
@@ -126,7 +127,7 @@ describe('external-destination delivery', () => {
 
   it('keeps canonical identity when a customer property collides', async () => {
     const captured: Captured = [];
-    const sdk = makeSdk(captured);
+    const sdk = await makeSdk(captured);
 
     await sdk.capture(
       'workspace_created',
@@ -143,7 +144,7 @@ describe('external-destination delivery', () => {
 
   it('leaves non-colliding customer properties untouched', async () => {
     const captured: Captured = [];
-    const sdk = makeSdk(captured);
+    const sdk = await makeSdk(captured);
 
     await sdk.capture('workspace_created', { plan: 'pro', seats: 12 }, { immediate: true });
     const props = await awaitCaptured(captured, 'workspace_created');

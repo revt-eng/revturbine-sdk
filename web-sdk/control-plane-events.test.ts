@@ -11,6 +11,7 @@ import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import type { ControlPlaneEventType } from '@revt-eng/schema';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineInitOptions } from './customer-side';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 import {
   CONTROL_PLANE_EVENT_SOURCE,
   CONTROL_PLANE_SOURCE_KEY,
@@ -70,8 +71,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function makeSdk(over: Partial<RevTurbineInitOptions> = {}): RevTurbineCustomerSdk {
-  return new RevTurbineCustomerSdk({
+function makeSdk(over: Partial<RevTurbineInitOptions> = {}): Promise<RevTurbineCustomerSdk> {
+  return admittedSdk({
     user: { id: 'u_test' },
     tenantId: 'tenant_abc',
     apiKey: 'sk_secret_key',
@@ -92,7 +93,7 @@ function trackBody(): { events: Array<Record<string, unknown>> } {
 
 describe('RevTurbineCustomerSdk.trackControlPlaneEvent', () => {
   it('emits the event_type as event_name through /api/track', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.trackControlPlaneEvent('playbook_version_deployed', { change_set_id: 'cs_9' }, { immediate: true });
 
     const ev = trackBody().events.find((e) => e.event_name === 'playbook_version_deployed');
@@ -104,7 +105,7 @@ describe('RevTurbineCustomerSdk.trackControlPlaneEvent', () => {
   });
 
   it('carries the operator (user_id) and acting tenant (account_id) from the user context (AC-4)', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     sdk.setUserContext({ id: 'operator_42', account_id: 'tn_acme' });
     await sdk.trackControlPlaneEvent('web_signed_in', {}, { immediate: true });
 
@@ -117,7 +118,7 @@ describe('RevTurbineCustomerSdk.trackControlPlaneEvent', () => {
   it('does not throw when /api/track fails (fire-and-forget)', async () => {
     calls = [];
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('network down'))));
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await expect(
       sdk.trackControlPlaneEvent('playbook_exported', {}, { immediate: true }),
     ).resolves.toBeUndefined();

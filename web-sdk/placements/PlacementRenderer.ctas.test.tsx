@@ -7,7 +7,7 @@ import { CtaResolverRegistry, bridgeUiPathResolversIntoRegistry, registerServerA
 import type { PlacementCta, PlacementSlotProps } from './types';
 import { PlacementTypeRegistry } from './registry';
 import type { PlacementOutput, RevTurbineUiPathResolverMap } from '../customer-side';
-import { RevTurbineCustomerSdk } from '../customer-side';
+import { RevTurbineCustomerSdk, RevTurbineCheckoutUnavailableError } from '../customer-side';
 import { PlacementController } from '../controllers';
 import { RevTurbineContext } from '../react/useRevTurbine';
 import { INIT_STATUS_OK } from '../react/init-status';
@@ -19,8 +19,8 @@ import { PlacementDecisionOutputSchema, ContentUiPathSchema } from '@revt-eng/sc
 
 const ctas: PlacementCta[] = [
   { label: 'Switch down', path: { type: 'downgrade', plan_handle: 'basic' }, role: 'downgrade', role_overridden: false, emphasis: 'secondary' },
-  { label: 'Pause', path: { type: 'pause', months: 1 }, role: 'pause', role_overridden: true, emphasis: 'secondary' },
-  { label: 'Keep my plan', path: { type: 'open_checkout', plan_handle: 'pro' }, role: 'purchase', role_overridden: false, emphasis: 'primary' },
+  { label: 'Pause', path: { type: 'pause', months: 1 }, config: { reason: 'break' }, role: 'pause', role_overridden: true, emphasis: 'secondary' },
+  { label: 'Keep my plan', path: { type: 'open_checkout', plan_handle: 'pro' }, config: { purchase: 'pro', fit: 'smallest_covering' }, role: 'purchase', role_overridden: false, emphasis: 'primary' },
   { label: 'Continue to cancel', path: { type: 'manage_subscription' }, role: 'continue', role_overridden: false, emphasis: 'link' },
   { label: 'Not now', path: { type: 'dismiss' }, role: 'not_now', role_overridden: false, emphasis: 'link' },
 ];
@@ -69,6 +69,39 @@ function legacyGateRegistry() {
 }
 
 describe('five CTA rendering and dispatch (ST-1425 AC-7/8/8b)', () => {
+  it.each(['primary', 'secondary'] as const)('forwards an exact selected unbound refusal before a %s resolver', async emphasis => {
+    const resolver = vi.fn();
+    const fallback = vi.fn();
+    sdk = new RevTurbineCustomerSdk({
+      tenantId: 'tenant_ctas', user: { id: 'checkout_user' }, runtimeMode: 'local_only',
+      analytics: false, anonymousTelemetry: false,
+      checkoutSelection: (_path, context) => {
+        expect(context.index).toBe(0);
+        return { kind: 'plan', planHandle: 'pro', variationHandle: 'monthly' };
+      },
+      localRuntime: { playbook: {
+        artifact_type: 'playbook', format_version: '1.0.0', playbook_handle: 'default',
+        playbook_version_id: null, tenant_id: 'tenant_ctas', environment_id: 'staging',
+        plans: [], entitlements: [], entitlement_rules: [], segments: [], content_ui_paths: [],
+        plan_variations: [{ handle: 'monthly', plan_handle: 'pro', billing_period: 'monthly',
+          segment_handle: null, price_amount: 20, currency: 'USD', pricing_model: 'flat',
+          visibility: 'public', stripe_price_id: null, price_source: 'static' }],
+      } },
+    });
+    const registry = new CtaResolverRegistry();
+    registry.register('open_checkout', resolver);
+    await mount(<RevTurbineContext.Provider value={{ sdk, isReady: true, error: '',
+      initStatus: INIT_STATUS_OK, colorScheme: 'light', setContext: () => {} }}>
+      <PlacementRenderer placement={{ ...placement, ctas: [{ ...ctas[2], label: 'Checkout', emphasis }] }}
+        ctaResolvers={registry} onCtaClick={fallback} onSecondaryCtaClick={fallback} />
+    </RevTurbineContext.Provider>);
+    await click('Checkout');
+    expect(resolver).not.toHaveBeenCalled();
+    expect(fallback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: 'open_checkout' }),
+      expect.any(RevTurbineCheckoutUnavailableError));
+    expect(fallback.mock.calls[0][1].code).toBe('price_not_bound_in_environment');
+  });
+
   it('shows primary first, secondaries next and text actions last, keeping original indices and Blocking exits', async () => {
     const fallback = vi.fn();
     const activate = vi.fn();
@@ -89,16 +122,22 @@ describe('five CTA rendering and dispatch (ST-1425 AC-7/8/8b)', () => {
     bridgeUiPathResolversIntoRegistry({ open_checkout: initResolver }, registry);
     const explicit = vi.fn();
     registry.register('pause', explicit);
+    const olderDecision = vi.fn();
+    registry.register('downgrade', olderDecision);
     await mount(<PlacementRenderer placement={placement} ctaResolvers={registry} />);
     await click('Keep my plan');
     expect(initResolver).toHaveBeenCalledWith(ctas[2].path, expect.objectContaining({
       index: 2, kind: 'primary', label: 'Keep my plan', path: ctas[2].path, role: 'purchase', role_overridden: false,
+      config: { purchase: 'pro', fit: 'smallest_covering' },
     }));
     await click('Pause');
     expect(explicit).toHaveBeenCalledWith(expect.objectContaining({ type: 'pause', params: { months: 1 } }), expect.objectContaining({
       index: 1, kind: 'secondary', label: 'Pause', role: 'pause', role_overridden: true,
+      config: { reason: 'break' },
       placement: expect.objectContaining({ cta_path: ctas[2].path }),
     }));
+    await click('Switch down');
+    expect(olderDecision).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ index: 0, config: {} }));
   });
 
   it('hides dismiss-role CTAs at a gate and preserves the remaining authored index', async () => {
@@ -338,6 +377,9 @@ describe('CTA interactions use the one canonical event lane', () => {
       cta_label: 'Pause', cta_target: 'pause', cta_role: 'pause', cta_role_overridden: true,
       action_type: 'pause', action_success: success, action_outcome: success ? 'success' : 'failure' });
     expect(action).toHaveBeenCalledOnce();
+    expect(action).toHaveBeenCalledWith(expect.objectContaining({
+      cta: expect.objectContaining({ index: 1, config: { reason: 'break' } }),
+    }));
     expect(fallback).not.toHaveBeenCalled();
   });
   it('records a registered resolver click once, preserving all five fields and keeping the placement visible', async () => {

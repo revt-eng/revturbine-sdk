@@ -59,7 +59,10 @@ def _js_number(v: Any) -> float:
     if isinstance(v, bool):
         return 1.0 if v else 0.0
     if isinstance(v, (int, float)):
-        return float(v)
+        try:
+            return float(v)
+        except OverflowError:
+            return math.inf if v > 0 else -math.inf
     if v is None:
         return math.nan
     if isinstance(v, str):
@@ -502,13 +505,17 @@ def derive_local_entitlement_from_configured_rules(
             and isinstance(entry.get("amount"), (int, float))
             and not isinstance(entry.get("amount"), bool)
         ):
-            return float(entry["amount"])
+            return _to_double(entry["amount"])
         return None
 
     def _finite_balance(key: str) -> float | None:
         v = usage_balances.get(key)
-        if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
-            return float(v)
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            try:
+                if math.isfinite(v):
+                    return float(v)
+            except OverflowError:
+                return None
         return None
 
     # JS `??` chain: nullish-coalescing — 0 passes through, only
@@ -517,7 +524,7 @@ def derive_local_entitlement_from_configured_rules(
     used: float
     ctx_used = context.get("used") if context is not None else None
     if ctx_used is not None:
-        used = float(ctx_used)
+        used = _to_double(ctx_used)
     else:
         fb_h = _finite_balance(handle)
         fb_e = _finite_balance(entitlement_id)
@@ -669,7 +676,12 @@ def warn_on_non_access_check(handle: str, result: EntitlementCheckResult | None)
 def _int_if_integral(value: float) -> float | int:
     """JSON-parity guard: JS serializes integral numbers without a decimal
     point (``100``), Python floats as ``100.0`` — emit ``int`` when whole."""
-    return int(value) if isinstance(value, float) and value.is_integer() else value
+    if isinstance(value, float) and value.is_integer():
+        try:
+            return int(value)
+        except OverflowError:
+            return value
+    return value
 
 
 def _with_limit_fields(

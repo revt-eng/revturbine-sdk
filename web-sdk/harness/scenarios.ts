@@ -1329,6 +1329,7 @@ export function loadExportedConfig(raw: unknown): {
   const cfg = normalizeConfigArtifactOrThrow(raw, 'harness config', {
     tenantId: HARNESS_TENANT_ID,
     environmentId: 'production',
+    environmentIdDefaulted: true,
   });
   if (!cfg) throw new Error('Invalid config: not an object');
   if (!Array.isArray(cfg.plans)) throw new Error('Invalid config: plans must be an array');

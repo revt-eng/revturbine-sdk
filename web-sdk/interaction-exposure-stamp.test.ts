@@ -11,6 +11,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlacementOutput } from '@revt-eng/core';
 import { RevTurbineCustomerSdk } from './customer-side';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 import type { RevTurbineInitOptions, RevTurbineSurfaceSlotConfig } from './customer-side';
 import { PlacementController } from './controllers';
 
@@ -31,7 +32,7 @@ const output: PlacementOutput = {
   present_upsell: true,
 };
 
-function newSdk(playbookVersion?: string): RevTurbineCustomerSdk {
+async function newSdk(playbookVersion?: string): Promise<RevTurbineCustomerSdk> {
   const options = {
     tenantId: 'tenant_912',
     apiKey: 'sk_test',
@@ -55,13 +56,10 @@ function newSdk(playbookVersion?: string): RevTurbineCustomerSdk {
       },
     },
   } satisfies Partial<RevTurbineInitOptions>;
-  const sdk = new RevTurbineCustomerSdk(options);
-  if (playbookVersion) {
-    (sdk as unknown as { configProvider: unknown }).configProvider = {
-      getPlaybook: () => ({ playbook_version_id: playbookVersion }),
-    };
-  }
-  return sdk;
+  return admittedSdk({ ...options, localRuntime: { ...options.localRuntime, playbook: {
+    version: '1.0.0', change_set_id: playbookVersion ?? null,
+    plans: [], entitlements: [], entitlement_rules: [], segments: [], content_ui_paths: [],
+  } } });
 }
 
 /** Render `surfaceSlot` through a real controller and return the impression body it sent. */
@@ -107,7 +105,7 @@ afterEach(() => {
 
 describe('the impression of a gate-requested slot carries the exposure stamp', () => {
   it('stamps trigger_source, entitlement_handle and the configured playbook_version', async () => {
-    const body = await impressionFor(newSdk('pbv_912'), {
+    const body = await impressionFor(await newSdk('pbv_912'), {
       id: 'slot_gate',
       name: 'slot_gate',
       metadata: { surface_slot_category: 'gated', entitlement_handle: 'export_pdf' },
@@ -122,14 +120,14 @@ describe('the impression of a gate-requested slot carries the exposure stamp', (
   });
 
   it('a plain surface slot carries neither trigger_source nor entitlement_handle', async () => {
-    const body = await impressionFor(newSdk('pbv_912'), { id: 'slot_plain', name: 'slot_plain' });
+    const body = await impressionFor(await newSdk('pbv_912'), { id: 'slot_plain', name: 'slot_plain' });
     expect(body).not.toHaveProperty('trigger_source');
     expect(body).not.toHaveProperty('entitlement_handle');
     expect(body.playbook_version).toBe('pbv_912');
   });
 
-  it('a client without a configured Playbook omits playbook_version', async () => {
-    const body = await impressionFor(newSdk(), {
+  it('an admitted Playbook without a release id omits playbook_version', async () => {
+    const body = await impressionFor(await newSdk(), {
       id: 'slot_gate',
       name: 'slot_gate',
       metadata: { surface_slot_category: 'gated', entitlement_handle: 'export_pdf' },

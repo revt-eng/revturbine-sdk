@@ -12,6 +12,7 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineInitOptions } from './customer-side';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 
 type FetchCall = { url: string; init: RequestInit };
 let calls: FetchCall[];
@@ -56,8 +57,8 @@ afterEach(() => {
 /** Instances to tear down — see the flush-timer note in `afterEach`. */
 const created: RevTurbineCustomerSdk[] = [];
 
-function makeSdk(over: Partial<RevTurbineInitOptions> = {}): RevTurbineCustomerSdk {
-  const sdk = new RevTurbineCustomerSdk({
+async function makeSdk(over: Partial<RevTurbineInitOptions> = {}): Promise<RevTurbineCustomerSdk> {
+  const sdk = await admittedSdk({
     user: { id: 'u_test' },
     tenantId: 'tenant_abc',
     apiKey: 'sk_secret_key',
@@ -80,7 +81,7 @@ function trackBody(): { events: Array<Record<string, unknown>> } {
 
 describe('web-SDK PII redaction before send (plan 106)', () => {
   it('AC-5: redacts emails/cards in properties and hashes an email-shaped user_id', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     sdk.identify('user@example.com');
     await sdk.capture(
       'feature_used',
@@ -106,7 +107,7 @@ describe('web-SDK PII redaction before send (plan 106)', () => {
 
   it('AC-6: warns exactly once across multiple PII captures', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.capture('feature_used', { email: 'a@b.com' }, { immediate: true });
     await sdk.capture('feature_used', { email: 'c@d.com' }, { immediate: true });
 
@@ -118,7 +119,7 @@ describe('web-SDK PII redaction before send (plan 106)', () => {
 
   it('AC-6: does not warn for a clean batch', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.capture('feature_used', { plan: 'pro' }, { immediate: true });
 
     const piiWarnings = warn.mock.calls.filter((c) =>
@@ -131,7 +132,7 @@ describe('web-SDK PII redaction before send (plan 106)', () => {
 describe('web-SDK analytics opt-out (plan 106 REQ-8)', () => {
   it('AC-7: analytics:false suppresses all /api/track emission and the warning', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const sdk = makeSdk({ analytics: false });
+    const sdk = await makeSdk({ analytics: false });
     await sdk.capture('feature_used', { email: 'a@b.com' }, { immediate: true });
 
     expect(calls.some((c) => c.url.endsWith('/api/track'))).toBe(false);
@@ -142,7 +143,7 @@ describe('web-SDK analytics opt-out (plan 106 REQ-8)', () => {
   });
 
   it('default (analytics unset) still emits to /api/track', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.capture('feature_used', {}, { immediate: true });
     expect(calls.some((c) => c.url.endsWith('/api/track'))).toBe(true);
   });

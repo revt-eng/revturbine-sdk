@@ -10,6 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineInitOptions } from './customer-side';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 import { installAnnotatedCapture } from './telemetry';
 
 type FetchCall = { url: string; init: RequestInit };
@@ -37,8 +38,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function makeSdk(over: Partial<RevTurbineInitOptions> = {}): RevTurbineCustomerSdk {
-  return new RevTurbineCustomerSdk({
+function makeSdk(over: Partial<RevTurbineInitOptions> = {}): Promise<RevTurbineCustomerSdk> {
+  return admittedSdk({
     user: { id: 'u_test' },
     tenantId: 'tenant_abc',
     apiKey: 'sk',
@@ -59,7 +60,7 @@ function trackedRows(): Array<Record<string, unknown>> {
 
 describe('annotated capture → capture → redaction (REQ-14)', () => {
   it('redacts PII in an allowlisted prop value before it reaches the wire', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     document.body.innerHTML =
       '<button id="b" data-rt-event="cta_clicked" data-rt-prop-reporter="jane@acme.com" data-rt-prop-plan="pro"></button>';
     const cleanup = installAnnotatedCapture(document, (event, props) => {

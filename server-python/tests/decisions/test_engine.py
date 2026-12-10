@@ -506,6 +506,13 @@ class TestEntitlementRuleSurfacing:
             },
         }
 
+    def test_out_of_range_used_does_not_raise(self) -> None:
+        engine = DecisionEngine(registry=self._registry())
+        result = engine.check_entitlement("api_calls", context={"used": 10**400})
+        assert result["allowed"] is False
+        assert result["reason"] == "usage_limit_reached"
+        assert result["remaining"] == 0
+
     def test_no_matching_rule_fails_closed(self) -> None:
         # Kent's 2026-07-13 ruling: a configured entitlement with no rule
         # assigning it to the user's plan is DENIED (plan-#39 alignment,

@@ -13,6 +13,8 @@ export type {
   PlacementCustomCode,
   CtaResolver,
   CtaResolverContext,
+  CtaFallback,
+  CtaCheckoutGuard,
   PlacementCta,
 } from './types';
 export type {

@@ -1,5 +1,6 @@
 import type { RevTurbineComponentType, PlacementOutput, SdkMetadata } from '../customer-side';
 import type { RevTurbineConfigUiPathActionType, RuntimePromotionSnapshot } from '../generated';
+import type { RevTurbineCheckoutUnavailableError } from '../checkout-availability';
 
 /**
  * Content fields common to most surface templates.
@@ -70,6 +71,8 @@ export interface CtaResolverContext {
   label?: string;
   /** The activated CTA's own raw path; legacy placement fields stay intact. */
   path?: PlacementCta['path'];
+  /** Authored string settings for the clicked button. Older decisions supply an empty map. */
+  config?: PlacementCta['config'];
   /** Resolved semantic role, including tenant-defined roles. */
   role?: string;
   /** Whether the author overrode the path's default role. */
@@ -87,6 +90,12 @@ export interface CtaResolverContext {
  * actions (e.g. opening an integration flow) with their own logic.
  */
 export type CtaResolver = (uiPath: PlacementUiPath, context: CtaResolverContext) => void;
+
+/** Existing application CTA fallback, with additive unavailable action facts. */
+export type CtaFallback = (uiPath: PlacementUiPath, unavailable?: RevTurbineCheckoutUnavailableError) => void;
+
+/** Optional instance-bound check performed before any registered resolver. */
+export type CtaCheckoutGuard = (uiPath: PlacementUiPath, context: CtaResolverContext) => RevTurbineCheckoutUnavailableError | undefined;
 
 /** A resolved CTA from the decision contract, in authored order. */
 export type PlacementCta = NonNullable<PlacementOutput['ctas']>[number];

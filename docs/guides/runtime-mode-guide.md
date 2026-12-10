@@ -39,6 +39,42 @@ mode — no requests, no evaluation, fallbacks only.
 | `custom_endpoints` | Customer proxy/service boundaries | RevTurbine, cached locally as in connected mode | As connected mode, with the overridden context and telemetry calls going to customer endpoints | SDK cache and interaction state | Connected-mode config + `endpointOverrides` |
 | `local_only` (local mode) | Demos, offline use, and Playbooks that change with a deploy | Bundled with the app | None for config or decisions. The anonymous SDK init and error events are the one exception; set `anonymousTelemetry: false` for zero requests | SDK local runtime state in localStorage | `localRuntime: { playbook }` |
 
+## Connected environment admission and decision caches
+
+`environmentId` selects the connected Playbook and its event scope. An omitted
+or blank value adopts the authenticated key's environment; a tenant-wide key
+defaults to production. Explicit production is sent to the server. Unknown or
+conflicting scopes produce `RevTurbineEnvironmentError` during asynchronous
+initialization. React keeps children mounted and exposes the same error through
+`initStatus.cause` and the optional `onError` callback.
+
+Connected asynchronous `initRevTurbine()` also waits for a supplied `user`
+promise before admission. Resolve identity independently of awaiting init:
+using the returned session to resolve that promise would wait indefinitely.
+Synchronous SDK construction and local-only initialization retain their pending,
+disabled behavior. React unmount and SDK disposal cancel pending admission.
+
+Connected startup Playbooks and persisted decision answers cannot establish
+that authority. The first eligible delivery must complete admission before
+they can affect decisions or event transmission. Until then, credentialed reads
+bypass the HTTP cache without adding a selector to omitted production URLs.
+
+Connected decision caching is confined to one SDK/provider instance, whose
+endpoint, credential and admitted environment do not change. A changed Playbook
+snapshot clears those answers. The SDK does not read or write the older
+persisted decision-cache keys in connected mode: those entries have no scope
+or credential binding. They are left untouched, without migration or deletion,
+for existing local-only/custom-provider callers. Local-only `initialData`,
+artifact precedence and persisted decision behavior are unchanged. Legacy
+hydration grants do not override a connected Playbook.
+
+Optional client-context enrichment starts after admission and retains the same
+environment on its single session-token retry. The customer-owned zero-argument
+session minter must return a token for that environment. An unavailable scoped
+context leaves the admitted Playbook and app-supplied context usable. Checkout
+selection and source-aware draft loading remain outside this released-delivery
+implementation.
+
 ## Provider Fallback Strategy (Recommended)
 
 Provider fallbacks are orthogonal to runtime mode. You can configure them in any mode when you want explicit provider-chain control.

@@ -2,12 +2,14 @@
 
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { isDevelopmentBuild } from '../build-mode';
+import { useRevTurbine } from '../react/useRevTurbine';
 import type { PlacementOutput, RevTurbineComponentType, SdkMetadata } from '../customer-side';
 import type {
   PlacementSlotProps,
   PersonalizationContext,
   PlacementUiPath,
   CtaResolverContext,
+  CtaFallback,
 } from './types';
 import {
   PlacementTypeRegistry,
@@ -50,12 +52,12 @@ export interface PlacementRendererProps {
    * Callback when user clicks the primary CTA. Receives the parsed ui_path.
    * Acts as the fallback for action types with no registered resolver.
    */
-  onCtaClick?: (uiPath: PlacementUiPath) => void;
+  onCtaClick?: CtaFallback;
   /**
    * Callback when user clicks a secondary CTA. Receives the parsed ui_path.
    * Acts as the fallback for action types with no registered resolver.
    */
-  onSecondaryCtaClick?: (uiPath: PlacementUiPath) => void;
+  onSecondaryCtaClick?: CtaFallback;
   /** Callback when user dismisses the placement. */
   onDismiss?: (outputId: string) => void;
   /**
@@ -118,8 +120,13 @@ export function PlacementRenderer({
   style,
   fallback = null,
 }: PlacementRendererProps) {
+  const { sdk } = useRevTurbine();
   const effectiveRegistry = registry ?? getDefaultRegistry();
   const effectiveCtaResolvers = ctaResolvers ?? getDefaultCtaResolverRegistry();
+  const dispatch = useCallback((path: PlacementUiPath, context: CtaResolverContext, onFallback?: CtaFallback) => (
+    sdk ? sdk.dispatchCtaClick(path, context, effectiveCtaResolvers, onFallback)
+      : dispatchCtaClick(path, context, effectiveCtaResolvers, onFallback)
+  ), [sdk, effectiveCtaResolvers]);
   const impressionFiredRef = useRef(false);
 
   const slotType = useMemo(
@@ -165,6 +172,7 @@ export function PlacementRenderer({
       placement, kind: cta.emphasis === 'primary' ? 'primary' : 'secondary',
       ...(ownsResult && onCtaActivate ? { recordInteraction: (metadata: SdkMetadata) => onCtaActivate(index, metadata) } : {}),
       index, label: cta.label, path: cta.path, role: cta.role, role_overridden: cta.role_overridden,
+      config: { ...cta.config },
       ...(onSnooze || onRemindLater ? { remindLater: mountedSnooze ? (seconds?: number) => {
         if (onSnooze) onSnooze(placement.output_id, seconds, index);
         else onRemindLater?.(placement.output_id, seconds);
@@ -177,10 +185,10 @@ export function PlacementRenderer({
       if (!onCtaActivate || ownsResult) onDismiss?.(placement.output_id);
       return;
     }
-    dispatchCtaClick(path, context, effectiveCtaResolvers,
+    dispatch(path, context,
       cta.emphasis === 'primary' ? onCtaClick : (onSecondaryCtaClick ?? onCtaClick));
   }, [placement, renderCtas, excludeDismissCtas, onSnooze, onRemindLater, handleSnooze,
-    onCtaActivate, onDismiss, effectiveCtaResolvers, onCtaClick, onSecondaryCtaClick]);
+    onCtaActivate, onDismiss, effectiveCtaResolvers, dispatch, onCtaClick, onSecondaryCtaClick]);
 
   useEffect(() => {
     if (excludeDismissCtas && placement.ctas?.some(cta => cta.role === 'dismiss') &&
@@ -195,10 +203,10 @@ export function PlacementRenderer({
       handleIndexedCtaClick(primary < 0 ? 0 : primary);
       return;
     }
-    dispatchCtaClick(uiPath, { placement, kind: 'primary',
+    dispatch(uiPath, { placement, kind: 'primary', config: {},
       ...(onSnooze || onRemindLater ? { remindLater: handleSnooze } : {}),
-    }, effectiveCtaResolvers, onCtaClick);
-  }, [renderCtas, handleIndexedCtaClick, uiPath, placement, effectiveCtaResolvers, onCtaClick, onSnooze, onRemindLater, handleSnooze]);
+    }, onCtaClick);
+  }, [renderCtas, handleIndexedCtaClick, uiPath, placement, dispatch, onCtaClick, onSnooze, onRemindLater, handleSnooze]);
 
   const handleSecondaryCtaClick = useCallback(() => {
     if (renderCtas) {
@@ -206,10 +214,10 @@ export function PlacementRenderer({
       if (secondary) handleIndexedCtaClick(renderCtas.indexOf(secondary));
       return;
     }
-    dispatchCtaClick(uiPath, { placement, kind: 'secondary',
+    dispatch(uiPath, { placement, kind: 'secondary', config: {},
       ...(onSnooze || onRemindLater ? { remindLater: handleSnooze } : {}),
-    }, effectiveCtaResolvers, onSecondaryCtaClick);
-  }, [renderCtas, handleIndexedCtaClick, uiPath, placement, effectiveCtaResolvers, onSecondaryCtaClick, onSnooze, onRemindLater, handleSnooze]);
+    }, onSecondaryCtaClick);
+  }, [renderCtas, handleIndexedCtaClick, uiPath, placement, dispatch, onSecondaryCtaClick, onSnooze, onRemindLater, handleSnooze]);
 
   const handleDismiss = useCallback(() => {
     onDismiss?.(placement.output_id);

@@ -47,10 +47,84 @@ also require a changelog entry.
 
 ---
 
-## Unreleased
+## 0.19.1
+
+Release RL-4.
+
+### Added
+
+- Node backends can pass `environmentId` to `createClientSession` or
+  `clientSessions.create` to mint a child session for an environment their
+  server key can access. Omission keeps the key's default environment.
+
+- Python and Rust server applications can load a tenant and environment scoped
+  Playbook through a refreshable delivery session. Rust applications opt into
+  the `connected-delivery` feature. Local portable files select price links by
+  environment in JavaScript, Python and Rust.
+- SDK telemetry records a draft's identifier and exact content digest when the
+  event is captured. A delayed batch preserves the version a user experienced.
+
+
+- Connected Web and React clients can request the current Playbook with
+  `playbook: 'draft'` in a named non-production environment that has draft
+  delivery enabled. `getPlaybookDeliveryInfo()` reports the admitted source
+  and content digest. `refreshPlaybook()` checks the current source again.
+  A valid released fallback is identified by `no_active_draft`; an invalid
+  draft rejects with its validation findings.
+
+- Placement decisions expose each button's authored string settings in
+  `ctas[].config`. Click resolvers receive the activated button's settings in
+  `context.config`. Existing action paths and callbacks keep their behavior.
+
+- Connected Web/React released delivery admits one authenticated environment
+  for Playbooks, optional context reads and behavioral event stamps. A key valid
+  for production can select a named environment in its tenant. An omitted or
+  blank `environmentId` uses the key's default environment. For a local Playbook,
+  its declared environment wins. An explicit mismatch warns once per value pair
+  within the same initialization, including in production builds.
+  Unknown or conflicting environments reject asynchronous init with
+  `RevTurbineEnvironmentError`. React retains children and exposes the original
+  error through `initStatus.cause` and the optional `onError` callback.
+- Development builds warn once per definite paid non-Clerk unbound variation
+  and environment. The optional `checkoutSelection` callback supplies the exact
+  selected plan/add-on variation. For a paid unbound non-production Stripe price,
+  SDK CTA dispatch invokes the application fallback with
+  `RevTurbineCheckoutUnavailableError` (`price_not_bound_in_environment`) before
+  any registered checkout resolver. React forwards it as the optional second
+  `onCtaClick` argument. Headless callers use `sdk.dispatchCtaClick` or check
+  `sdk.getCheckoutUnavailableReason` after choosing a variation. Missing or
+  ambiguous selection permits choosing; bound, free, other-provider and
+  production purchases retain existing behavior. Dispatch still returns a
+  boolean and resolvers retain their existing return signatures.
+
+### Changed
+
+- **What changed:** connected startup seeds and unbound persisted/hydrated
+  answers cannot establish environment authority. Connected decision caches
+  now stay within one provider instance and clear on a new Playbook snapshot;
+  legacy persisted keys are left untouched for local-only/custom providers.
+  Scoped delivery verifies raw scope, tenant and exact bytes; configured
+  manifest trust cannot fall back to unsigned content. Pending events wait for
+  admission, and scope refusals/disposal discard unadmitted work.
+  **Landed in / Fail-closed in:** 0.19.1. **Proving tests:**
+  `connected-environment.test.ts`, `playbook-load-failure.test.ts`,
+  `RevTurbineProvider.connected-environment.test.tsx`, and
+  `e2e/environment-http-cache.spec.ts`.
 
 ### Fixed
 
+- The TypeScript SDK keeps environment scope out of browser user-context inputs
+  and snapshots. Applications can continue to initialize with a user ID alone.
+
+- The TypeScript SDK warns when an explicitly requested environment differs
+  from a local Playbook's environment. The Playbook still keeps its environment
+  and initialization succeeds. Omitted, empty and whitespace-only environment
+  options stay quiet; repeated reads and refreshes warn once per distinct pair
+  within each SDK context. Existing event stamps and connected requests keep
+  their behavior.
+- The optional `ConfigTargetDefaults.environmentIdDefaulted` flag lets artifact
+  loader callers distinguish a default from an explicit production choice.
+  `LegacyConfigTargetDefaults` remains a compatible alias.
 - **Python: an out-of-range integer `used` or Playbook limit no longer raises
   `OverflowError` (BUG-1737).** `can` / `check_entitlement` converted
   `context.used` and a rule's `limit_value` (and the same `resolve_limit_value`

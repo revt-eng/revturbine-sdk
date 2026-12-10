@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineInitOptions } from './customer-side';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 
 type FetchCall = { url: string; init: RequestInit };
 let calls: FetchCall[];
@@ -34,8 +35,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function makeSdk(over: Partial<RevTurbineInitOptions> = {}): RevTurbineCustomerSdk {
-  return new RevTurbineCustomerSdk({
+function makeSdk(over: Partial<RevTurbineInitOptions> = {}): Promise<RevTurbineCustomerSdk> {
+  return admittedSdk({
     user: { id: 'u_test' },
     tenantId: 'tenant_abc',
     apiKey: 'sk',
@@ -69,7 +70,7 @@ function semanticBag(row: Record<string, unknown>): Record<string, unknown> {
 
 describe('canonical placement_interaction (Q-3)', () => {
   it('dismiss emits placement_interaction with interaction_type "dismiss"', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.dismiss('out_1');
     await sdk.flushEvents();
 
@@ -81,7 +82,7 @@ describe('canonical placement_interaction (Q-3)', () => {
   });
 
   it('snooze maps to interaction_type "remind_me_later"', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.snooze('out_2', 1800);
     await sdk.flushEvents();
 
@@ -92,7 +93,7 @@ describe('canonical placement_interaction (Q-3)', () => {
   });
 
   it('convert maps to interaction_type "cta_completed"', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.convert('out_3');
     await sdk.flushEvents();
 
@@ -101,7 +102,7 @@ describe('canonical placement_interaction (Q-3)', () => {
   });
 
   it('never emits the retired placement_dismissed / _snoozed / _converted names', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.dismiss('out_1');
     await sdk.snooze('out_2');
     await sdk.convert('out_3');
@@ -123,7 +124,7 @@ describe('canonical placement_interaction (Q-3)', () => {
   // nothing, so gate and placement telemetry was emitted correctly and read as
   // empty. Nothing anywhere consumed the `semantic` marker that cost that level.
   it('nests semantic fields at properties.payload, never payload.payload', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.dismiss('out_1');
     await sdk.flushEvents();
 
@@ -143,7 +144,7 @@ describe('canonical placement_interaction (Q-3)', () => {
   // over. The funnel could be sliced by rule at both ends and not in the middle.
   describe('rule_handle on the interaction (BL-0182)', () => {
     it('stamps the winning rule when the caller supplies one', async () => {
-      const sdk = makeSdk();
+      const sdk = await makeSdk();
       await sdk.trackTreatmentInteraction({
         userId: 'user_1',
         placementId: 'usage_70_banner',
@@ -160,7 +161,7 @@ describe('canonical placement_interaction (Q-3)', () => {
       // ABSENT, not null. `null` on the wire means "a rule was selected and
       // none matched"; a bare caller with no decision is a different fact, and
       // conflating them is what would poison the slice's coverage numbers.
-      const sdk = makeSdk();
+      const sdk = await makeSdk();
       await sdk.trackTreatmentInteraction({
         userId: 'user_1',
         placementId: 'usage_70_banner',
@@ -178,7 +179,7 @@ describe('canonical placement_interaction (Q-3)', () => {
       // `placement_interaction` event is the record the presentation row is
       // derived from, so `placement_exposure_attribution.rule_handle` records
       // the rule the exposure was DECIDED by from this event alone.
-      const sdk = makeSdk();
+      const sdk = await makeSdk();
       await sdk.trackTreatmentInteraction({
         userId: 'user_1',
         placementId: 'usage_70_banner',
@@ -198,7 +199,7 @@ describe('canonical placement_interaction (Q-3)', () => {
       // was selected and none matched"; the SDK cannot tell that apart from
       // "no decision in scope" — `PlacementOutput.rule_id` is simply missing in
       // both — so it asserts neither.
-      const sdk = makeSdk();
+      const sdk = await makeSdk();
       await sdk.trackTreatmentInteraction({
         userId: 'user_1',
         placementId: 'usage_70_banner',

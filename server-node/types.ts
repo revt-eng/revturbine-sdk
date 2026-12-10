@@ -12,6 +12,7 @@
 // ---------------------------------------------------------------------------
 
 import type {
+  ProductKeyMintEnvironment,
   PlacementDecisionOutput,
   ServerEvaluationPayload,
   ServerEvaluationPayloadDecisionsItem,
@@ -108,6 +109,8 @@ export interface ServerEvaluationRequest {
 export interface CreateClientSessionInput {
   /** The end-user subject the token is minted for (opaque to RevTurbine). */
   subject: string;
+  /** Target environment for the child session. Omission uses the server key's default. */
+  environmentId?: ProductKeyMintEnvironment['environment_id'];
   /** Optional surface / session scope hint (e.g. a page or feature area). */
   surface?: string;
   /**

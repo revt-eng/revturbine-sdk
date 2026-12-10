@@ -15,6 +15,7 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineInitOptions, RevTurbineConfig } from './customer-side';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 
 type FetchCall = { url: string; init: RequestInit };
 
@@ -63,8 +64,8 @@ function makeConfig(changeSetId: string): RevTurbineConfig {
   } as unknown as RevTurbineConfig;
 }
 
-function makeSdk(over: Partial<RevTurbineInitOptions> = {}): RevTurbineCustomerSdk {
-  return new RevTurbineCustomerSdk({
+function makeSdk(over: Partial<RevTurbineInitOptions> = {}): Promise<RevTurbineCustomerSdk> {
+  return admittedSdk({
     user: { id: 'u_test' },
     tenantId: 'tenant_abc',
     apiKey: 'sk_secret_key',
@@ -94,7 +95,7 @@ function wireEvent(name: string): Record<string, unknown> {
 describe('plan 144 TASK-10 — provenance columns on the wire', () => {
   describe('origin classification', () => {
     it("classifies a customer track() as 'explicit'", async () => {
-      const sdk = makeSdk();
+      const sdk = await makeSdk();
       await sdk.capture('feature_used', {}, { immediate: true });
       expect(wireEvent('feature_used').origin).toBe('explicit');
     });
@@ -104,7 +105,7 @@ describe('plan 144 TASK-10 — provenance columns on the wire', () => {
       // generic capture() now namespaces platform names, and a namespaced
       // customer collision correctly classifies as 'explicit', not
       // 'automatic' — forged names must not inherit platform provenance.
-      const sdk = makeSdk();
+      const sdk = await makeSdk();
       await sdk.emitPlatformEvent('placement_exposed', {
         placement_id: 'pl_1',
         surface_slot_id: null,
@@ -116,19 +117,19 @@ describe('plan 144 TASK-10 — provenance columns on the wire', () => {
     });
 
     it("classifies a gate event as 'automatic'", async () => {
-      const sdk = makeSdk();
+      const sdk = await makeSdk();
       await sdk.emitPlatformEvent('gate_denied', { entitlement_handle: 'seats', reason: null }, { immediate: true });
       expect(wireEvent('gate_denied').origin).toBe('automatic');
     });
 
     it("classifies a forged platform name from the generic lane as 'explicit'", async () => {
-      const sdk = makeSdk();
+      const sdk = await makeSdk();
       await sdk.capture('placement_exposed', {}, { immediate: true });
       expect(wireEvent('clickstream_placement_exposed').origin).toBe('explicit');
     });
 
     it("classifies impression as 'automatic'", async () => {
-      const sdk = makeSdk();
+      const sdk = await makeSdk();
       await sdk.capture('impression', {}, { immediate: true });
       expect(wireEvent('impression').origin).toBe('automatic');
     });
@@ -138,7 +139,7 @@ describe('plan 144 TASK-10 — provenance columns on the wire', () => {
     it('lifts decision_id from the nested payload bag alongside placement_id', async () => {
       // Lifting is lane-independent envelope mechanics; the generic lane's
       // carrier lands under its namespaced wire name (plan 228 TASK-4).
-      const sdk = makeSdk();
+      const sdk = await makeSdk();
       await sdk.capture(
         'placement_exposed',
         { payload: { decision_id: 'dec_1', placement_id: 'pl_1' } },
@@ -150,13 +151,13 @@ describe('plan 144 TASK-10 — provenance columns on the wire', () => {
     });
 
     it('lifts a top-level decision_id', async () => {
-      const sdk = makeSdk();
+      const sdk = await makeSdk();
       await sdk.capture('placement_exposed', { decision_id: 'dec_top' }, { immediate: true });
       expect(wireEvent('clickstream_placement_exposed').decision_id).toBe('dec_top');
     });
 
     it('leaves decision_id null when the event carries none', async () => {
-      const sdk = makeSdk();
+      const sdk = await makeSdk();
       await sdk.capture('feature_used', {}, { immediate: true });
       expect(wireEvent('feature_used').decision_id).toBeNull();
     });
@@ -164,13 +165,13 @@ describe('plan 144 TASK-10 — provenance columns on the wire', () => {
 
   describe('playbook_version lifting', () => {
     it('stamps the configured exported-config release version on every row', async () => {
-      const sdk = makeSdk({ localRuntime: { playbook: makeConfig('pv_7_3_1') } });
+      const sdk = await makeSdk({ localRuntime: { playbook: makeConfig('pv_7_3_1') } });
       await sdk.capture('feature_used', {}, { immediate: true });
       expect(wireEvent('feature_used').playbook_version).toBe('pv_7_3_1');
     });
 
     it('leaves playbook_version null when no exported config is configured', async () => {
-      const sdk = makeSdk();
+      const sdk = await makeSdk();
       await sdk.capture('feature_used', {}, { immediate: true });
       expect(wireEvent('feature_used').playbook_version).toBeNull();
     });

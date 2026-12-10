@@ -54,7 +54,17 @@ Use a Playbook checked into your app for local mode, or let the SDK retrieve the
 
 In every mode the SDK evaluates entitlements and placements inside your app, from the Playbook it holds. No check and no placement decision makes a network call.
 
-In `revturbine_server` mode the SDK fetches the launched Playbook at init, keeps it in memory, and re-checks for a new release at most once a minute — a launched Playbook is immutable per version, so polling more often would only waste requests. If a refresh fails, the SDK keeps the last-known-good Playbook and never throws. Before the first Playbook has arrived, an entitlement check denies with an infrastructure reason (`config_unavailable`) rather than guessing.
+By default, in `revturbine_server` mode the SDK fetches the launched Playbook at init, keeps it in memory, and re-checks for a new release at most once a minute. An ordinary transient refresh failure can retain the last-known-good Playbook in its admitted scope. Unknown or conflicting environment authority is refused and removes active content. Before admission, an entitlement check denies with `config_unavailable` rather than using an unverified seed.
+
+`environmentId` selects the connected Playbook and event scope. A public or server key valid for production defaults to production and can select a named environment in its tenant. A sandbox-restricted key defaults to its sandbox. The asynchronous initializer rejects environment refusals with `RevTurbineEnvironmentError`. React keeps children mounted, reports the original error in `initStatus.cause`, and invokes the optional `onError` callback.
+
+Connected decision caches live within one SDK/provider instance. A changed Playbook clears them. Older persisted decision-cache entries have no endpoint, credential or environment binding, so connected mode neither reads nor writes those keys. It leaves them untouched for local-only/custom-provider callers; no data migration or deletion runs. Local-only `initialData` and artifact precedence retain their existing behavior.
+
+Optional client-context enrichment begins after admission and keeps the same selector on its single session-token retry. Its zero-argument session minter remains customer-owned and must return a token for the admitted environment. Unsupported enrichment leaves the Playbook and app-provided context usable.
+
+To test a draft, set `playbook: 'draft'` and an explicit named sandbox `environmentId` with a key bound to that environment. Draft delivery must be enabled there. If no draft is open, the SDK uses the launched Playbook and reports `no_active_draft`. An invalid draft rejects with `draft_invalid` and its validation findings.
+
+When a shopper selects a paid plan or add-on variation with no Stripe price link in that sandbox, the application checkout fallback receives `price_not_bound_in_environment`. While the shopper is still choosing, selection can continue. See [Test a Playbook in a named environment](/guides/environments/).
 
 Set the mode with the typed **`RuntimeMode`** constant rather than a raw string:
 
@@ -166,7 +176,7 @@ Use your actual plan handle and CTA action types. Branding is optional and merge
 `localRuntime.playbook` has two roles, decided by `runtimeMode`:
 
 - **No `runtimeMode`, or `local_only`:** the Playbook is the whole runtime. The SDK fills a placeholder `tenantId`, `publicKey` and `endpoint`, and makes no hosted calls.
-- **A connected `runtimeMode` (`RuntimeMode.Server` or `RuntimeMode.CustomEndpoints`):** the Playbook is a **startup seed**. The SDK keeps exactly the options you pass, so a browser init with only `publicKey` uses the hosted default endpoint and learns its tenant from the key, like an init without a seed. The seed answers entitlement and placement decisions immediately, the delivered Playbook replaces it when it arrives, and the seed stays in force if delivery fails (`getPlaybookLoadFailure()` says why).
+- **A connected `runtimeMode` (`RuntimeMode.Server` or `RuntimeMode.CustomEndpoints`):** a bundled Playbook cannot prove the delivery key's environment. The SDK keeps your connection options, but waits for authenticated hosted content before answering Playbook-backed decisions. A seed does not remain active after an initial delivery failure. A key-only browser init still learns its tenant from the authenticated delivery; `getPlaybookLoadFailure()` reports why content could not be admitted.
 
 ```ts
 import { initRevTurbine, RuntimeMode } from '@revturbine/sdk';

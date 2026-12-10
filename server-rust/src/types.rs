@@ -21193,7 +21193,8 @@ pub enum AnalyticsAnnotationVariant2Until {}
 #[doc = "      \"type\": \"string\","]
 #[doc = "      \"enum\": ["]
 #[doc = "        \"tenant_billing\","]
-#[doc = "        \"sdk_environment\""]
+#[doc = "        \"sdk_environment\","]
+#[doc = "        \"environment_billing\""]
 #[doc = "      ],"]
 #[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
 #[doc = "    },"]
@@ -21414,7 +21415,8 @@ impl<'de> ::serde::Deserialize<'de> for AnalyticsAttributionMetaDisclosuresItem 
 #[doc = "  \"type\": \"string\","]
 #[doc = "  \"enum\": ["]
 #[doc = "    \"tenant_billing\","]
-#[doc = "    \"sdk_environment\""]
+#[doc = "    \"sdk_environment\","]
+#[doc = "    \"environment_billing\""]
 #[doc = "  ],"]
 #[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
 #[doc = "}"]
@@ -21437,12 +21439,15 @@ pub enum AnalyticsAttributionMetaEnvironmentScope {
     TenantBilling,
     #[serde(rename = "sdk_environment")]
     SdkEnvironment,
+    #[serde(rename = "environment_billing")]
+    EnvironmentBilling,
 }
 impl ::std::fmt::Display for AnalyticsAttributionMetaEnvironmentScope {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
             Self::TenantBilling => f.write_str("tenant_billing"),
             Self::SdkEnvironment => f.write_str("sdk_environment"),
+            Self::EnvironmentBilling => f.write_str("environment_billing"),
         }
     }
 }
@@ -21452,6 +21457,7 @@ impl ::std::str::FromStr for AnalyticsAttributionMetaEnvironmentScope {
         match value {
             "tenant_billing" => Ok(Self::TenantBilling),
             "sdk_environment" => Ok(Self::SdkEnvironment),
+            "environment_billing" => Ok(Self::EnvironmentBilling),
             _ => Err("invalid value".into()),
         }
     }
@@ -52131,7 +52137,8 @@ impl ::std::convert::TryFrom<::std::string::String> for AttributionCreditBasis {
 #[doc = "    \"environment_scope\": {"]
 #[doc = "      \"readOnly\": true,"]
 #[doc = "      \"$ref\": \"#/$defs/AttributionEnvironmentScope\","]
-#[doc = "      \"x-revturbine-data-classification\": \"operational\""]
+#[doc = "      \"x-revturbine-data-classification\": \"operational\","]
+#[doc = "      \"x-revturbine-schema-exposure\": \"internal\""]
 #[doc = "    },"]
 #[doc = "    \"episode_id\": {"]
 #[doc = "      \"readOnly\": true,"]
@@ -52520,43 +52527,8 @@ impl ::std::convert::TryFrom<::std::string::String> for AttributionCreditBasis {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": ["]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"lane\","]
-#[doc = "        \"direction\","]
-#[doc = "        \"subject_at\""]
-#[doc = "      ],"]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"subject_kind\","]
-#[doc = "        \"subject_id\""]
-#[doc = "      ],"]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"movement_kind\","]
-#[doc = "        \"status\","]
-#[doc = "        \"subject_at\""]
-#[doc = "      ]"]
-#[doc = "    ],"]
-#[doc = "    \"table\": \"attributionCredits\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"subject_kind\","]
-#[doc = "      \"subject_id\","]
-#[doc = "      \"attribution_policy_version\","]
-#[doc = "      \"lane\","]
-#[doc = "      \"direction\","]
-#[doc = "      \"target_key\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -54351,7 +54323,7 @@ impl ::std::convert::TryFrom<::std::string::String> for AttributionDirection {
 #[doc = "    \"sdk_environment\","]
 #[doc = "    \"account_activity\""]
 #[doc = "  ],"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
 #[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
@@ -54878,7 +54850,8 @@ impl ::std::convert::TryFrom<::std::string::String> for AttributionRunKind {
 #[doc = "    \"environment_scope\": {"]
 #[doc = "      \"readOnly\": true,"]
 #[doc = "      \"$ref\": \"#/$defs/AttributionEnvironmentScope\","]
-#[doc = "      \"x-revturbine-data-classification\": \"operational\""]
+#[doc = "      \"x-revturbine-data-classification\": \"operational\","]
+#[doc = "      \"x-revturbine-schema-exposure\": \"internal\""]
 #[doc = "    },"]
 #[doc = "    \"episode_id\": {"]
 #[doc = "      \"readOnly\": true,"]
@@ -55119,29 +55092,8 @@ impl ::std::convert::TryFrom<::std::string::String> for AttributionRunKind {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": ["]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"settled\","]
-#[doc = "        \"subject_at\""]
-#[doc = "      ]"]
-#[doc = "    ],"]
-#[doc = "    \"table\": \"attributionRuns\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"subject_kind\","]
-#[doc = "      \"subject_id\","]
-#[doc = "      \"attribution_policy_version\","]
-#[doc = "      \"attribution_version\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -56543,7 +56495,8 @@ impl ::std::convert::TryFrom<::std::string::String> for AttributionTouchKind {
 #[doc = "    \"environment_scope\": {"]
 #[doc = "      \"readOnly\": true,"]
 #[doc = "      \"$ref\": \"#/$defs/AttributionEnvironmentScope\","]
-#[doc = "      \"x-revturbine-data-classification\": \"operational\""]
+#[doc = "      \"x-revturbine-data-classification\": \"operational\","]
+#[doc = "      \"x-revturbine-schema-exposure\": \"internal\""]
 #[doc = "    },"]
 #[doc = "    \"episode_id\": {"]
 #[doc = "      \"readOnly\": true,"]
@@ -56877,35 +56830,8 @@ impl ::std::convert::TryFrom<::std::string::String> for AttributionTouchKind {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": ["]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"subject_kind\","]
-#[doc = "        \"subject_id\""]
-#[doc = "      ],"]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"account_key\","]
-#[doc = "        \"subject_at\""]
-#[doc = "      ]"]
-#[doc = "    ],"]
-#[doc = "    \"table\": \"attributionTouches\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"subject_kind\","]
-#[doc = "      \"subject_id\","]
-#[doc = "      \"attribution_policy_version\","]
-#[doc = "      \"touch_kind\","]
-#[doc = "      \"touch_rank\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -107326,36 +107252,8 @@ impl ::std::convert::TryFrom<::std::string::String> for BillingMirrorCheckoutMod
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": ["]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"provider\","]
-#[doc = "        \"payer_provider_id\""]
-#[doc = "      ],"]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"provider\","]
-#[doc = "        \"subscription_provider_id\""]
-#[doc = "      ],"]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"completed_at\""]
-#[doc = "      ]"]
-#[doc = "    ],"]
-#[doc = "    \"table\": \"billingMirrorCheckoutSession\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"provider\","]
-#[doc = "      \"provider_id\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -108613,36 +108511,8 @@ impl ::std::convert::TryFrom<::std::string::String> for BillingMirrorCoverageSta
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": ["]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"provider\","]
-#[doc = "        \"payer_provider_id\""]
-#[doc = "      ],"]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"provider\","]
-#[doc = "        \"subscription_provider_id\""]
-#[doc = "      ],"]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"created_at_provider\""]
-#[doc = "      ]"]
-#[doc = "    ],"]
-#[doc = "    \"table\": \"billingMirrorInvoice\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"provider\","]
-#[doc = "      \"provider_id\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -109332,32 +109202,8 @@ impl<'de> ::serde::Deserialize<'de> for BillingMirrorInvoiceCurrency {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": ["]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"provider\","]
-#[doc = "        \"invoice_provider_id\""]
-#[doc = "      ],"]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"provider\","]
-#[doc = "        \"subscription_item_provider_id\""]
-#[doc = "      ]"]
-#[doc = "    ],"]
-#[doc = "    \"table\": \"billingMirrorInvoiceLine\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"provider\","]
-#[doc = "      \"provider_id\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -111526,26 +111372,8 @@ impl<'de> ::serde::Deserialize<'de> for BillingMirrorInvoiceTotalMinor {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": ["]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"observed_at\""]
-#[doc = "      ]"]
-#[doc = "    ],"]
-#[doc = "    \"table\": \"billingMirrorOffering\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"provider\","]
-#[doc = "      \"provider_id\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -112213,26 +112041,8 @@ impl<'de> ::serde::Deserialize<'de> for BillingMirrorOfferingTenantId {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": ["]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"observed_at\""]
-#[doc = "      ]"]
-#[doc = "    ],"]
-#[doc = "    \"table\": \"billingMirrorPayer\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"provider\","]
-#[doc = "      \"provider_id\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -113225,31 +113035,8 @@ impl<'de> ::serde::Deserialize<'de> for BillingMirrorPayerTenantId {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": ["]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"provider\","]
-#[doc = "        \"payer_provider_id\""]
-#[doc = "      ],"]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"captured_at\""]
-#[doc = "      ]"]
-#[doc = "    ],"]
-#[doc = "    \"table\": \"billingMirrorPayment\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"provider\","]
-#[doc = "      \"provider_id\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -114722,27 +114509,8 @@ impl<'de> ::serde::Deserialize<'de> for BillingMirrorPaymentTenantId {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": ["]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"provider\","]
-#[doc = "        \"offering_provider_id\""]
-#[doc = "      ]"]
-#[doc = "    ],"]
-#[doc = "    \"table\": \"billingMirrorPrice\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"provider\","]
-#[doc = "      \"provider_id\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -115507,22 +115275,8 @@ impl<'de> ::serde::Deserialize<'de> for BillingMirrorPriceTenantId {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": [],"]
-#[doc = "    \"table\": \"billingMirrorPriceTerm\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"provider\","]
-#[doc = "      \"provider_id\","]
-#[doc = "      \"term_key\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -116794,31 +116548,8 @@ impl ::std::convert::TryFrom<::std::string::String> for BillingMirrorProvider {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": ["]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"provider\","]
-#[doc = "        \"payer_provider_id\""]
-#[doc = "      ],"]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"status\""]
-#[doc = "      ]"]
-#[doc = "    ],"]
-#[doc = "    \"table\": \"billingMirrorSubscription\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"provider\","]
-#[doc = "      \"provider_id\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -117411,32 +117142,8 @@ impl<'de> ::serde::Deserialize<'de> for BillingMirrorSubscriptionCurrency {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": ["]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"provider\","]
-#[doc = "        \"subscription_provider_id\""]
-#[doc = "      ],"]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"provider\","]
-#[doc = "        \"price_provider_id\""]
-#[doc = "      ]"]
-#[doc = "    ],"]
-#[doc = "    \"table\": \"billingMirrorSubscriptionItem\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"provider\","]
-#[doc = "      \"provider_id\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -119256,35 +118963,8 @@ impl<'de> ::serde::Deserialize<'de> for BillingMirrorSubscriptionTenantId {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": ["]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"source_updated_at\""]
-#[doc = "      ],"]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"provider\","]
-#[doc = "        \"entity_kind\","]
-#[doc = "        \"provider_id\""]
-#[doc = "      ]"]
-#[doc = "    ],"]
-#[doc = "    \"table\": \"billingObservations\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"provider\","]
-#[doc = "      \"entity_kind\","]
-#[doc = "      \"provider_id\","]
-#[doc = "      \"source_updated_at\","]
-#[doc = "      \"content_hash\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -138109,7 +137789,7 @@ pub struct BillingSourceObservationEvidenceDiscounts {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
 #[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
@@ -154761,8 +154441,8 @@ impl<'de> ::serde::Deserialize<'de> for Currency {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -154969,19 +154649,8 @@ pub struct Customer {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"customer_operations\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"table\": \"customerAccounts\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"account_id\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -155642,18 +155311,8 @@ impl<'de> ::serde::Deserialize<'de> for CustomerAccountMergedInto {
 #[doc = "  \"additionalProperties\": false,"]
 #[doc = "  \"x-revturbine-context\": \"customer_operations\","]
 #[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"table\": \"customerAccountObservations\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"environment_id\","]
-#[doc = "      \"is_test\","]
-#[doc = "      \"user_id\","]
-#[doc = "      \"account_id\""]
-#[doc = "    ]"]
-#[doc = "  },"]
 #[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\","]
 #[doc = "  \"x-revturbine-sdk-input\": false,"]
 #[doc = "  \"x-revturbine-source\": \"runtime\""]
 #[doc = "}"]
@@ -163871,6 +163530,940 @@ impl<'de> ::serde::Deserialize<'de> for DeleteProtectionDecisionProtectedSubscri
             })
     }
 }
+#[doc = "`DeliveryPlaybook`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"artifact_type\","]
+#[doc = "    \"content_ui_paths\","]
+#[doc = "    \"entitlement_rules\","]
+#[doc = "    \"entitlements\","]
+#[doc = "    \"environment_id\","]
+#[doc = "    \"format_version\","]
+#[doc = "    \"plans\","]
+#[doc = "    \"playbook_source\","]
+#[doc = "    \"playbook_version_id\","]
+#[doc = "    \"segments\","]
+#[doc = "    \"tenant_id\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"addon_variations\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigAddonVariationsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"addons\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigAddonsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"artifact_type\": {"]
+#[doc = "      \"readOnly\": true,"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"const\": \"playbook\","]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"code-constant\""]
+#[doc = "    },"]
+#[doc = "    \"bundle_min_readable_schema_version\": {"]
+#[doc = "      \"readOnly\": true,"]
+#[doc = "      \"type\": \"integer\","]
+#[doc = "      \"maximum\": 9007199254740991.0,"]
+#[doc = "      \"minimum\": 0.0,"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"code-constant\""]
+#[doc = "    },"]
+#[doc = "    \"bundle_schema_version\": {"]
+#[doc = "      \"readOnly\": true,"]
+#[doc = "      \"type\": \"integer\","]
+#[doc = "      \"maximum\": 9007199254740991.0,"]
+#[doc = "      \"minimum\": 0.0,"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"code-constant\""]
+#[doc = "    },"]
+#[doc = "    \"content_overrides\": {"]
+#[doc = "      \"deprecated\": true,"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"additionalProperties\": {"]
+#[doc = "        \"type\": \"object\","]
+#[doc = "        \"additionalProperties\": {"]
+#[doc = "          \"type\": \"string\""]
+#[doc = "        },"]
+#[doc = "        \"propertyNames\": {"]
+#[doc = "          \"type\": \"string\""]
+#[doc = "        }"]
+#[doc = "      },"]
+#[doc = "      \"propertyNames\": {"]
+#[doc = "        \"type\": \"string\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-deprecation\": {"]
+#[doc = "        \"reason\": \"Content overrides moved to Message Block / Payload content (plan 118 TASK-6); no longer a Playbook authoring input.\","]
+#[doc = "        \"remove_after\": \"one compatibility window\","]
+#[doc = "        \"replacement\": \"Message Block / Placement Payload content\","]
+#[doc = "        \"since\": \"0.1.117\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"content_promotions\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/ContentPromotion\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"content_ui_paths\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/ContentUiPath\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"enforcement_defaults\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigEnforcementDefaultsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"entitlement_rules\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RuntimeEntitlementRule\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"entitlements\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigEntitlementsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"environment_id\": {"]
+#[doc = "      \"type\": \"string\""]
+#[doc = "    },"]
+#[doc = "    \"experiments\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {},"]
+#[doc = "      \"maxItems\": 0,"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"exported_at\": {"]
+#[doc = "      \"readOnly\": true,"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"format\": \"date-time\","]
+#[doc = "      \"pattern\": \"^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d(?::[0-5]\\\\d(?:\\\\.\\\\d+)?)?(?:Z))$\","]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"runtime\""]
+#[doc = "    },"]
+#[doc = "    \"extension_rules\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigExtensionRulesItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"format_version\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"const\": \"1.1.0\""]
+#[doc = "    },"]
+#[doc = "    \"free_trial_rules\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigFreeTrialRuleItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"message_blocks\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/MessageBlock\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"meter_bindings\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigMeterBindingsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"objectives\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigObjectivesItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"personalization_tokens\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigPersonalizationTokensItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"placement_payloads\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigPlacementPayloadItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"placement_settings\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigPlacementSettingsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"placement_slots\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RuntimePlacementSlot\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"placements\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RuntimePlacementItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"plan_variations\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigPlanVariationsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"plans\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigPlansItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"playbook_handle\": {"]
+#[doc = "      \"default\": \"default\","]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"code-constant\""]
+#[doc = "    },"]
+#[doc = "    \"playbook_source\": {"]
+#[doc = "      \"$ref\": \"#/$defs/PlaybookSource\""]
+#[doc = "    },"]
+#[doc = "    \"playbook_version_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1"]
+#[doc = "    },"]
+#[doc = "    \"project_id\": {"]
+#[doc = "      \"readOnly\": true,"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"runtime\""]
+#[doc = "    },"]
+#[doc = "    \"reverse_trial_rules\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigReverseTrialRuleItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"schema_version\": {"]
+#[doc = "      \"readOnly\": true,"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"code-constant\""]
+#[doc = "    },"]
+#[doc = "    \"seat_types\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigSeatTypesItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"segment_dimensions\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigSegmentDimensionsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"segments\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigSegmentsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"signal_catalog\": {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"additionalProperties\": false,"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"slot_configs\": {"]
+#[doc = "      \"deprecated\": true,"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigSlotConfigsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-deprecation\": {"]
+#[doc = "        \"reason\": \"Slot activation moved to SDK-local state (plan 118 TASK-6); no longer a Playbook authoring input.\","]
+#[doc = "        \"remove_after\": \"one compatibility window\","]
+#[doc = "        \"replacement\": \"SDK-local activation/trigger state\","]
+#[doc = "        \"since\": \"0.1.117\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"surface_templates\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigSurfaceTemplatesItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"tenant_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1"]
+#[doc = "    },"]
+#[doc = "    \"theme\": {"]
+#[doc = "      \"deprecated\": true,"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"additionalProperties\": {},"]
+#[doc = "      \"propertyNames\": {"]
+#[doc = "        \"type\": \"string\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"branding\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-deprecation\": {"]
+#[doc = "        \"reason\": \"Branding is independently owned and is not Playbook strategy.\","]
+#[doc = "        \"remove_after\": \"one compatibility window\","]
+#[doc = "        \"replacement\": \"SDK branding argument\","]
+#[doc = "        \"since\": \"0.1.111\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct DeliveryPlaybook {
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub addon_variations: ::std::vec::Vec<RevTurbineConfigAddonVariationsItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub addons: ::std::vec::Vec<RevTurbineConfigAddonsItem>,
+    pub artifact_type: ::std::string::String,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub bundle_min_readable_schema_version: ::std::option::Option<i64>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub bundle_schema_version: ::std::option::Option<i64>,
+    #[serde(
+        default,
+        skip_serializing_if = ":: std :: collections :: HashMap::is_empty"
+    )]
+    pub content_overrides: ::std::collections::HashMap<
+        ::std::string::String,
+        ::std::collections::HashMap<::std::string::String, ::std::string::String>,
+    >,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub content_promotions: ::std::vec::Vec<ContentPromotion>,
+    pub content_ui_paths: ::std::vec::Vec<ContentUiPath>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub enforcement_defaults: ::std::vec::Vec<RevTurbineConfigEnforcementDefaultsItem>,
+    pub entitlement_rules: ::std::vec::Vec<RuntimeEntitlementRule>,
+    pub entitlements: ::std::vec::Vec<RevTurbineConfigEntitlementsItem>,
+    pub environment_id: ::std::string::String,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub experiments: ::std::vec::Vec<::serde_json::Value>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub exported_at: ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub extension_rules: ::std::vec::Vec<RevTurbineConfigExtensionRulesItem>,
+    pub format_version: ::std::string::String,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub free_trial_rules: ::std::vec::Vec<RevTurbineConfigFreeTrialRuleItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub message_blocks: ::std::vec::Vec<MessageBlock>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub meter_bindings: ::std::vec::Vec<RevTurbineConfigMeterBindingsItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub objectives: ::std::vec::Vec<RevTurbineConfigObjectivesItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub personalization_tokens: ::std::vec::Vec<RevTurbineConfigPersonalizationTokensItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub placement_payloads: ::std::vec::Vec<RevTurbineConfigPlacementPayloadItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub placement_settings: ::std::vec::Vec<RevTurbineConfigPlacementSettingsItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub placement_slots: ::std::vec::Vec<RuntimePlacementSlot>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub placements: ::std::vec::Vec<RuntimePlacementItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub plan_variations: ::std::vec::Vec<RevTurbineConfigPlanVariationsItem>,
+    pub plans: ::std::vec::Vec<RevTurbineConfigPlansItem>,
+    #[serde(default = "defaults::delivery_playbook_playbook_handle")]
+    pub playbook_handle: DeliveryPlaybookPlaybookHandle,
+    pub playbook_source: PlaybookSource,
+    pub playbook_version_id: DeliveryPlaybookPlaybookVersionId,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub project_id: ::std::option::Option<DeliveryPlaybookProjectId>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub reverse_trial_rules: ::std::vec::Vec<RevTurbineConfigReverseTrialRuleItem>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub schema_version: ::std::option::Option<DeliveryPlaybookSchemaVersion>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub seat_types: ::std::vec::Vec<RevTurbineConfigSeatTypesItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub segment_dimensions: ::std::vec::Vec<RevTurbineConfigSegmentDimensionsItem>,
+    pub segments: ::std::vec::Vec<RevTurbineConfigSegmentsItem>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub signal_catalog: ::std::option::Option<DeliveryPlaybookSignalCatalog>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub slot_configs: ::std::vec::Vec<RevTurbineConfigSlotConfigsItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub surface_templates: ::std::vec::Vec<RevTurbineConfigSurfaceTemplatesItem>,
+    pub tenant_id: DeliveryPlaybookTenantId,
+    #[serde(default, skip_serializing_if = "::serde_json::Map::is_empty")]
+    pub theme: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
+}
+#[doc = "`DeliveryPlaybookPlaybookHandle`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"default\": \"default\","]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-context\": \"playbook\","]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "  \"x-revturbine-in-config\": false,"]
+#[doc = "  \"x-revturbine-sdk-input\": true,"]
+#[doc = "  \"x-revturbine-source\": \"code-constant\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct DeliveryPlaybookPlaybookHandle(::std::string::String);
+impl ::std::ops::Deref for DeliveryPlaybookPlaybookHandle {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<DeliveryPlaybookPlaybookHandle> for ::std::string::String {
+    fn from(value: DeliveryPlaybookPlaybookHandle) -> Self {
+        value.0
+    }
+}
+impl ::std::default::Default for DeliveryPlaybookPlaybookHandle {
+    fn default() -> Self {
+        DeliveryPlaybookPlaybookHandle("default".to_string())
+    }
+}
+impl ::std::str::FromStr for DeliveryPlaybookPlaybookHandle {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for DeliveryPlaybookPlaybookHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for DeliveryPlaybookPlaybookHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for DeliveryPlaybookPlaybookHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for DeliveryPlaybookPlaybookHandle {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`DeliveryPlaybookPlaybookVersionId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct DeliveryPlaybookPlaybookVersionId(::std::string::String);
+impl ::std::ops::Deref for DeliveryPlaybookPlaybookVersionId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<DeliveryPlaybookPlaybookVersionId> for ::std::string::String {
+    fn from(value: DeliveryPlaybookPlaybookVersionId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for DeliveryPlaybookPlaybookVersionId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for DeliveryPlaybookPlaybookVersionId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for DeliveryPlaybookPlaybookVersionId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for DeliveryPlaybookPlaybookVersionId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for DeliveryPlaybookPlaybookVersionId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`DeliveryPlaybookProjectId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"readOnly\": true,"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-context\": \"playbook\","]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "  \"x-revturbine-in-config\": false,"]
+#[doc = "  \"x-revturbine-sdk-input\": false,"]
+#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct DeliveryPlaybookProjectId(::std::string::String);
+impl ::std::ops::Deref for DeliveryPlaybookProjectId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<DeliveryPlaybookProjectId> for ::std::string::String {
+    fn from(value: DeliveryPlaybookProjectId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for DeliveryPlaybookProjectId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for DeliveryPlaybookProjectId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for DeliveryPlaybookProjectId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for DeliveryPlaybookProjectId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for DeliveryPlaybookProjectId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`DeliveryPlaybookSchemaVersion`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"readOnly\": true,"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-context\": \"playbook\","]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "  \"x-revturbine-in-config\": false,"]
+#[doc = "  \"x-revturbine-sdk-input\": true,"]
+#[doc = "  \"x-revturbine-source\": \"code-constant\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct DeliveryPlaybookSchemaVersion(::std::string::String);
+impl ::std::ops::Deref for DeliveryPlaybookSchemaVersion {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<DeliveryPlaybookSchemaVersion> for ::std::string::String {
+    fn from(value: DeliveryPlaybookSchemaVersion) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for DeliveryPlaybookSchemaVersion {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for DeliveryPlaybookSchemaVersion {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for DeliveryPlaybookSchemaVersion {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for DeliveryPlaybookSchemaVersion {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for DeliveryPlaybookSchemaVersion {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`DeliveryPlaybookSignalCatalog`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-context\": \"playbook\","]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "  \"x-revturbine-in-config\": false,"]
+#[doc = "  \"x-revturbine-sdk-input\": false,"]
+#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct DeliveryPlaybookSignalCatalog {}
+impl ::std::default::Default for DeliveryPlaybookSignalCatalog {
+    fn default() -> Self {
+        Self {}
+    }
+}
+#[doc = "`DeliveryPlaybookTenantId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct DeliveryPlaybookTenantId(::std::string::String);
+impl ::std::ops::Deref for DeliveryPlaybookTenantId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<DeliveryPlaybookTenantId> for ::std::string::String {
+    fn from(value: DeliveryPlaybookTenantId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for DeliveryPlaybookTenantId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for DeliveryPlaybookTenantId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for DeliveryPlaybookTenantId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for DeliveryPlaybookTenantId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for DeliveryPlaybookTenantId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 #[doc = "`DetectorRequirements`"]
 #[doc = r""]
 #[doc = r" <details><summary>JSON schema</summary>"]
@@ -164148,6 +164741,663 @@ impl ::std::convert::TryFrom<::std::string::String> for DiscountType {
         value: ::std::string::String,
     ) -> ::std::result::Result<Self, self::error::ConversionError> {
         value.parse()
+    }
+}
+#[doc = "`DraftEventProvenance`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"content_sha256\","]
+#[doc = "    \"draft_id\","]
+#[doc = "    \"kind\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"content_sha256\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"pattern\": \"^[a-f0-9]{64}$\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"draft_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1"]
+#[doc = "    },"]
+#[doc = "    \"kind\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"const\": \"draft\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct DraftEventProvenance {
+    pub content_sha256: DraftEventProvenanceContentSha256,
+    pub draft_id: DraftEventProvenanceDraftId,
+    pub kind: ::std::string::String,
+}
+#[doc = "`DraftEventProvenanceContentSha256`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"pattern\": \"^[a-f0-9]{64}$\","]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct DraftEventProvenanceContentSha256(::std::string::String);
+impl ::std::ops::Deref for DraftEventProvenanceContentSha256 {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<DraftEventProvenanceContentSha256> for ::std::string::String {
+    fn from(value: DraftEventProvenanceContentSha256) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for DraftEventProvenanceContentSha256 {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| ::regress::Regex::new("^[a-f0-9]{64}$").unwrap());
+        if PATTERN.find(value).is_none() {
+            return Err("doesn't match pattern \"^[a-f0-9]{64}$\"".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for DraftEventProvenanceContentSha256 {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for DraftEventProvenanceContentSha256 {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for DraftEventProvenanceContentSha256 {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for DraftEventProvenanceContentSha256 {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`DraftEventProvenanceDraftId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct DraftEventProvenanceDraftId(::std::string::String);
+impl ::std::ops::Deref for DraftEventProvenanceDraftId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<DraftEventProvenanceDraftId> for ::std::string::String {
+    fn from(value: DraftEventProvenanceDraftId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for DraftEventProvenanceDraftId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for DraftEventProvenanceDraftId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for DraftEventProvenanceDraftId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for DraftEventProvenanceDraftId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for DraftEventProvenanceDraftId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`DraftTrackEvent`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"environment_id\","]
+#[doc = "    \"event_name\","]
+#[doc = "    \"event_ts\","]
+#[doc = "    \"playbook_provenance\","]
+#[doc = "    \"user_id\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"account_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"decision_id\": {"]
+#[doc = "      \"anyOf\": ["]
+#[doc = "        {"]
+#[doc = "          \"type\": \"string\""]
+#[doc = "        },"]
+#[doc = "        {"]
+#[doc = "          \"type\": \"null\""]
+#[doc = "        }"]
+#[doc = "      ],"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"environment_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"event_id\": {"]
+#[doc = "      \"anyOf\": ["]
+#[doc = "        {"]
+#[doc = "          \"type\": \"string\""]
+#[doc = "        },"]
+#[doc = "        {"]
+#[doc = "          \"type\": \"null\""]
+#[doc = "        }"]
+#[doc = "      ],"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"event_name\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"maxLength\": 120,"]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"event_ts\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"format\": \"date-time\","]
+#[doc = "      \"pattern\": \"^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d(?::[0-5]\\\\d(?:\\\\.\\\\d+)?)?(?:Z))$\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"experiment_id\": {"]
+#[doc = "      \"anyOf\": ["]
+#[doc = "        {"]
+#[doc = "          \"type\": \"string\""]
+#[doc = "        },"]
+#[doc = "        {"]
+#[doc = "          \"type\": \"null\""]
+#[doc = "        }"]
+#[doc = "      ],"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"origin\": {"]
+#[doc = "      \"anyOf\": ["]
+#[doc = "        {"]
+#[doc = "          \"$ref\": \"#/$defs/EventOrigin\""]
+#[doc = "        },"]
+#[doc = "        {"]
+#[doc = "          \"type\": \"null\""]
+#[doc = "        }"]
+#[doc = "      ],"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"payload_id\": {"]
+#[doc = "      \"anyOf\": ["]
+#[doc = "        {"]
+#[doc = "          \"type\": \"string\""]
+#[doc = "        },"]
+#[doc = "        {"]
+#[doc = "          \"type\": \"null\""]
+#[doc = "        }"]
+#[doc = "      ],"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"placement_id\": {"]
+#[doc = "      \"anyOf\": ["]
+#[doc = "        {"]
+#[doc = "          \"type\": \"string\""]
+#[doc = "        },"]
+#[doc = "        {"]
+#[doc = "          \"type\": \"null\""]
+#[doc = "        }"]
+#[doc = "      ],"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"playbook_provenance\": {"]
+#[doc = "      \"$ref\": \"#/$defs/DraftEventProvenance\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"playbook_version\": {"]
+#[doc = "      \"type\": \"null\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"properties\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"request_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"surface_slot_id\": {"]
+#[doc = "      \"anyOf\": ["]
+#[doc = "        {"]
+#[doc = "          \"type\": \"string\""]
+#[doc = "        },"]
+#[doc = "        {"]
+#[doc = "          \"type\": \"null\""]
+#[doc = "        }"]
+#[doc = "      ],"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"tenant_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"test\": {"]
+#[doc = "      \"type\": \"boolean\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"user_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"variant_key\": {"]
+#[doc = "      \"anyOf\": ["]
+#[doc = "        {"]
+#[doc = "          \"type\": \"string\""]
+#[doc = "        },"]
+#[doc = "        {"]
+#[doc = "          \"type\": \"null\""]
+#[doc = "        }"]
+#[doc = "      ],"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct DraftTrackEvent {
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub account_id: ::std::option::Option<DraftTrackEventAccountId>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub decision_id: ::std::option::Option<::std::string::String>,
+    pub environment_id: DraftTrackEventEnvironmentId,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub event_id: ::std::option::Option<::std::string::String>,
+    pub event_name: DraftTrackEventEventName,
+    pub event_ts: ::chrono::DateTime<::chrono::offset::Utc>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub experiment_id: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub origin: ::std::option::Option<EventOrigin>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub payload_id: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub placement_id: ::std::option::Option<::std::string::String>,
+    pub playbook_provenance: DraftEventProvenance,
+    #[serde(default)]
+    pub playbook_version: (),
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub properties: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub request_id: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub surface_slot_id: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub tenant_id: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub test: ::std::option::Option<bool>,
+    pub user_id: DraftTrackEventUserId,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub variant_key: ::std::option::Option<::std::string::String>,
+}
+#[doc = "`DraftTrackEventAccountId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct DraftTrackEventAccountId(::std::string::String);
+impl ::std::ops::Deref for DraftTrackEventAccountId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<DraftTrackEventAccountId> for ::std::string::String {
+    fn from(value: DraftTrackEventAccountId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for DraftTrackEventAccountId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for DraftTrackEventAccountId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for DraftTrackEventAccountId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for DraftTrackEventAccountId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for DraftTrackEventAccountId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`DraftTrackEventEnvironmentId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct DraftTrackEventEnvironmentId(::std::string::String);
+impl ::std::ops::Deref for DraftTrackEventEnvironmentId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<DraftTrackEventEnvironmentId> for ::std::string::String {
+    fn from(value: DraftTrackEventEnvironmentId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for DraftTrackEventEnvironmentId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for DraftTrackEventEnvironmentId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for DraftTrackEventEnvironmentId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for DraftTrackEventEnvironmentId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for DraftTrackEventEnvironmentId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`DraftTrackEventEventName`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"maxLength\": 120,"]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct DraftTrackEventEventName(::std::string::String);
+impl ::std::ops::Deref for DraftTrackEventEventName {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<DraftTrackEventEventName> for ::std::string::String {
+    fn from(value: DraftTrackEventEventName) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for DraftTrackEventEventName {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 120usize {
+            return Err("longer than 120 characters".into());
+        }
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for DraftTrackEventEventName {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for DraftTrackEventEventName {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for DraftTrackEventEventName {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for DraftTrackEventEventName {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`DraftTrackEventUserId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct DraftTrackEventUserId(::std::string::String);
+impl ::std::ops::Deref for DraftTrackEventUserId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<DraftTrackEventUserId> for ::std::string::String {
+    fn from(value: DraftTrackEventUserId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for DraftTrackEventUserId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for DraftTrackEventUserId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for DraftTrackEventUserId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for DraftTrackEventUserId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for DraftTrackEventUserId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
     }
 }
 #[doc = "`DriftReport`"]
@@ -166802,16 +168052,8 @@ impl<'de> ::serde::Deserialize<'de> for EntitlementName {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"playbook\","]
-#[doc = "  \"x-revturbine-in-config\": true,"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-identity\": {"]
-#[doc = "    \"handleField\": \"handle\","]
-#[doc = "    \"kind\": \"minted\""]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": true,"]
-#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -169176,9 +170418,11 @@ impl<'de> ::serde::Deserialize<'de> for EntitlementUnit {
 #[doc = "    },"]
 #[doc = "    \"handle\": {"]
 #[doc = "      \"type\": \"string\","]
-#[doc = "      \"maxLength\": 100,"]
-#[doc = "      \"minLength\": 1,"]
-#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "      \"maxLength\": 32,"]
+#[doc = "      \"minLength\": 2,"]
+#[doc = "      \"pattern\": \"^[a-z][a-z0-9-]{1,31}$\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-own-handle-pattern\": true"]
 #[doc = "    },"]
 #[doc = "    \"id\": {"]
 #[doc = "      \"readOnly\": true,"]
@@ -169343,9 +170587,11 @@ impl<'de> ::serde::Deserialize<'de> for EnvironmentDescription {
 #[doc = r" ```json"]
 #[doc = "{"]
 #[doc = "  \"type\": \"string\","]
-#[doc = "  \"maxLength\": 100,"]
-#[doc = "  \"minLength\": 1,"]
-#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "  \"maxLength\": 32,"]
+#[doc = "  \"minLength\": 2,"]
+#[doc = "  \"pattern\": \"^[a-z][a-z0-9-]{1,31}$\","]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "  \"x-revturbine-own-handle-pattern\": true"]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -169366,11 +170612,16 @@ impl ::std::convert::From<EnvironmentHandle> for ::std::string::String {
 impl ::std::str::FromStr for EnvironmentHandle {
     type Err = self::error::ConversionError;
     fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
-        if value.chars().count() > 100usize {
-            return Err("longer than 100 characters".into());
+        if value.chars().count() > 32usize {
+            return Err("longer than 32 characters".into());
         }
-        if value.chars().count() < 1usize {
-            return Err("shorter than 1 characters".into());
+        if value.chars().count() < 2usize {
+            return Err("shorter than 2 characters".into());
+        }
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| ::regress::Regex::new("^[a-z][a-z0-9-]{1,31}$").unwrap());
+        if PATTERN.find(value).is_none() {
+            return Err("doesn't match pattern \"^[a-z][a-z0-9-]{1,31}$\"".into());
         }
         Ok(Self(value.to_string()))
     }
@@ -188138,12 +189389,8 @@ impl<'de> ::serde::Deserialize<'de> for ExperimentVariantVariantId {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"playbook\","]
-#[doc = "  \"x-revturbine-in-config\": true,"]
 #[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"transient\","]
-#[doc = "  \"x-revturbine-sdk-input\": true,"]
-#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -188363,12 +189610,8 @@ impl<'de> ::serde::Deserialize<'de> for ExportedConfigEnvironmentId {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"playbook\","]
-#[doc = "  \"x-revturbine-in-config\": true,"]
 #[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"transient\","]
-#[doc = "  \"x-revturbine-sdk-input\": true,"]
-#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -204045,23 +205288,8 @@ impl<'de> ::serde::Deserialize<'de> for MeteringConfigTenantId {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": [],"]
-#[doc = "    \"table\": \"mrrAccountFacts\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"policy_version\","]
-#[doc = "      \"calendar_version\","]
-#[doc = "      \"account_key\","]
-#[doc = "      \"currency\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -205135,32 +206363,8 @@ impl ::std::convert::TryFrom<::std::string::String> for MrrContributingStatus {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": ["]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"policy_version\","]
-#[doc = "        \"calendar_version\","]
-#[doc = "        \"as_of\""]
-#[doc = "      ]"]
-#[doc = "    ],"]
-#[doc = "    \"table\": \"mrrDaily\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"policy_version\","]
-#[doc = "      \"calendar_version\","]
-#[doc = "      \"as_of\","]
-#[doc = "      \"account_key\","]
-#[doc = "      \"subscription_id\","]
-#[doc = "      \"item_id\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -206469,33 +207673,8 @@ impl<'de> ::serde::Deserialize<'de> for MrrMovementComponent {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": ["]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"policy_version\","]
-#[doc = "        \"calendar_version\","]
-#[doc = "        \"as_of\""]
-#[doc = "      ]"]
-#[doc = "    ],"]
-#[doc = "    \"table\": \"mrrMovementsDaily\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"policy_version\","]
-#[doc = "      \"calendar_version\","]
-#[doc = "      \"as_of\","]
-#[doc = "      \"account_key\","]
-#[doc = "      \"subscription_id\","]
-#[doc = "      \"item_id\","]
-#[doc = "      \"component\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -207695,20 +208874,8 @@ impl ::std::convert::TryFrom<::std::string::String> for MrrPolicySwitchReason {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": [],"]
-#[doc = "    \"table\": \"mrrPolicySwitches\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"switched_at\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -208357,19 +209524,8 @@ impl<'de> ::serde::Deserialize<'de> for MrrPolicyVersion {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": [],"]
-#[doc = "    \"table\": \"mrrTenantState\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -220460,16 +221616,8 @@ impl<'de> ::serde::Deserialize<'de> for PersonalizationTokenTenantId {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"playbook\","]
-#[doc = "  \"x-revturbine-in-config\": true,"]
 #[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
-#[doc = "  \"x-revturbine-schema-identity\": {"]
-#[doc = "    \"handleField\": \"handle\","]
-#[doc = "    \"kind\": \"named\""]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": true,"]
-#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -227053,12 +228201,8 @@ impl ::std::convert::TryFrom<::std::string::String> for PlanVisibility {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"playbook\","]
-#[doc = "  \"x-revturbine-in-config\": true,"]
 #[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"transient\","]
-#[doc = "  \"x-revturbine-sdk-input\": true,"]
-#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -227509,12 +228653,8 @@ pub struct Playbook {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"playbook\","]
-#[doc = "  \"x-revturbine-in-config\": true,"]
 #[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"transient\","]
-#[doc = "  \"x-revturbine-sdk-input\": true,"]
-#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -227605,6 +228745,103 @@ impl ::std::default::Default for PlaybookBodySignalCatalog {
         Self {}
     }
 }
+#[doc = "`PlaybookEnvironmentConfig`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"price_links\": {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"properties\": {"]
+#[doc = "        \"addon_variations\": {"]
+#[doc = "          \"type\": \"array\","]
+#[doc = "          \"items\": {"]
+#[doc = "            \"$ref\": \"#/$defs/PlaybookEnvironmentPriceLink\""]
+#[doc = "          },"]
+#[doc = "          \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "        },"]
+#[doc = "        \"plan_variations\": {"]
+#[doc = "          \"type\": \"array\","]
+#[doc = "          \"items\": {"]
+#[doc = "            \"$ref\": \"#/$defs/PlaybookEnvironmentPriceLink\""]
+#[doc = "          },"]
+#[doc = "          \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "        }"]
+#[doc = "      },"]
+#[doc = "      \"additionalProperties\": false,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-context\": \"playbook\","]
+#[doc = "  \"x-revturbine-in-config\": true,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\","]
+#[doc = "  \"x-revturbine-sdk-input\": false,"]
+#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct PlaybookEnvironmentConfig {
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub price_links: ::std::option::Option<PlaybookEnvironmentConfigPriceLinks>,
+}
+impl ::std::default::Default for PlaybookEnvironmentConfig {
+    fn default() -> Self {
+        Self {
+            price_links: Default::default(),
+        }
+    }
+}
+#[doc = "`PlaybookEnvironmentConfigPriceLinks`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"addon_variations\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/PlaybookEnvironmentPriceLink\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"plan_variations\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/PlaybookEnvironmentPriceLink\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct PlaybookEnvironmentConfigPriceLinks {
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub addon_variations: ::std::vec::Vec<PlaybookEnvironmentPriceLink>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub plan_variations: ::std::vec::Vec<PlaybookEnvironmentPriceLink>,
+}
+impl ::std::default::Default for PlaybookEnvironmentConfigPriceLinks {
+    fn default() -> Self {
+        Self {
+            addon_variations: Default::default(),
+            plan_variations: Default::default(),
+        }
+    }
+}
 #[doc = "`PlaybookEnvironmentId`"]
 #[doc = r""]
 #[doc = r" <details><summary>JSON schema</summary>"]
@@ -227668,6 +228905,259 @@ impl ::std::convert::TryFrom<::std::string::String> for PlaybookEnvironmentId {
     }
 }
 impl<'de> ::serde::Deserialize<'de> for PlaybookEnvironmentId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`PlaybookEnvironmentPriceLink`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"handle\","]
+#[doc = "    \"stripe_price_id\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"handle\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"note\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"maxLength\": 500,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"stripe_price_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-context\": \"playbook\","]
+#[doc = "  \"x-revturbine-in-config\": true,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\","]
+#[doc = "  \"x-revturbine-sdk-input\": false,"]
+#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct PlaybookEnvironmentPriceLink {
+    pub handle: PlaybookEnvironmentPriceLinkHandle,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub note: ::std::option::Option<PlaybookEnvironmentPriceLinkNote>,
+    pub stripe_price_id: PlaybookEnvironmentPriceLinkStripePriceId,
+}
+#[doc = "`PlaybookEnvironmentPriceLinkHandle`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct PlaybookEnvironmentPriceLinkHandle(::std::string::String);
+impl ::std::ops::Deref for PlaybookEnvironmentPriceLinkHandle {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<PlaybookEnvironmentPriceLinkHandle> for ::std::string::String {
+    fn from(value: PlaybookEnvironmentPriceLinkHandle) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for PlaybookEnvironmentPriceLinkHandle {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for PlaybookEnvironmentPriceLinkHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for PlaybookEnvironmentPriceLinkHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for PlaybookEnvironmentPriceLinkHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for PlaybookEnvironmentPriceLinkHandle {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`PlaybookEnvironmentPriceLinkNote`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"maxLength\": 500,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct PlaybookEnvironmentPriceLinkNote(::std::string::String);
+impl ::std::ops::Deref for PlaybookEnvironmentPriceLinkNote {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<PlaybookEnvironmentPriceLinkNote> for ::std::string::String {
+    fn from(value: PlaybookEnvironmentPriceLinkNote) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for PlaybookEnvironmentPriceLinkNote {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 500usize {
+            return Err("longer than 500 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for PlaybookEnvironmentPriceLinkNote {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for PlaybookEnvironmentPriceLinkNote {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for PlaybookEnvironmentPriceLinkNote {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for PlaybookEnvironmentPriceLinkNote {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`PlaybookEnvironmentPriceLinkStripePriceId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct PlaybookEnvironmentPriceLinkStripePriceId(::std::string::String);
+impl ::std::ops::Deref for PlaybookEnvironmentPriceLinkStripePriceId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<PlaybookEnvironmentPriceLinkStripePriceId> for ::std::string::String {
+    fn from(value: PlaybookEnvironmentPriceLinkStripePriceId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for PlaybookEnvironmentPriceLinkStripePriceId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for PlaybookEnvironmentPriceLinkStripePriceId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for PlaybookEnvironmentPriceLinkStripePriceId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for PlaybookEnvironmentPriceLinkStripePriceId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for PlaybookEnvironmentPriceLinkStripePriceId {
     fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
     where
         D: ::serde::Deserializer<'de>,
@@ -228707,12 +230197,8 @@ impl<'de> ::serde::Deserialize<'de> for PlaybookHeaderTenantId {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"playbook\","]
-#[doc = "  \"x-revturbine-in-config\": true,"]
 #[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"transient\","]
-#[doc = "  \"x-revturbine-sdk-input\": true,"]
-#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -229257,12 +230743,8 @@ impl<'de> ::serde::Deserialize<'de> for PlaybookObjectTenantId {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"playbook\","]
-#[doc = "  \"x-revturbine-in-config\": true,"]
 #[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"transient\","]
-#[doc = "  \"x-revturbine-sdk-input\": true,"]
-#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -230240,6 +231722,131 @@ impl ::std::default::Default for PlaybookSignalCatalog {
         Self {}
     }
 }
+#[doc = "`PlaybookSource`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"oneOf\": ["]
+#[doc = "    {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"required\": ["]
+#[doc = "        \"draft_id\","]
+#[doc = "        \"kind\""]
+#[doc = "      ],"]
+#[doc = "      \"properties\": {"]
+#[doc = "        \"draft_id\": {"]
+#[doc = "          \"type\": \"string\","]
+#[doc = "          \"minLength\": 1"]
+#[doc = "        },"]
+#[doc = "        \"kind\": {"]
+#[doc = "          \"type\": \"string\","]
+#[doc = "          \"const\": \"draft\""]
+#[doc = "        }"]
+#[doc = "      },"]
+#[doc = "      \"additionalProperties\": false"]
+#[doc = "    },"]
+#[doc = "    {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"required\": ["]
+#[doc = "        \"kind\","]
+#[doc = "        \"reason\""]
+#[doc = "      ],"]
+#[doc = "      \"properties\": {"]
+#[doc = "        \"kind\": {"]
+#[doc = "          \"type\": \"string\","]
+#[doc = "          \"const\": \"released\""]
+#[doc = "        },"]
+#[doc = "        \"reason\": {"]
+#[doc = "          \"type\": \"string\","]
+#[doc = "          \"const\": \"no_active_draft\""]
+#[doc = "        }"]
+#[doc = "      },"]
+#[doc = "      \"additionalProperties\": false"]
+#[doc = "    }"]
+#[doc = "  ],"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(tag = "kind", deny_unknown_fields)]
+pub enum PlaybookSource {
+    #[serde(rename = "draft")]
+    Draft { draft_id: PlaybookSourceDraftId },
+    #[serde(rename = "released")]
+    Released { reason: ::std::string::String },
+}
+#[doc = "`PlaybookSourceDraftId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct PlaybookSourceDraftId(::std::string::String);
+impl ::std::ops::Deref for PlaybookSourceDraftId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<PlaybookSourceDraftId> for ::std::string::String {
+    fn from(value: PlaybookSourceDraftId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for PlaybookSourceDraftId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for PlaybookSourceDraftId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for PlaybookSourceDraftId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for PlaybookSourceDraftId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for PlaybookSourceDraftId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 #[doc = "`PlaybookStrict`"]
 #[doc = r""]
 #[doc = r" <details><summary>JSON schema</summary>"]
@@ -230726,12 +232333,8 @@ impl ::std::default::Default for PlaybookSignalCatalog {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"playbook\","]
-#[doc = "  \"x-revturbine-in-config\": true,"]
 #[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"transient\","]
-#[doc = "  \"x-revturbine-sdk-input\": true,"]
-#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -234293,6 +235896,356 @@ impl ::std::convert::TryFrom<::std::string::String> for PolicyProposalTenantId {
     }
 }
 impl<'de> ::serde::Deserialize<'de> for PolicyProposalTenantId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`PortablePlaybookEnvironmentConfig`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"price_links\": {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"properties\": {"]
+#[doc = "        \"addon_variations\": {"]
+#[doc = "          \"type\": \"array\","]
+#[doc = "          \"items\": {"]
+#[doc = "            \"$ref\": \"#/$defs/PortablePlaybookPriceLink\""]
+#[doc = "          },"]
+#[doc = "          \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "        },"]
+#[doc = "        \"plan_variations\": {"]
+#[doc = "          \"type\": \"array\","]
+#[doc = "          \"items\": {"]
+#[doc = "            \"$ref\": \"#/$defs/PortablePlaybookPriceLink\""]
+#[doc = "          },"]
+#[doc = "          \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "        }"]
+#[doc = "      },"]
+#[doc = "      \"additionalProperties\": false,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-context\": \"playbook\","]
+#[doc = "  \"x-revturbine-in-config\": true,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\","]
+#[doc = "  \"x-revturbine-sdk-input\": false,"]
+#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct PortablePlaybookEnvironmentConfig {
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub price_links: ::std::option::Option<PortablePlaybookEnvironmentConfigPriceLinks>,
+}
+impl ::std::default::Default for PortablePlaybookEnvironmentConfig {
+    fn default() -> Self {
+        Self {
+            price_links: Default::default(),
+        }
+    }
+}
+#[doc = "`PortablePlaybookEnvironmentConfigPriceLinks`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"addon_variations\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/PortablePlaybookPriceLink\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"plan_variations\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/PortablePlaybookPriceLink\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct PortablePlaybookEnvironmentConfigPriceLinks {
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub addon_variations: ::std::vec::Vec<PortablePlaybookPriceLink>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub plan_variations: ::std::vec::Vec<PortablePlaybookPriceLink>,
+}
+impl ::std::default::Default for PortablePlaybookEnvironmentConfigPriceLinks {
+    fn default() -> Self {
+        Self {
+            addon_variations: Default::default(),
+            plan_variations: Default::default(),
+        }
+    }
+}
+#[doc = "`PortablePlaybookPriceLink`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"handle\","]
+#[doc = "    \"stripe_price_id\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"handle\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"note\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"maxLength\": 500,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"stripe_price_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-context\": \"playbook\","]
+#[doc = "  \"x-revturbine-in-config\": true,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\","]
+#[doc = "  \"x-revturbine-sdk-input\": false,"]
+#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct PortablePlaybookPriceLink {
+    pub handle: PortablePlaybookPriceLinkHandle,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub note: ::std::option::Option<PortablePlaybookPriceLinkNote>,
+    pub stripe_price_id: PortablePlaybookPriceLinkStripePriceId,
+}
+#[doc = "`PortablePlaybookPriceLinkHandle`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct PortablePlaybookPriceLinkHandle(::std::string::String);
+impl ::std::ops::Deref for PortablePlaybookPriceLinkHandle {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<PortablePlaybookPriceLinkHandle> for ::std::string::String {
+    fn from(value: PortablePlaybookPriceLinkHandle) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for PortablePlaybookPriceLinkHandle {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for PortablePlaybookPriceLinkHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for PortablePlaybookPriceLinkHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for PortablePlaybookPriceLinkHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for PortablePlaybookPriceLinkHandle {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`PortablePlaybookPriceLinkNote`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"maxLength\": 500,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct PortablePlaybookPriceLinkNote(::std::string::String);
+impl ::std::ops::Deref for PortablePlaybookPriceLinkNote {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<PortablePlaybookPriceLinkNote> for ::std::string::String {
+    fn from(value: PortablePlaybookPriceLinkNote) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for PortablePlaybookPriceLinkNote {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 500usize {
+            return Err("longer than 500 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for PortablePlaybookPriceLinkNote {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for PortablePlaybookPriceLinkNote {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for PortablePlaybookPriceLinkNote {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for PortablePlaybookPriceLinkNote {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`PortablePlaybookPriceLinkStripePriceId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct PortablePlaybookPriceLinkStripePriceId(::std::string::String);
+impl ::std::ops::Deref for PortablePlaybookPriceLinkStripePriceId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<PortablePlaybookPriceLinkStripePriceId> for ::std::string::String {
+    fn from(value: PortablePlaybookPriceLinkStripePriceId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for PortablePlaybookPriceLinkStripePriceId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for PortablePlaybookPriceLinkStripePriceId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for PortablePlaybookPriceLinkStripePriceId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for PortablePlaybookPriceLinkStripePriceId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for PortablePlaybookPriceLinkStripePriceId {
     fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
     where
         D: ::serde::Deserializer<'de>,
@@ -241150,12 +243103,8 @@ pub struct ResolvedEvidenceWindow {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"playbook\","]
-#[doc = "  \"x-revturbine-in-config\": true,"]
 #[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"transient\","]
-#[doc = "  \"x-revturbine-sdk-input\": true,"]
-#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -242253,12 +244202,8 @@ impl<'de> ::serde::Deserialize<'de> for RevTurbineConfigEnforcementDefaultsItemH
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"playbook\","]
-#[doc = "  \"x-revturbine-in-config\": true,"]
 #[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"transient\","]
-#[doc = "  \"x-revturbine-sdk-input\": true,"]
-#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -244926,12 +246871,8 @@ impl ::std::convert::TryFrom<::std::string::String> for RevTurbineConfigPlacemen
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"playbook\","]
-#[doc = "  \"x-revturbine-in-config\": true,"]
 #[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"transient\","]
-#[doc = "  \"x-revturbine-sdk-input\": true,"]
-#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -245876,12 +247817,8 @@ impl<'de> ::serde::Deserialize<'de> for RevTurbineConfigPlacementSettingsItemHan
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"playbook\","]
-#[doc = "  \"x-revturbine-in-config\": true,"]
 #[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"transient\","]
-#[doc = "  \"x-revturbine-sdk-input\": true,"]
-#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -271674,6 +273611,3089 @@ impl ::std::convert::TryFrom<::std::string::String> for RuleVisibility {
         value: ::std::string::String,
     ) -> ::std::result::Result<Self, self::error::ConversionError> {
         value.parse()
+    }
+}
+#[doc = "`RuntimeEntitlementRule`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"entitlement_id\","]
+#[doc = "    \"id\","]
+#[doc = "    \"targets\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"allocation\": {"]
+#[doc = "      \"$ref\": \"#/$defs/UsageAllocation\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"allowance_value\": {"]
+#[doc = "      \"anyOf\": ["]
+#[doc = "        {"]
+#[doc = "          \"type\": \"number\""]
+#[doc = "        },"]
+#[doc = "        {"]
+#[doc = "          \"type\": \"string\","]
+#[doc = "          \"const\": \"unlimited\""]
+#[doc = "        }"]
+#[doc = "      ],"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"amount_cents\": {"]
+#[doc = "      \"type\": \"integer\","]
+#[doc = "      \"maximum\": 9007199254740991.0,"]
+#[doc = "      \"minimum\": -9007199254740991.0,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"currency\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"current_usage\": {"]
+#[doc = "      \"default\": 0,"]
+#[doc = "      \"type\": \"number\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"enabled\": {"]
+#[doc = "      \"type\": \"boolean\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"enforcement\": {"]
+#[doc = "      \"$ref\": \"#/$defs/EnforcementMode\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"entitlement_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"included_count\": {"]
+#[doc = "      \"anyOf\": ["]
+#[doc = "        {"]
+#[doc = "          \"type\": \"integer\","]
+#[doc = "          \"maximum\": 9007199254740991.0,"]
+#[doc = "          \"minimum\": -9007199254740991.0"]
+#[doc = "        },"]
+#[doc = "        {"]
+#[doc = "          \"type\": \"string\","]
+#[doc = "          \"const\": \"unlimited\""]
+#[doc = "        }"]
+#[doc = "      ],"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"kind\": {"]
+#[doc = "      \"readOnly\": true,"]
+#[doc = "      \"$ref\": \"#/$defs/EntitlementType\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"limit_value\": {"]
+#[doc = "      \"anyOf\": ["]
+#[doc = "        {"]
+#[doc = "          \"type\": \"number\""]
+#[doc = "        },"]
+#[doc = "        {"]
+#[doc = "          \"type\": \"string\","]
+#[doc = "          \"const\": \"unlimited\""]
+#[doc = "        }"]
+#[doc = "      ],"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"max_balance\": {"]
+#[doc = "      \"default\": null,"]
+#[doc = "      \"anyOf\": ["]
+#[doc = "        {"]
+#[doc = "          \"anyOf\": ["]
+#[doc = "            {"]
+#[doc = "              \"type\": \"number\""]
+#[doc = "            },"]
+#[doc = "            {"]
+#[doc = "              \"type\": \"string\","]
+#[doc = "              \"const\": \"unlimited\""]
+#[doc = "            }"]
+#[doc = "          ]"]
+#[doc = "        },"]
+#[doc = "        {"]
+#[doc = "          \"type\": \"null\""]
+#[doc = "        }"]
+#[doc = "      ],"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"max_seats\": {"]
+#[doc = "      \"anyOf\": ["]
+#[doc = "        {"]
+#[doc = "          \"anyOf\": ["]
+#[doc = "            {"]
+#[doc = "              \"type\": \"number\""]
+#[doc = "            },"]
+#[doc = "            {"]
+#[doc = "              \"type\": \"string\","]
+#[doc = "              \"const\": \"unlimited\""]
+#[doc = "            }"]
+#[doc = "          ]"]
+#[doc = "        },"]
+#[doc = "        {"]
+#[doc = "          \"type\": \"null\""]
+#[doc = "        }"]
+#[doc = "      ],"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"objective\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"maxLength\": 100,"]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"one_time_grant\": {"]
+#[doc = "      \"type\": \"number\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"period_scope\": {"]
+#[doc = "      \"$ref\": \"#/$defs/UsagePeriodScope\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"rate_value\": {"]
+#[doc = "      \"type\": \"number\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"reset_period\": {"]
+#[doc = "      \"$ref\": \"#/$defs/EntitlementRulePeriodUnit\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"rollover_enabled\": {"]
+#[doc = "      \"type\": \"boolean\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"seat_type_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"segment_ids\": {"]
+#[doc = "      \"default\": [],"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"type\": \"string\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"targets\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/EntitlementRuleTarget\""]
+#[doc = "      },"]
+#[doc = "      \"minItems\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"tier_description\": {"]
+#[doc = "      \"readOnly\": true,"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"tier_name\": {"]
+#[doc = "      \"readOnly\": true,"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"tier_value\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"unit\": {"]
+#[doc = "      \"readOnly\": true,"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RuntimeEntitlementRule {
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub allocation: ::std::option::Option<UsageAllocation>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub allowance_value: ::std::option::Option<RuntimeEntitlementRuleAllowanceValue>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub amount_cents: ::std::option::Option<i64>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub currency: ::std::option::Option<::std::string::String>,
+    #[serde(default = "defaults::runtime_entitlement_rule_current_usage")]
+    pub current_usage: f64,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub enabled: ::std::option::Option<bool>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub enforcement: ::std::option::Option<EnforcementMode>,
+    pub entitlement_id: RuntimeEntitlementRuleEntitlementId,
+    pub id: RuntimeEntitlementRuleId,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub included_count: ::std::option::Option<RuntimeEntitlementRuleIncludedCount>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub kind: ::std::option::Option<EntitlementType>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub limit_value: ::std::option::Option<RuntimeEntitlementRuleLimitValue>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub max_balance: ::std::option::Option<RuntimeEntitlementRuleMaxBalance>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub max_seats: ::std::option::Option<RuntimeEntitlementRuleMaxSeats>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub objective: ::std::option::Option<RuntimeEntitlementRuleObjective>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub one_time_grant: ::std::option::Option<f64>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub period_scope: ::std::option::Option<UsagePeriodScope>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub rate_value: ::std::option::Option<f64>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub reset_period: ::std::option::Option<EntitlementRulePeriodUnit>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub rollover_enabled: ::std::option::Option<bool>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub seat_type_id: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub segment_ids: ::std::vec::Vec<::std::string::String>,
+    pub targets: ::std::vec::Vec<EntitlementRuleTarget>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub tier_description: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub tier_name: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub tier_value: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub unit: ::std::option::Option<::std::string::String>,
+}
+#[doc = "`RuntimeEntitlementRuleAllowanceValue`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"anyOf\": ["]
+#[doc = "    {"]
+#[doc = "      \"type\": \"number\""]
+#[doc = "    },"]
+#[doc = "    {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"const\": \"unlimited\""]
+#[doc = "    }"]
+#[doc = "  ],"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum RuntimeEntitlementRuleAllowanceValue {
+    Number(f64),
+    String(::std::string::String),
+}
+impl ::std::fmt::Display for RuntimeEntitlementRuleAllowanceValue {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match self {
+            Self::Number(x) => x.fmt(f),
+            Self::String(x) => x.fmt(f),
+        }
+    }
+}
+impl ::std::convert::From<f64> for RuntimeEntitlementRuleAllowanceValue {
+    fn from(value: f64) -> Self {
+        Self::Number(value)
+    }
+}
+#[doc = "`RuntimeEntitlementRuleEntitlementId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RuntimeEntitlementRuleEntitlementId(::std::string::String);
+impl ::std::ops::Deref for RuntimeEntitlementRuleEntitlementId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RuntimeEntitlementRuleEntitlementId> for ::std::string::String {
+    fn from(value: RuntimeEntitlementRuleEntitlementId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for RuntimeEntitlementRuleEntitlementId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimeEntitlementRuleEntitlementId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for RuntimeEntitlementRuleEntitlementId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RuntimeEntitlementRuleEntitlementId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RuntimeEntitlementRuleEntitlementId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`RuntimeEntitlementRuleId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RuntimeEntitlementRuleId(::std::string::String);
+impl ::std::ops::Deref for RuntimeEntitlementRuleId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RuntimeEntitlementRuleId> for ::std::string::String {
+    fn from(value: RuntimeEntitlementRuleId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for RuntimeEntitlementRuleId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimeEntitlementRuleId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for RuntimeEntitlementRuleId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RuntimeEntitlementRuleId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RuntimeEntitlementRuleId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`RuntimeEntitlementRuleIncludedCount`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"anyOf\": ["]
+#[doc = "    {"]
+#[doc = "      \"type\": \"integer\","]
+#[doc = "      \"maximum\": 9007199254740991.0,"]
+#[doc = "      \"minimum\": -9007199254740991.0"]
+#[doc = "    },"]
+#[doc = "    {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"const\": \"unlimited\""]
+#[doc = "    }"]
+#[doc = "  ],"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum RuntimeEntitlementRuleIncludedCount {
+    Integer(i64),
+    String(::std::string::String),
+}
+impl ::std::fmt::Display for RuntimeEntitlementRuleIncludedCount {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match self {
+            Self::Integer(x) => x.fmt(f),
+            Self::String(x) => x.fmt(f),
+        }
+    }
+}
+impl ::std::convert::From<i64> for RuntimeEntitlementRuleIncludedCount {
+    fn from(value: i64) -> Self {
+        Self::Integer(value)
+    }
+}
+#[doc = "`RuntimeEntitlementRuleLimitValue`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"anyOf\": ["]
+#[doc = "    {"]
+#[doc = "      \"type\": \"number\""]
+#[doc = "    },"]
+#[doc = "    {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"const\": \"unlimited\""]
+#[doc = "    }"]
+#[doc = "  ],"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum RuntimeEntitlementRuleLimitValue {
+    Number(f64),
+    String(::std::string::String),
+}
+impl ::std::fmt::Display for RuntimeEntitlementRuleLimitValue {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match self {
+            Self::Number(x) => x.fmt(f),
+            Self::String(x) => x.fmt(f),
+        }
+    }
+}
+impl ::std::convert::From<f64> for RuntimeEntitlementRuleLimitValue {
+    fn from(value: f64) -> Self {
+        Self::Number(value)
+    }
+}
+#[doc = "`RuntimeEntitlementRuleMaxBalance`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"anyOf\": ["]
+#[doc = "    {"]
+#[doc = "      \"type\": \"number\""]
+#[doc = "    },"]
+#[doc = "    {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"const\": \"unlimited\""]
+#[doc = "    }"]
+#[doc = "  ]"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum RuntimeEntitlementRuleMaxBalance {
+    Number(f64),
+    String(::std::string::String),
+}
+impl ::std::fmt::Display for RuntimeEntitlementRuleMaxBalance {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match self {
+            Self::Number(x) => x.fmt(f),
+            Self::String(x) => x.fmt(f),
+        }
+    }
+}
+impl ::std::convert::From<f64> for RuntimeEntitlementRuleMaxBalance {
+    fn from(value: f64) -> Self {
+        Self::Number(value)
+    }
+}
+#[doc = "`RuntimeEntitlementRuleMaxSeats`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"anyOf\": ["]
+#[doc = "    {"]
+#[doc = "      \"type\": \"number\""]
+#[doc = "    },"]
+#[doc = "    {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"const\": \"unlimited\""]
+#[doc = "    }"]
+#[doc = "  ]"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum RuntimeEntitlementRuleMaxSeats {
+    Number(f64),
+    String(::std::string::String),
+}
+impl ::std::fmt::Display for RuntimeEntitlementRuleMaxSeats {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match self {
+            Self::Number(x) => x.fmt(f),
+            Self::String(x) => x.fmt(f),
+        }
+    }
+}
+impl ::std::convert::From<f64> for RuntimeEntitlementRuleMaxSeats {
+    fn from(value: f64) -> Self {
+        Self::Number(value)
+    }
+}
+#[doc = "`RuntimeEntitlementRuleObjective`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"maxLength\": 100,"]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RuntimeEntitlementRuleObjective(::std::string::String);
+impl ::std::ops::Deref for RuntimeEntitlementRuleObjective {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RuntimeEntitlementRuleObjective> for ::std::string::String {
+    fn from(value: RuntimeEntitlementRuleObjective) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for RuntimeEntitlementRuleObjective {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 100usize {
+            return Err("longer than 100 characters".into());
+        }
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimeEntitlementRuleObjective {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for RuntimeEntitlementRuleObjective {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RuntimeEntitlementRuleObjective {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RuntimeEntitlementRuleObjective {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`RuntimePlacementDecisionOutput`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"category\","]
+#[doc = "    \"config_version\","]
+#[doc = "    \"content\","]
+#[doc = "    \"decision_id\","]
+#[doc = "    \"output_id\","]
+#[doc = "    \"present_upsell\","]
+#[doc = "    \"rule_id\","]
+#[doc = "    \"surface\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"category\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"config_version\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"content\": {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"additionalProperties\": {},"]
+#[doc = "      \"propertyNames\": {"]
+#[doc = "        \"type\": \"string\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"cta_path\": {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"additionalProperties\": {},"]
+#[doc = "      \"propertyNames\": {"]
+#[doc = "        \"type\": \"string\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"ctas\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"type\": \"object\","]
+#[doc = "        \"required\": ["]
+#[doc = "          \"emphasis\","]
+#[doc = "          \"label\","]
+#[doc = "          \"path\","]
+#[doc = "          \"role_overridden\""]
+#[doc = "        ],"]
+#[doc = "        \"properties\": {"]
+#[doc = "          \"config\": {"]
+#[doc = "            \"description\": \"Authored button settings, unchanged. New decisions supply an empty object when none are authored; older decisions may omit this field. Configuration does not establish a selected checkout variation.\","]
+#[doc = "            \"type\": \"object\","]
+#[doc = "            \"additionalProperties\": {"]
+#[doc = "              \"type\": \"string\""]
+#[doc = "            },"]
+#[doc = "            \"propertyNames\": {"]
+#[doc = "              \"type\": \"string\""]
+#[doc = "            }"]
+#[doc = "          },"]
+#[doc = "          \"emphasis\": {"]
+#[doc = "            \"type\": \"string\","]
+#[doc = "            \"enum\": ["]
+#[doc = "              \"primary\","]
+#[doc = "              \"secondary\","]
+#[doc = "              \"link\""]
+#[doc = "            ]"]
+#[doc = "          },"]
+#[doc = "          \"label\": {"]
+#[doc = "            \"type\": \"string\""]
+#[doc = "          },"]
+#[doc = "          \"path\": {"]
+#[doc = "            \"type\": \"object\","]
+#[doc = "            \"additionalProperties\": {},"]
+#[doc = "            \"propertyNames\": {"]
+#[doc = "              \"type\": \"string\""]
+#[doc = "            }"]
+#[doc = "          },"]
+#[doc = "          \"role\": {"]
+#[doc = "            \"type\": \"string\""]
+#[doc = "          },"]
+#[doc = "          \"role_overridden\": {"]
+#[doc = "            \"type\": \"boolean\""]
+#[doc = "          }"]
+#[doc = "        },"]
+#[doc = "        \"additionalProperties\": false"]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"decision_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"experiment_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"experiment_version_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"message_block_handle\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"message_block_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"output_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"present_upsell\": {"]
+#[doc = "      \"type\": \"boolean\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"promotion\": {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"additionalProperties\": {},"]
+#[doc = "      \"propertyNames\": {"]
+#[doc = "        \"type\": \"string\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"rule_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"surface\": {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"required\": ["]
+#[doc = "        \"type\""]
+#[doc = "      ],"]
+#[doc = "      \"properties\": {"]
+#[doc = "        \"slot_id\": {"]
+#[doc = "          \"type\": \"string\","]
+#[doc = "          \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "        },"]
+#[doc = "        \"template\": {"]
+#[doc = "          \"type\": \"string\","]
+#[doc = "          \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "        },"]
+#[doc = "        \"type\": {"]
+#[doc = "          \"$ref\": \"#/$defs/ComponentType\","]
+#[doc = "          \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "        }"]
+#[doc = "      },"]
+#[doc = "      \"additionalProperties\": false,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"ui_path\": {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"additionalProperties\": {},"]
+#[doc = "      \"propertyNames\": {"]
+#[doc = "        \"type\": \"string\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"variant_key\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RuntimePlacementDecisionOutput {
+    pub category: ::std::string::String,
+    pub config_version: ::std::string::String,
+    pub content: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
+    #[serde(default, skip_serializing_if = "::serde_json::Map::is_empty")]
+    pub cta_path: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub ctas: ::std::vec::Vec<RuntimePlacementDecisionOutputCtasItem>,
+    pub decision_id: ::std::string::String,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub experiment_id: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub experiment_version_id: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub message_block_handle: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub message_block_id: ::std::option::Option<::std::string::String>,
+    pub output_id: ::std::string::String,
+    pub present_upsell: bool,
+    #[serde(default, skip_serializing_if = "::serde_json::Map::is_empty")]
+    pub promotion: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
+    pub rule_id: ::std::string::String,
+    pub surface: RuntimePlacementDecisionOutputSurface,
+    #[serde(default, skip_serializing_if = "::serde_json::Map::is_empty")]
+    pub ui_path: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub variant_key: ::std::option::Option<::std::string::String>,
+}
+#[doc = "`RuntimePlacementDecisionOutputCtasItem`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"emphasis\","]
+#[doc = "    \"label\","]
+#[doc = "    \"path\","]
+#[doc = "    \"role_overridden\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"config\": {"]
+#[doc = "      \"description\": \"Authored button settings, unchanged. New decisions supply an empty object when none are authored; older decisions may omit this field. Configuration does not establish a selected checkout variation.\","]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"additionalProperties\": {"]
+#[doc = "        \"type\": \"string\""]
+#[doc = "      },"]
+#[doc = "      \"propertyNames\": {"]
+#[doc = "        \"type\": \"string\""]
+#[doc = "      }"]
+#[doc = "    },"]
+#[doc = "    \"emphasis\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"enum\": ["]
+#[doc = "        \"primary\","]
+#[doc = "        \"secondary\","]
+#[doc = "        \"link\""]
+#[doc = "      ]"]
+#[doc = "    },"]
+#[doc = "    \"label\": {"]
+#[doc = "      \"type\": \"string\""]
+#[doc = "    },"]
+#[doc = "    \"path\": {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"additionalProperties\": {},"]
+#[doc = "      \"propertyNames\": {"]
+#[doc = "        \"type\": \"string\""]
+#[doc = "      }"]
+#[doc = "    },"]
+#[doc = "    \"role\": {"]
+#[doc = "      \"type\": \"string\""]
+#[doc = "    },"]
+#[doc = "    \"role_overridden\": {"]
+#[doc = "      \"type\": \"boolean\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RuntimePlacementDecisionOutputCtasItem {
+    #[doc = "Authored button settings, unchanged. New decisions supply an empty object when none are authored; older decisions may omit this field. Configuration does not establish a selected checkout variation."]
+    #[serde(
+        default,
+        skip_serializing_if = ":: std :: collections :: HashMap::is_empty"
+    )]
+    pub config: ::std::collections::HashMap<::std::string::String, ::std::string::String>,
+    pub emphasis: RuntimePlacementDecisionOutputCtasItemEmphasis,
+    pub label: ::std::string::String,
+    pub path: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub role: ::std::option::Option<::std::string::String>,
+    pub role_overridden: bool,
+}
+#[doc = "`RuntimePlacementDecisionOutputCtasItemEmphasis`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"enum\": ["]
+#[doc = "    \"primary\","]
+#[doc = "    \"secondary\","]
+#[doc = "    \"link\""]
+#[doc = "  ]"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(
+    :: serde :: Deserialize,
+    :: serde :: Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum RuntimePlacementDecisionOutputCtasItemEmphasis {
+    #[serde(rename = "primary")]
+    Primary,
+    #[serde(rename = "secondary")]
+    Secondary,
+    #[serde(rename = "link")]
+    Link,
+}
+impl ::std::fmt::Display for RuntimePlacementDecisionOutputCtasItemEmphasis {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Primary => f.write_str("primary"),
+            Self::Secondary => f.write_str("secondary"),
+            Self::Link => f.write_str("link"),
+        }
+    }
+}
+impl ::std::str::FromStr for RuntimePlacementDecisionOutputCtasItemEmphasis {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "primary" => Ok(Self::Primary),
+            "secondary" => Ok(Self::Secondary),
+            "link" => Ok(Self::Link),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePlacementDecisionOutputCtasItemEmphasis {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+    for RuntimePlacementDecisionOutputCtasItemEmphasis
+{
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+    for RuntimePlacementDecisionOutputCtasItemEmphasis
+{
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[doc = "`RuntimePlacementDecisionOutputSurface`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"type\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"slot_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"template\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"type\": {"]
+#[doc = "      \"$ref\": \"#/$defs/ComponentType\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RuntimePlacementDecisionOutputSurface {
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub slot_id: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub template: ::std::option::Option<::std::string::String>,
+    #[serde(rename = "type")]
+    pub type_: ComponentType,
+}
+#[doc = "`RuntimePlacementItem`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"category\","]
+#[doc = "    \"id\","]
+#[doc = "    \"name\","]
+#[doc = "    \"order\","]
+#[doc = "    \"payloads\","]
+#[doc = "    \"trigger\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"category\": {"]
+#[doc = "      \"$ref\": \"#/$defs/RevTurbineConfigPlacementCategory\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"name\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"objective\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"maxLength\": 100,"]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"order\": {"]
+#[doc = "      \"type\": \"integer\","]
+#[doc = "      \"maximum\": 9007199254740991.0,"]
+#[doc = "      \"minimum\": 0.0,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"payloads\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigStudioPayload\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"slot_default\": {"]
+#[doc = "      \"type\": \"boolean\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"trigger\": {"]
+#[doc = "      \"$ref\": \"#/$defs/RevTurbineConfigPlacementTrigger\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RuntimePlacementItem {
+    pub category: RevTurbineConfigPlacementCategory,
+    pub id: RuntimePlacementItemId,
+    pub name: RuntimePlacementItemName,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub objective: ::std::option::Option<RuntimePlacementItemObjective>,
+    pub order: i64,
+    pub payloads: ::std::vec::Vec<RevTurbineConfigStudioPayload>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub slot_default: ::std::option::Option<bool>,
+    pub trigger: RevTurbineConfigPlacementTrigger,
+}
+#[doc = "`RuntimePlacementItemId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RuntimePlacementItemId(::std::string::String);
+impl ::std::ops::Deref for RuntimePlacementItemId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RuntimePlacementItemId> for ::std::string::String {
+    fn from(value: RuntimePlacementItemId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for RuntimePlacementItemId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePlacementItemId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for RuntimePlacementItemId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RuntimePlacementItemId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RuntimePlacementItemId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`RuntimePlacementItemName`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RuntimePlacementItemName(::std::string::String);
+impl ::std::ops::Deref for RuntimePlacementItemName {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RuntimePlacementItemName> for ::std::string::String {
+    fn from(value: RuntimePlacementItemName) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for RuntimePlacementItemName {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePlacementItemName {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for RuntimePlacementItemName {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RuntimePlacementItemName {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RuntimePlacementItemName {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`RuntimePlacementItemObjective`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"maxLength\": 100,"]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RuntimePlacementItemObjective(::std::string::String);
+impl ::std::ops::Deref for RuntimePlacementItemObjective {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RuntimePlacementItemObjective> for ::std::string::String {
+    fn from(value: RuntimePlacementItemObjective) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for RuntimePlacementItemObjective {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 100usize {
+            return Err("longer than 100 characters".into());
+        }
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePlacementItemObjective {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for RuntimePlacementItemObjective {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RuntimePlacementItemObjective {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RuntimePlacementItemObjective {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`RuntimePlacementSlot`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"description\","]
+#[doc = "    \"id\","]
+#[doc = "    \"label\","]
+#[doc = "    \"surface_type\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"description\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"label\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"placement_handle\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"surface_type\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"template\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RuntimePlacementSlot {
+    pub description: ::std::string::String,
+    pub id: RuntimePlacementSlotId,
+    pub label: RuntimePlacementSlotLabel,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub placement_handle: ::std::option::Option<RuntimePlacementSlotPlacementHandle>,
+    pub surface_type: ::std::string::String,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub template: ::std::option::Option<::std::string::String>,
+}
+#[doc = "`RuntimePlacementSlotId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RuntimePlacementSlotId(::std::string::String);
+impl ::std::ops::Deref for RuntimePlacementSlotId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RuntimePlacementSlotId> for ::std::string::String {
+    fn from(value: RuntimePlacementSlotId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for RuntimePlacementSlotId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePlacementSlotId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for RuntimePlacementSlotId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RuntimePlacementSlotId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RuntimePlacementSlotId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`RuntimePlacementSlotLabel`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RuntimePlacementSlotLabel(::std::string::String);
+impl ::std::ops::Deref for RuntimePlacementSlotLabel {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RuntimePlacementSlotLabel> for ::std::string::String {
+    fn from(value: RuntimePlacementSlotLabel) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for RuntimePlacementSlotLabel {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePlacementSlotLabel {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for RuntimePlacementSlotLabel {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RuntimePlacementSlotLabel {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RuntimePlacementSlotLabel {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`RuntimePlacementSlotPlacementHandle`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RuntimePlacementSlotPlacementHandle(::std::string::String);
+impl ::std::ops::Deref for RuntimePlacementSlotPlacementHandle {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RuntimePlacementSlotPlacementHandle> for ::std::string::String {
+    fn from(value: RuntimePlacementSlotPlacementHandle) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for RuntimePlacementSlotPlacementHandle {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePlacementSlotPlacementHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for RuntimePlacementSlotPlacementHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RuntimePlacementSlotPlacementHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RuntimePlacementSlotPlacementHandle {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`RuntimePlaybook`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"artifact_type\","]
+#[doc = "    \"content_ui_paths\","]
+#[doc = "    \"entitlement_rules\","]
+#[doc = "    \"entitlements\","]
+#[doc = "    \"format_version\","]
+#[doc = "    \"plans\","]
+#[doc = "    \"segments\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"addon_variations\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigAddonVariationsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"addons\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigAddonsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"artifact_type\": {"]
+#[doc = "      \"readOnly\": true,"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"const\": \"playbook\","]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"code-constant\""]
+#[doc = "    },"]
+#[doc = "    \"bundle_min_readable_schema_version\": {"]
+#[doc = "      \"readOnly\": true,"]
+#[doc = "      \"type\": \"integer\","]
+#[doc = "      \"maximum\": 9007199254740991.0,"]
+#[doc = "      \"minimum\": 0.0,"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"code-constant\""]
+#[doc = "    },"]
+#[doc = "    \"bundle_schema_version\": {"]
+#[doc = "      \"readOnly\": true,"]
+#[doc = "      \"type\": \"integer\","]
+#[doc = "      \"maximum\": 9007199254740991.0,"]
+#[doc = "      \"minimum\": 0.0,"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"code-constant\""]
+#[doc = "    },"]
+#[doc = "    \"content_overrides\": {"]
+#[doc = "      \"deprecated\": true,"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"additionalProperties\": {"]
+#[doc = "        \"type\": \"object\","]
+#[doc = "        \"additionalProperties\": {"]
+#[doc = "          \"type\": \"string\""]
+#[doc = "        },"]
+#[doc = "        \"propertyNames\": {"]
+#[doc = "          \"type\": \"string\""]
+#[doc = "        }"]
+#[doc = "      },"]
+#[doc = "      \"propertyNames\": {"]
+#[doc = "        \"type\": \"string\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-deprecation\": {"]
+#[doc = "        \"reason\": \"Content overrides moved to Message Block / Payload content (plan 118 TASK-6); no longer a Playbook authoring input.\","]
+#[doc = "        \"remove_after\": \"one compatibility window\","]
+#[doc = "        \"replacement\": \"Message Block / Placement Payload content\","]
+#[doc = "        \"since\": \"0.1.117\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"content_promotions\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/ContentPromotion\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"content_ui_paths\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/ContentUiPath\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"enforcement_defaults\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigEnforcementDefaultsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"entitlement_rules\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RuntimeEntitlementRule\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"entitlements\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigEntitlementsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"environment_id\": {"]
+#[doc = "      \"readOnly\": true,"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"runtime\""]
+#[doc = "    },"]
+#[doc = "    \"environments\": {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"additionalProperties\": {"]
+#[doc = "        \"$ref\": \"#/$defs/PlaybookEnvironmentConfig\""]
+#[doc = "      },"]
+#[doc = "      \"propertyNames\": {"]
+#[doc = "        \"type\": \"string\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"customer\","]
+#[doc = "      \"x-revturbine-transient\": {"]
+#[doc = "        \"reason\": \"Environment config is managed outside the Playbook; a Playbook file carries it only as needed.\","]
+#[doc = "        \"since\": \"0.1.564\""]
+#[doc = "      }"]
+#[doc = "    },"]
+#[doc = "    \"experiments\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {},"]
+#[doc = "      \"maxItems\": 0,"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"exported_at\": {"]
+#[doc = "      \"readOnly\": true,"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"format\": \"date-time\","]
+#[doc = "      \"pattern\": \"^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d(?::[0-5]\\\\d(?:\\\\.\\\\d+)?)?(?:Z))$\","]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"runtime\""]
+#[doc = "    },"]
+#[doc = "    \"extension_rules\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigExtensionRulesItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"format_version\": {"]
+#[doc = "      \"readOnly\": true,"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"const\": \"1.0.0\","]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"code-constant\""]
+#[doc = "    },"]
+#[doc = "    \"free_trial_rules\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigFreeTrialRuleItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"message_blocks\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/MessageBlock\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"meter_bindings\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigMeterBindingsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"objectives\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigObjectivesItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"personalization_tokens\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigPersonalizationTokensItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"placement_payloads\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigPlacementPayloadItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"placement_settings\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigPlacementSettingsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"placement_slots\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RuntimePlacementSlot\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"placements\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RuntimePlacementItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"plan_variations\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigPlanVariationsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"plans\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigPlansItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"playbook_handle\": {"]
+#[doc = "      \"default\": \"default\","]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"code-constant\""]
+#[doc = "    },"]
+#[doc = "    \"playbook_version_id\": {"]
+#[doc = "      \"default\": null,"]
+#[doc = "      \"readOnly\": true,"]
+#[doc = "      \"anyOf\": ["]
+#[doc = "        {"]
+#[doc = "          \"type\": \"string\""]
+#[doc = "        },"]
+#[doc = "        {"]
+#[doc = "          \"type\": \"null\""]
+#[doc = "        }"]
+#[doc = "      ],"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"runtime\""]
+#[doc = "    },"]
+#[doc = "    \"project_id\": {"]
+#[doc = "      \"readOnly\": true,"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"runtime\""]
+#[doc = "    },"]
+#[doc = "    \"reverse_trial_rules\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigReverseTrialRuleItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"schema_version\": {"]
+#[doc = "      \"readOnly\": true,"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"code-constant\""]
+#[doc = "    },"]
+#[doc = "    \"seat_types\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigSeatTypesItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"segment_dimensions\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigSegmentDimensionsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"segments\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigSegmentsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"signal_catalog\": {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"additionalProperties\": false,"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"slot_configs\": {"]
+#[doc = "      \"deprecated\": true,"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigSlotConfigsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-deprecation\": {"]
+#[doc = "        \"reason\": \"Slot activation moved to SDK-local state (plan 118 TASK-6); no longer a Playbook authoring input.\","]
+#[doc = "        \"remove_after\": \"one compatibility window\","]
+#[doc = "        \"replacement\": \"SDK-local activation/trigger state\","]
+#[doc = "        \"since\": \"0.1.117\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"surface_templates\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigSurfaceTemplatesItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"tenant_id\": {"]
+#[doc = "      \"readOnly\": true,"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"runtime\""]
+#[doc = "    },"]
+#[doc = "    \"theme\": {"]
+#[doc = "      \"deprecated\": true,"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"additionalProperties\": {},"]
+#[doc = "      \"propertyNames\": {"]
+#[doc = "        \"type\": \"string\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"branding\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-deprecation\": {"]
+#[doc = "        \"reason\": \"Branding is independently owned and is not Playbook strategy.\","]
+#[doc = "        \"remove_after\": \"one compatibility window\","]
+#[doc = "        \"replacement\": \"SDK branding argument\","]
+#[doc = "        \"since\": \"0.1.111\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RuntimePlaybook {
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub addon_variations: ::std::vec::Vec<RevTurbineConfigAddonVariationsItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub addons: ::std::vec::Vec<RevTurbineConfigAddonsItem>,
+    pub artifact_type: ::std::string::String,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub bundle_min_readable_schema_version: ::std::option::Option<i64>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub bundle_schema_version: ::std::option::Option<i64>,
+    #[serde(
+        default,
+        skip_serializing_if = ":: std :: collections :: HashMap::is_empty"
+    )]
+    pub content_overrides: ::std::collections::HashMap<
+        ::std::string::String,
+        ::std::collections::HashMap<::std::string::String, ::std::string::String>,
+    >,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub content_promotions: ::std::vec::Vec<ContentPromotion>,
+    pub content_ui_paths: ::std::vec::Vec<ContentUiPath>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub enforcement_defaults: ::std::vec::Vec<RevTurbineConfigEnforcementDefaultsItem>,
+    pub entitlement_rules: ::std::vec::Vec<RuntimeEntitlementRule>,
+    pub entitlements: ::std::vec::Vec<RevTurbineConfigEntitlementsItem>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub environment_id: ::std::option::Option<RuntimePlaybookEnvironmentId>,
+    #[serde(
+        default,
+        skip_serializing_if = ":: std :: collections :: HashMap::is_empty"
+    )]
+    pub environments: ::std::collections::HashMap<::std::string::String, PlaybookEnvironmentConfig>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub experiments: ::std::vec::Vec<::serde_json::Value>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub exported_at: ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub extension_rules: ::std::vec::Vec<RevTurbineConfigExtensionRulesItem>,
+    pub format_version: ::std::string::String,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub free_trial_rules: ::std::vec::Vec<RevTurbineConfigFreeTrialRuleItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub message_blocks: ::std::vec::Vec<MessageBlock>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub meter_bindings: ::std::vec::Vec<RevTurbineConfigMeterBindingsItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub objectives: ::std::vec::Vec<RevTurbineConfigObjectivesItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub personalization_tokens: ::std::vec::Vec<RevTurbineConfigPersonalizationTokensItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub placement_payloads: ::std::vec::Vec<RevTurbineConfigPlacementPayloadItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub placement_settings: ::std::vec::Vec<RevTurbineConfigPlacementSettingsItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub placement_slots: ::std::vec::Vec<RuntimePlacementSlot>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub placements: ::std::vec::Vec<RuntimePlacementItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub plan_variations: ::std::vec::Vec<RevTurbineConfigPlanVariationsItem>,
+    pub plans: ::std::vec::Vec<RevTurbineConfigPlansItem>,
+    #[serde(default = "defaults::runtime_playbook_playbook_handle")]
+    pub playbook_handle: RuntimePlaybookPlaybookHandle,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub playbook_version_id: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub project_id: ::std::option::Option<RuntimePlaybookProjectId>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub reverse_trial_rules: ::std::vec::Vec<RevTurbineConfigReverseTrialRuleItem>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub schema_version: ::std::option::Option<RuntimePlaybookSchemaVersion>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub seat_types: ::std::vec::Vec<RevTurbineConfigSeatTypesItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub segment_dimensions: ::std::vec::Vec<RevTurbineConfigSegmentDimensionsItem>,
+    pub segments: ::std::vec::Vec<RevTurbineConfigSegmentsItem>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub signal_catalog: ::std::option::Option<RuntimePlaybookSignalCatalog>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub slot_configs: ::std::vec::Vec<RevTurbineConfigSlotConfigsItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub surface_templates: ::std::vec::Vec<RevTurbineConfigSurfaceTemplatesItem>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub tenant_id: ::std::option::Option<RuntimePlaybookTenantId>,
+    #[serde(default, skip_serializing_if = "::serde_json::Map::is_empty")]
+    pub theme: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
+}
+#[doc = "`RuntimePlaybookBody`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"content_ui_paths\","]
+#[doc = "    \"entitlement_rules\","]
+#[doc = "    \"entitlements\","]
+#[doc = "    \"plans\","]
+#[doc = "    \"segments\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"addon_variations\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigAddonVariationsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"addons\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigAddonsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"content_overrides\": {"]
+#[doc = "      \"deprecated\": true,"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"additionalProperties\": {"]
+#[doc = "        \"type\": \"object\","]
+#[doc = "        \"additionalProperties\": {"]
+#[doc = "          \"type\": \"string\""]
+#[doc = "        },"]
+#[doc = "        \"propertyNames\": {"]
+#[doc = "          \"type\": \"string\""]
+#[doc = "        }"]
+#[doc = "      },"]
+#[doc = "      \"propertyNames\": {"]
+#[doc = "        \"type\": \"string\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-deprecation\": {"]
+#[doc = "        \"reason\": \"Content overrides moved to Message Block / Payload content (plan 118 TASK-6); no longer a Playbook authoring input.\","]
+#[doc = "        \"remove_after\": \"one compatibility window\","]
+#[doc = "        \"replacement\": \"Message Block / Placement Payload content\","]
+#[doc = "        \"since\": \"0.1.117\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"content_promotions\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/ContentPromotion\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"content_ui_paths\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/ContentUiPath\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"enforcement_defaults\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigEnforcementDefaultsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"entitlement_rules\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RuntimeEntitlementRule\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"entitlements\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigEntitlementsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"environments\": {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"additionalProperties\": {"]
+#[doc = "        \"$ref\": \"#/$defs/PlaybookEnvironmentConfig\""]
+#[doc = "      },"]
+#[doc = "      \"propertyNames\": {"]
+#[doc = "        \"type\": \"string\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"customer\","]
+#[doc = "      \"x-revturbine-transient\": {"]
+#[doc = "        \"reason\": \"Environment config is managed outside the Playbook; a Playbook file carries it only as needed.\","]
+#[doc = "        \"since\": \"0.1.564\""]
+#[doc = "      }"]
+#[doc = "    },"]
+#[doc = "    \"experiments\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {},"]
+#[doc = "      \"maxItems\": 0,"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"extension_rules\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigExtensionRulesItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"free_trial_rules\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigFreeTrialRuleItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"message_blocks\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/MessageBlock\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"meter_bindings\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigMeterBindingsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"objectives\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigObjectivesItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"personalization_tokens\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigPersonalizationTokensItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"placement_payloads\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigPlacementPayloadItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"placement_settings\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigPlacementSettingsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"placement_slots\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RuntimePlacementSlot\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"placements\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RuntimePlacementItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"plan_variations\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigPlanVariationsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"plans\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigPlansItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"reverse_trial_rules\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigReverseTrialRuleItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"seat_types\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigSeatTypesItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"segment_dimensions\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigSegmentDimensionsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"segments\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigSegmentsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"signal_catalog\": {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"additionalProperties\": false,"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": false,"]
+#[doc = "      \"x-revturbine-sdk-input\": false,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"slot_configs\": {"]
+#[doc = "      \"deprecated\": true,"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigSlotConfigsItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-deprecation\": {"]
+#[doc = "        \"reason\": \"Slot activation moved to SDK-local state (plan 118 TASK-6); no longer a Playbook authoring input.\","]
+#[doc = "        \"remove_after\": \"one compatibility window\","]
+#[doc = "        \"replacement\": \"SDK-local activation/trigger state\","]
+#[doc = "        \"since\": \"0.1.117\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"surface_templates\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigSurfaceTemplatesItem\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"playbook\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    },"]
+#[doc = "    \"theme\": {"]
+#[doc = "      \"deprecated\": true,"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"additionalProperties\": {},"]
+#[doc = "      \"propertyNames\": {"]
+#[doc = "        \"type\": \"string\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-context\": \"branding\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-deprecation\": {"]
+#[doc = "        \"reason\": \"Branding is independently owned and is not Playbook strategy.\","]
+#[doc = "        \"remove_after\": \"one compatibility window\","]
+#[doc = "        \"replacement\": \"SDK branding argument\","]
+#[doc = "        \"since\": \"0.1.111\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-in-config\": true,"]
+#[doc = "      \"x-revturbine-sdk-input\": true,"]
+#[doc = "      \"x-revturbine-source\": \"customer\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RuntimePlaybookBody {
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub addon_variations: ::std::vec::Vec<RevTurbineConfigAddonVariationsItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub addons: ::std::vec::Vec<RevTurbineConfigAddonsItem>,
+    #[serde(
+        default,
+        skip_serializing_if = ":: std :: collections :: HashMap::is_empty"
+    )]
+    pub content_overrides: ::std::collections::HashMap<
+        ::std::string::String,
+        ::std::collections::HashMap<::std::string::String, ::std::string::String>,
+    >,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub content_promotions: ::std::vec::Vec<ContentPromotion>,
+    pub content_ui_paths: ::std::vec::Vec<ContentUiPath>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub enforcement_defaults: ::std::vec::Vec<RevTurbineConfigEnforcementDefaultsItem>,
+    pub entitlement_rules: ::std::vec::Vec<RuntimeEntitlementRule>,
+    pub entitlements: ::std::vec::Vec<RevTurbineConfigEntitlementsItem>,
+    #[serde(
+        default,
+        skip_serializing_if = ":: std :: collections :: HashMap::is_empty"
+    )]
+    pub environments: ::std::collections::HashMap<::std::string::String, PlaybookEnvironmentConfig>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub experiments: ::std::vec::Vec<::serde_json::Value>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub extension_rules: ::std::vec::Vec<RevTurbineConfigExtensionRulesItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub free_trial_rules: ::std::vec::Vec<RevTurbineConfigFreeTrialRuleItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub message_blocks: ::std::vec::Vec<MessageBlock>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub meter_bindings: ::std::vec::Vec<RevTurbineConfigMeterBindingsItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub objectives: ::std::vec::Vec<RevTurbineConfigObjectivesItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub personalization_tokens: ::std::vec::Vec<RevTurbineConfigPersonalizationTokensItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub placement_payloads: ::std::vec::Vec<RevTurbineConfigPlacementPayloadItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub placement_settings: ::std::vec::Vec<RevTurbineConfigPlacementSettingsItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub placement_slots: ::std::vec::Vec<RuntimePlacementSlot>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub placements: ::std::vec::Vec<RuntimePlacementItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub plan_variations: ::std::vec::Vec<RevTurbineConfigPlanVariationsItem>,
+    pub plans: ::std::vec::Vec<RevTurbineConfigPlansItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub reverse_trial_rules: ::std::vec::Vec<RevTurbineConfigReverseTrialRuleItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub seat_types: ::std::vec::Vec<RevTurbineConfigSeatTypesItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub segment_dimensions: ::std::vec::Vec<RevTurbineConfigSegmentDimensionsItem>,
+    pub segments: ::std::vec::Vec<RevTurbineConfigSegmentsItem>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub signal_catalog: ::std::option::Option<RuntimePlaybookBodySignalCatalog>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub slot_configs: ::std::vec::Vec<RevTurbineConfigSlotConfigsItem>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub surface_templates: ::std::vec::Vec<RevTurbineConfigSurfaceTemplatesItem>,
+    #[serde(default, skip_serializing_if = "::serde_json::Map::is_empty")]
+    pub theme: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
+}
+#[doc = "`RuntimePlaybookBodySignalCatalog`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-context\": \"playbook\","]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "  \"x-revturbine-in-config\": false,"]
+#[doc = "  \"x-revturbine-sdk-input\": false,"]
+#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RuntimePlaybookBodySignalCatalog {}
+impl ::std::default::Default for RuntimePlaybookBodySignalCatalog {
+    fn default() -> Self {
+        Self {}
+    }
+}
+#[doc = "`RuntimePlaybookEnvironmentId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"readOnly\": true,"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-context\": \"playbook\","]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "  \"x-revturbine-in-config\": false,"]
+#[doc = "  \"x-revturbine-sdk-input\": false,"]
+#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RuntimePlaybookEnvironmentId(::std::string::String);
+impl ::std::ops::Deref for RuntimePlaybookEnvironmentId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RuntimePlaybookEnvironmentId> for ::std::string::String {
+    fn from(value: RuntimePlaybookEnvironmentId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for RuntimePlaybookEnvironmentId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePlaybookEnvironmentId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for RuntimePlaybookEnvironmentId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RuntimePlaybookEnvironmentId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RuntimePlaybookEnvironmentId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`RuntimePlaybookPlaybookHandle`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"default\": \"default\","]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-context\": \"playbook\","]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "  \"x-revturbine-in-config\": false,"]
+#[doc = "  \"x-revturbine-sdk-input\": true,"]
+#[doc = "  \"x-revturbine-source\": \"code-constant\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RuntimePlaybookPlaybookHandle(::std::string::String);
+impl ::std::ops::Deref for RuntimePlaybookPlaybookHandle {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RuntimePlaybookPlaybookHandle> for ::std::string::String {
+    fn from(value: RuntimePlaybookPlaybookHandle) -> Self {
+        value.0
+    }
+}
+impl ::std::default::Default for RuntimePlaybookPlaybookHandle {
+    fn default() -> Self {
+        RuntimePlaybookPlaybookHandle("default".to_string())
+    }
+}
+impl ::std::str::FromStr for RuntimePlaybookPlaybookHandle {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePlaybookPlaybookHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for RuntimePlaybookPlaybookHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RuntimePlaybookPlaybookHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RuntimePlaybookPlaybookHandle {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`RuntimePlaybookProjectId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"readOnly\": true,"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-context\": \"playbook\","]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "  \"x-revturbine-in-config\": false,"]
+#[doc = "  \"x-revturbine-sdk-input\": false,"]
+#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RuntimePlaybookProjectId(::std::string::String);
+impl ::std::ops::Deref for RuntimePlaybookProjectId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RuntimePlaybookProjectId> for ::std::string::String {
+    fn from(value: RuntimePlaybookProjectId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for RuntimePlaybookProjectId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePlaybookProjectId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for RuntimePlaybookProjectId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RuntimePlaybookProjectId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RuntimePlaybookProjectId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`RuntimePlaybookSchemaVersion`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"readOnly\": true,"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-context\": \"playbook\","]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "  \"x-revturbine-in-config\": false,"]
+#[doc = "  \"x-revturbine-sdk-input\": true,"]
+#[doc = "  \"x-revturbine-source\": \"code-constant\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RuntimePlaybookSchemaVersion(::std::string::String);
+impl ::std::ops::Deref for RuntimePlaybookSchemaVersion {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RuntimePlaybookSchemaVersion> for ::std::string::String {
+    fn from(value: RuntimePlaybookSchemaVersion) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for RuntimePlaybookSchemaVersion {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePlaybookSchemaVersion {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for RuntimePlaybookSchemaVersion {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RuntimePlaybookSchemaVersion {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RuntimePlaybookSchemaVersion {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`RuntimePlaybookSignalCatalog`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-context\": \"playbook\","]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "  \"x-revturbine-in-config\": false,"]
+#[doc = "  \"x-revturbine-sdk-input\": false,"]
+#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RuntimePlaybookSignalCatalog {}
+impl ::std::default::Default for RuntimePlaybookSignalCatalog {
+    fn default() -> Self {
+        Self {}
+    }
+}
+#[doc = "`RuntimePlaybookTenantId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"readOnly\": true,"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-context\": \"playbook\","]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "  \"x-revturbine-in-config\": false,"]
+#[doc = "  \"x-revturbine-sdk-input\": false,"]
+#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RuntimePlaybookTenantId(::std::string::String);
+impl ::std::ops::Deref for RuntimePlaybookTenantId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RuntimePlaybookTenantId> for ::std::string::String {
+    fn from(value: RuntimePlaybookTenantId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for RuntimePlaybookTenantId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePlaybookTenantId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for RuntimePlaybookTenantId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RuntimePlaybookTenantId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RuntimePlaybookTenantId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
     }
 }
 #[doc = "`RuntimePromotionSnapshot`"]
@@ -329277,35 +334297,8 @@ impl<'de> ::serde::Deserialize<'de> for StripePriceTenantId {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": ["]
-#[doc = "      ["]
-#[doc = "        \"coverage_state\","]
-#[doc = "        \"verified_at\""]
-#[doc = "      ],"]
-#[doc = "      ["]
-#[doc = "        \"account_id\","]
-#[doc = "        \"livemode\","]
-#[doc = "        \"price_id\""]
-#[doc = "      ],"]
-#[doc = "      ["]
-#[doc = "        \"scan_generation\""]
-#[doc = "      ]"]
-#[doc = "    ],"]
-#[doc = "    \"table\": \"stripeSubEvidence\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"account_id\","]
-#[doc = "      \"livemode\","]
-#[doc = "      \"price_id\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"stripe\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -330068,39 +335061,8 @@ impl<'de> ::serde::Deserialize<'de> for StripeSubscriptionEvidenceTenantId {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"billing\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": ["]
-#[doc = "      ["]
-#[doc = "        \"account_id\","]
-#[doc = "        \"livemode\","]
-#[doc = "        \"price_id\","]
-#[doc = "        \"protection\""]
-#[doc = "      ],"]
-#[doc = "      ["]
-#[doc = "        \"tenant_id\","]
-#[doc = "        \"price_id\""]
-#[doc = "      ],"]
-#[doc = "      ["]
-#[doc = "        \"subscription_id\""]
-#[doc = "      ],"]
-#[doc = "      ["]
-#[doc = "        \"scan_generation\""]
-#[doc = "      ]"]
-#[doc = "    ],"]
-#[doc = "    \"table\": \"stripeSubItem\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"account_id\","]
-#[doc = "      \"livemode\","]
-#[doc = "      \"item_id\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"stripe\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -332297,16 +337259,8 @@ impl<'de> ::serde::Deserialize<'de> for SupersessionRecordSupersededOutputId {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"playbook\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
 #[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
-#[doc = "  \"x-revturbine-schema-identity\": {"]
-#[doc = "    \"handleField\": \"surface_slot_handle\","]
-#[doc = "    \"kind\": \"named\""]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -334089,6 +339043,113 @@ impl<'de> ::serde::Deserialize<'de> for SurfaceTypeCapRuleSurfaceType {
             })
     }
 }
+#[doc = "`TargetRef`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"field\": {"]
+#[doc = "      \"type\": \"string\""]
+#[doc = "    },"]
+#[doc = "    \"href\": {"]
+#[doc = "      \"type\": \"string\""]
+#[doc = "    },"]
+#[doc = "    \"object_id\": {"]
+#[doc = "      \"type\": \"string\""]
+#[doc = "    },"]
+#[doc = "    \"object_type\": {"]
+#[doc = "      \"type\": \"string\""]
+#[doc = "    },"]
+#[doc = "    \"path\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"anyOf\": ["]
+#[doc = "          {"]
+#[doc = "            \"type\": \"string\""]
+#[doc = "          },"]
+#[doc = "          {"]
+#[doc = "            \"type\": \"number\""]
+#[doc = "          }"]
+#[doc = "        ]"]
+#[doc = "      }"]
+#[doc = "    },"]
+#[doc = "    \"studio\": {"]
+#[doc = "      \"type\": \"string\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct TargetRef {
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub field: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub href: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub object_id: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub object_type: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub path: ::std::vec::Vec<TargetRefPathItem>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub studio: ::std::option::Option<::std::string::String>,
+}
+impl ::std::default::Default for TargetRef {
+    fn default() -> Self {
+        Self {
+            field: Default::default(),
+            href: Default::default(),
+            object_id: Default::default(),
+            object_type: Default::default(),
+            path: Default::default(),
+            studio: Default::default(),
+        }
+    }
+}
+#[doc = "`TargetRefPathItem`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"anyOf\": ["]
+#[doc = "    {"]
+#[doc = "      \"type\": \"string\""]
+#[doc = "    },"]
+#[doc = "    {"]
+#[doc = "      \"type\": \"number\""]
+#[doc = "    }"]
+#[doc = "  ]"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum TargetRefPathItem {
+    String(::std::string::String),
+    Number(f64),
+}
+impl ::std::fmt::Display for TargetRefPathItem {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match self {
+            Self::String(x) => x.fmt(f),
+            Self::Number(x) => x.fmt(f),
+        }
+    }
+}
+impl ::std::convert::From<f64> for TargetRefPathItem {
+    fn from(value: f64) -> Self {
+        Self::Number(value)
+    }
+}
 #[doc = "`TemplateFieldType`"]
 #[doc = r""]
 #[doc = r" <details><summary>JSON schema</summary>"]
@@ -334523,8 +339584,8 @@ pub struct Tenant {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -338182,8 +343243,8 @@ impl ::std::convert::TryFrom<::std::string::String> for TrialEligibilityScope {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -342120,7 +347181,7 @@ impl ::std::convert::TryFrom<::std::string::String> for UserBuiltinDimensionsTri
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
 #[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\""]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -346145,6 +351206,155 @@ impl<'de> ::serde::Deserialize<'de> for UserUsageEntryUnit {
             })
     }
 }
+#[doc = "`ValidationFinding`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"code\","]
+#[doc = "    \"message\","]
+#[doc = "    \"severity\","]
+#[doc = "    \"targetRef\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"code\": {"]
+#[doc = "      \"type\": \"string\""]
+#[doc = "    },"]
+#[doc = "    \"detail\": {"]
+#[doc = "      \"type\": \"string\""]
+#[doc = "    },"]
+#[doc = "    \"message\": {"]
+#[doc = "      \"type\": \"string\""]
+#[doc = "    },"]
+#[doc = "    \"severity\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"enum\": ["]
+#[doc = "        \"error_draft\","]
+#[doc = "        \"error_launch\","]
+#[doc = "        \"warning\","]
+#[doc = "        \"ai_check\""]
+#[doc = "      ]"]
+#[doc = "    },"]
+#[doc = "    \"specRef\": {"]
+#[doc = "      \"type\": \"string\""]
+#[doc = "    },"]
+#[doc = "    \"spotlight\": {"]
+#[doc = "      \"type\": \"boolean\""]
+#[doc = "    },"]
+#[doc = "    \"targetRef\": {"]
+#[doc = "      \"$ref\": \"#/$defs/TargetRef\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct ValidationFinding {
+    pub code: ::std::string::String,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub detail: ::std::option::Option<::std::string::String>,
+    pub message: ::std::string::String,
+    pub severity: ValidationFindingSeverity,
+    #[serde(
+        rename = "specRef",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub spec_ref: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub spotlight: ::std::option::Option<bool>,
+    #[serde(rename = "targetRef")]
+    pub target_ref: TargetRef,
+}
+#[doc = "`ValidationFindingSeverity`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"enum\": ["]
+#[doc = "    \"error_draft\","]
+#[doc = "    \"error_launch\","]
+#[doc = "    \"warning\","]
+#[doc = "    \"ai_check\""]
+#[doc = "  ]"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(
+    :: serde :: Deserialize,
+    :: serde :: Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum ValidationFindingSeverity {
+    #[serde(rename = "error_draft")]
+    ErrorDraft,
+    #[serde(rename = "error_launch")]
+    ErrorLaunch,
+    #[serde(rename = "warning")]
+    Warning,
+    #[serde(rename = "ai_check")]
+    AiCheck,
+}
+impl ::std::fmt::Display for ValidationFindingSeverity {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::ErrorDraft => f.write_str("error_draft"),
+            Self::ErrorLaunch => f.write_str("error_launch"),
+            Self::Warning => f.write_str("warning"),
+            Self::AiCheck => f.write_str("ai_check"),
+        }
+    }
+}
+impl ::std::str::FromStr for ValidationFindingSeverity {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "error_draft" => Ok(Self::ErrorDraft),
+            "error_launch" => Ok(Self::ErrorLaunch),
+            "warning" => Ok(Self::Warning),
+            "ai_check" => Ok(Self::AiCheck),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for ValidationFindingSeverity {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for ValidationFindingSeverity {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ValidationFindingSeverity {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
 #[doc = "`VariantStatisticalSummary`"]
 #[doc = r""]
 #[doc = r" <details><summary>JSON schema</summary>"]
@@ -348898,32 +354108,8 @@ impl<'de> ::serde::Deserialize<'de> for WarGameScenarioTitle {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"event_ingestion\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-persistence\": {"]
-#[doc = "    \"indexes\": ["]
-#[doc = "      ["]
-#[doc = "        \"processing_status\","]
-#[doc = "        \"next_attempt_at\""]
-#[doc = "      ],"]
-#[doc = "      ["]
-#[doc = "        \"dispatch_status\","]
-#[doc = "        \"next_attempt_at\""]
-#[doc = "      ],"]
-#[doc = "      ["]
-#[doc = "        \"lease_expires_at\""]
-#[doc = "      ]"]
-#[doc = "    ],"]
-#[doc = "    \"table\": \"webhookDelivery\","]
-#[doc = "    \"uniqueBy\": ["]
-#[doc = "      \"tenant_id\","]
-#[doc = "      \"event_id\""]
-#[doc = "    ]"]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"runtime\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -349902,8 +355088,8 @@ impl ::std::convert::TryFrom<::std::string::String> for WebhookDispatchStatus {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -350620,7 +355806,7 @@ impl ::std::convert::TryFrom<::std::string::String> for WebhookProcessingStatus 
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
 #[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
@@ -351347,6 +356533,9 @@ pub mod defaults {
     pub(super) fn default_alias_alias_id() -> super::DefaultAliasAliasId {
         super::DefaultAliasAliasId("default".to_string())
     }
+    pub(super) fn delivery_playbook_playbook_handle() -> super::DeliveryPlaybookPlaybookHandle {
+        super::DeliveryPlaybookPlaybookHandle("default".to_string())
+    }
     pub(super) fn entitlement_environment_id() -> super::EntitlementEnvironmentId {
         super::EntitlementEnvironmentId("production".to_string())
     }
@@ -351607,6 +356796,12 @@ pub mod defaults {
     }
     pub(super) fn reverse_trial_settings_trial_limit_policy() -> super::TrialLimitPolicy {
         super::TrialLimitPolicy::X1PerLifetime
+    }
+    pub(super) fn runtime_entitlement_rule_current_usage() -> f64 {
+        0_f64
+    }
+    pub(super) fn runtime_playbook_playbook_handle() -> super::RuntimePlaybookPlaybookHandle {
+        super::RuntimePlaybookPlaybookHandle("default".to_string())
     }
     pub(super) fn seat_type_environment_id() -> super::SeatTypeEnvironmentId {
         super::SeatTypeEnvironmentId("production".to_string())

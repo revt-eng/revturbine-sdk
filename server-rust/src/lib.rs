@@ -53,6 +53,8 @@ pub mod canonical_json;
 pub mod config;
 pub mod crypto;
 pub mod decisions;
+#[cfg(feature = "connected-delivery")]
+pub mod delivery;
 pub mod entitlements;
 pub mod helpers;
 pub mod js_num;

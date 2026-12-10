@@ -13,6 +13,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineInitOptions } from './customer-side';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 import { createAnalyticsProvider } from './analytics';
 import type { EventConsumerProvider } from '@revt-eng/core';
 
@@ -48,8 +49,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function makeSdk(over: Partial<RevTurbineInitOptions> = {}): RevTurbineCustomerSdk {
-  return new RevTurbineCustomerSdk({
+function makeSdk(over: Partial<RevTurbineInitOptions> = {}): Promise<RevTurbineCustomerSdk> {
+  return admittedSdk({
     user: { id: 'u_test' },
     tenantId: 'tenant_abc',
     apiKey: 'sk_secret_key',
@@ -73,7 +74,7 @@ const ULID_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
 describe('telemetry pipeline — event_id, retry, fan-out isolation', () => {
   it('stamps a sortable, unique event_id on every wire row (AC-6)', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.capture('a_happened', {}, { immediate: true });
     await sdk.capture('b_happened', {}, { immediate: true });
 
@@ -95,7 +96,7 @@ describe('telemetry pipeline — event_id, retry, fan-out isolation', () => {
       return Promise.resolve(okResponse());
     };
 
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.capture('feature_used', { plan: 'pro' }, { immediate: true });
 
     const posts = trackPosts();
@@ -133,7 +134,7 @@ describe('telemetry pipeline — event_id, retry, fan-out isolation', () => {
       }),
     };
 
-    const sdk = makeSdk({ domainProviders: [explodingMirror] });
+    const sdk = await makeSdk({ domainProviders: [explodingMirror] });
     await expect(sdk.capture('feature_used', {}, { immediate: true })).resolves.toBeUndefined();
     expect(trackPosts()).toHaveLength(1); // ingest happened despite the throw
   });
@@ -146,7 +147,7 @@ describe('telemetry pipeline — event_id, retry, fan-out isolation', () => {
 
     const seen: string[] = [];
     const mirror = createAnalyticsProvider({ handler: (name) => seen.push(name) });
-    const sdk = makeSdk({ domainProviders: [mirror] });
+    const sdk = await makeSdk({ domainProviders: [mirror] });
 
     await sdk.capture('feature_used', {}, { immediate: true });
     // The mirror runs before ingest, so an ingest failure can't strip it.
@@ -154,7 +155,7 @@ describe('telemetry pipeline — event_id, retry, fan-out isolation', () => {
   });
 
   it('adds event_id without disturbing the existing wire shape (AC-21 additive)', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.capture('feature_used', { plan: 'pro' }, { immediate: true });
 
     const row = rowsOf(trackPosts()[0])[0];

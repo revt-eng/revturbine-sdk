@@ -126,7 +126,7 @@ describe('entitlement checks fail closed', () => {
         ...LAUNCHED_CONFIG,
         format_version: '1.0.0',
         tenant_id: 'tenant_fc',
-        environment_id: 'env_live',
+        environment_id: 'production',
         playbook_handle: 'default',
       } as never,
       { tenantId: 'tenant_fc', clock: () => 1_700_000_000_000 },
@@ -222,7 +222,7 @@ describe('entitlement checks fail closed', () => {
       ...LAUNCHED_CONFIG,
       format_version: '1.0.0',
       tenant_id: 'tenant_fc',
-      environment_id: 'env_live',
+      environment_id: 'production',
       playbook_handle: 'default',
       placements: [
         {

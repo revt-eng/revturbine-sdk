@@ -67,6 +67,12 @@ export const revturbineServer = new RevTurbineServer({
 });
 ```
 
+To mint a child session for a specific environment, pass an application-selected
+handle such as `environmentId: 'staging'` alongside `subject`. Both
+`clientSessions.create` and `createClientSession` accept it. Omission uses the
+server key's default environment. The server verifies the selection against
+the key, and the issued token stays in that environment.
+
 ### Next.js route handler
 
 ```ts title="app/api/revturbine-session/route.ts"

@@ -8,7 +8,7 @@ import type {
   RevTurbineComponentType,
 } from '../customer-side';
 import { useSurfaceSlot } from './useSurfaceSlot';
-import type { PersonalizationContext, PlacementUiPath } from './types';
+import type { PersonalizationContext, CtaFallback } from './types';
 import type { PlacementTypeRegistry } from './registry';
 
 /**
@@ -52,7 +52,7 @@ export type SurfaceSlotComponentProps = {
   ttlMs?: number;
   personalization?: PersonalizationContext;
   registry?: PlacementTypeRegistry;
-  onCtaClick?: (uiPath: PlacementUiPath) => void;
+  onCtaClick?: CtaFallback;
   className?: string;
   style?: React.CSSProperties;
   fallback?: React.ReactNode;

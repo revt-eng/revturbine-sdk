@@ -25,6 +25,8 @@
  */
 import type {
   IdentifyContextInput,
+  RevTurbineHeldUserContext,
+  UserContextInput,
   RecognizedIdentifyKey,
   RecognizedUpdateKey,
   RevTurbineUpdateInput,
@@ -86,11 +88,15 @@ export type IdentifyListWithinType = Assert<
 // BL-0382 added `customer_builtin_dimensions` (server-key writes only, D-47).
 
 type ServerAssigned =
+  | 'environment_id'
   | 'seat_type_handle'
   | 'activity_score'
   | 'activity_score_computed_at'
   | 'builtin_dimensions'
   | 'customer_builtin_dimensions';
+
+export type StorageScopeAbsentFromInput = Assert<Equals<Extract<keyof UserContextInput, 'environment_id'>, never>>;
+export type StorageScopeAbsentFromSnapshot = Assert<Equals<Extract<keyof RevTurbineHeldUserContext, 'environment_id'>, never>>;
 
 export type NoServerKeysOnUserContext = Assert<Equals<Extract<keyof RevTurbineUserContext, ServerAssigned>, never>>;
 export type NoServerKeysOnUpdateInput = Assert<Equals<Extract<keyof RevTurbineUpdateInput, ServerAssigned>, never>>;

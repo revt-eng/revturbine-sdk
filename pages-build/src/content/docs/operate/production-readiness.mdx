@@ -32,7 +32,7 @@ Which one goes where:
 
 Two further credentials exist for tooling, not for SDK wiring: the CLI's own `rtk_…` (type `client`) from `revturbine login`, one per machine; and an `rtk_…` (type `mcp`) for agent tooling, from **Settings → API Token Management → MCP Tokens**.
 
-Stamp `environmentId` (`'production'` / `'staging'`) so analytics stays separated by deployment, and `test: true` on instances that generate test traffic.
+For connected delivery, select the intended environment with `environmentId`, or omit it to use the key’s default. Confirm that reads and events resolve to the same environment. For a bundled Playbook, check its `environment_id`: the artifact wins if it disagrees with an explicit SDK option, and the SDK logs a warning in development and production. A production-valid key can select a named environment in its tenant. When using a sandbox-scoped key, verify that an explicit selection matches its scope. Set `test: true` on instances that generate test traffic.
 
 ## Versioning
 
@@ -74,3 +74,5 @@ Because monetization changes ship as config, you can verify them without touchin
 - [What Owns What](/concepts/source-of-truth/)
 - [Debugging Decisions](/operate/debugging/)
 - [Error Handling](/guides/error-handling/)
+
+For environment-scoped delivery, sandbox price links and staging setup, see [Test a Playbook in a named environment](../../guides/environments/).

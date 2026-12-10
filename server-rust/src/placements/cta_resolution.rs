@@ -49,6 +49,23 @@ pub(super) fn authored_surface_ctas(surface: &Value) -> Vec<Value> {
         .unwrap_or_default()
 }
 
+/// A resolved CTA's `config`: the authored config's string entries, or `{}`.
+/// Mirrors `copyCtaConfig` in @revt-eng/core (0.1.564), which the TS runtime
+/// applies to every resolved and normalized CTA.
+fn copy_cta_config(config: Option<&Value>) -> Value {
+    let entries = config
+        .and_then(Value::as_object)
+        .map(|object| {
+            object
+                .iter()
+                .filter(|(_, v)| v.is_string())
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect::<serde_json::Map<String, Value>>()
+        })
+        .unwrap_or_default();
+    Value::Object(entries)
+}
+
 pub(super) fn resolve_ctas(authored: &[Value], component: &str, paths: &[Value]) -> Vec<Value> {
     let rows: Vec<_> = authored.iter().take(5).collect();
     let mut primary_taken = rows.iter().any(|c| text(c, "emphasis") == Some("primary"));
@@ -72,7 +89,7 @@ pub(super) fn resolve_ctas(authored: &[Value], component: &str, paths: &[Value])
             _ if !primary_taken => { primary_taken = true; "primary" },
             _ => "secondary",
         };
-        let mut out = json!({"label":cta["label"],"path":normalize_cta_path(Some(cta)),"role_overridden":authored_role.is_some() && authored_role != inherited,"emphasis":emphasis});
+        let mut out = json!({"label":cta["label"],"path":normalize_cta_path(Some(cta)),"config":copy_cta_config(cta.get("config")),"role_overridden":authored_role.is_some() && authored_role != inherited,"emphasis":emphasis});
         if let Some(role) = role { out["role"] = json!(role); }
         out
     }).collect()
@@ -176,6 +193,18 @@ mod tests {
     }
 
     #[test]
+    fn authored_settings_keep_their_exact_string_keys_and_values() {
+        let config = json!({"mixedCase":"kept","timestamp":"2026-12-04T12:34:56Z","empty":""});
+        let rows = vec![
+            json!({"label":"Choose","path":"view_plans","config":config}),
+            json!({"label":"Skip","config":{"ignore":3}}),
+        ];
+        let resolved = resolve_ctas(&rows, "modal", &[]);
+        assert_eq!(resolved[0]["config"], config);
+        assert_eq!(resolved[1]["config"], json!({}));
+    }
+
+    #[test]
     fn block_roles_overlay_without_replacing_paths() {
         let base = vec![json!({"label":"Buy","path":"open_checkout","config":{"purchase":"pro"}})];
         let rows = overlay_ctas(
@@ -188,6 +217,8 @@ mod tests {
             json!({"type":"open_checkout","plan_handle":"pro"})
         );
         assert_eq!(ctas[0]["role"], "continue");
+        assert_eq!(ctas[0]["config"], json!({"purchase":"pro"}));
+        assert_eq!(ctas[1]["config"], json!({}));
         assert_eq!(ctas[0]["role_overridden"], true);
         assert_eq!(ctas[1]["path"], json!({"type":"dismiss"}));
         assert_eq!(ctas[1]["role"], "dismiss");

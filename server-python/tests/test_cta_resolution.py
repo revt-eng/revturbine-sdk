@@ -53,9 +53,13 @@ def test_message_block_overlays_semantics_but_keeps_surface_paths() -> None:
     )
     ctas = resolve_ctas(authored, "banner", [])
     assert ctas[0]["path"] == {"type": "open_checkout", "plan_handle": "pro"}
+    assert ctas[0]["config"] == {"purchase": "pro"}
+    ctas[0]["config"]["purchase"] = "changed"
+    assert base[0]["config"] == {"purchase": "pro"}
     assert ctas[0]["role"] == "continue"
     assert ctas[0]["role_overridden"] is True
     assert ctas[1]["path"] == {"type": "dismiss"}
+    assert ctas[1]["config"] == {}
     assert ctas[1]["role"] == "dismiss"
     assert base[0]["label"] == "Buy"
 
@@ -78,12 +82,14 @@ def test_normalization_projects_primary_and_preserves_legacy_paths() -> None:
                     "path": {"type": "manage_subscription"},
                     "emphasis": "primary",
                     "role": "continue",
+                    "config": {"opaque": "", "ignore": 12},
                 },
             ],
         },
         lambda: "rid",
     )
     assert normalized is not None
+    assert [cta["config"] for cta in normalized["ctas"]] == [{}, {"opaque": ""}]
     assert normalized["cta_path"] == normalized["ui_path"] == {"type": "manage_subscription"}
     assert normalized["content"] == {
         "header": "Header",
@@ -99,5 +105,6 @@ def test_normalization_projects_primary_and_preserves_legacy_paths() -> None:
         lambda: "rid",
     )
     assert legacy is not None
+    assert [cta["config"] for cta in legacy["ctas"]] == [{}, {}]
     assert legacy["ctas"][0]["path"] == {"type": "custom", "handle": "mine"}
     assert legacy["ctas"][1]["path"] == {"type": "dismiss"}

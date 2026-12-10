@@ -742,6 +742,7 @@ class AttributionPolicyVersion(RootModel[constr(min_length=1)]):
 class EnvironmentScope(Enum):
     tenant_billing = "tenant_billing"
     sdk_environment = "sdk_environment"
+    environment_billing = "environment_billing"
 
 
 class Disclosure(RootModel[constr(min_length=1, max_length=500)]):
@@ -4435,6 +4436,15 @@ class DiscountType(Enum):
     free_months = "free_months"
 
 
+class DraftEventProvenance(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    kind: Literal["draft"]
+    draft_id: constr(min_length=1)
+    content_sha256: constr(pattern=r"^[a-f0-9]{64}$")
+
+
 class ReportType(Enum):
     plan_drift = "plan_drift"
     entitlement_drift = "entitlement_drift"
@@ -6707,6 +6717,26 @@ class PlaybookSegmentsItemPredicatesItem(BaseModel):
     value: str
 
 
+class PlaybookSource1(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    kind: Literal["draft"]
+    draft_id: constr(min_length=1)
+
+
+class PlaybookSource2(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    kind: Literal["released"]
+    reason: Literal["no_active_draft"]
+
+
+class PlaybookSource(RootModel[PlaybookSource1 | PlaybookSource2]):
+    root: PlaybookSource1 | PlaybookSource2
+
+
 class PlaybookUiPathActionType(Enum):
     open_checkout_modal = "open_checkout_modal"
     navigate_to_plans = "navigate_to_plans"
@@ -6793,6 +6823,15 @@ class Generator(BaseModel):
     optimizer_id: constr(min_length=1)
     optimizer_version: conint(ge=1, le=9007199254740991)
     seed: constr(min_length=1) | None = None
+
+
+class PortablePlaybookPriceLink(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    handle: constr(min_length=1)
+    stripe_price_id: constr(min_length=1)
+    note: constr(max_length=500) | None = None
 
 
 class PortfolioCapacity(BaseModel):
@@ -7799,6 +7838,56 @@ class RollbackReceipt(BaseModel):
 class RuleVisibility(Enum):
     public = "public"
     non_public = "non_public"
+
+
+class Cta2(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    emphasis: Emphasis
+    label: str
+    path: dict[str, Any]
+    role: str | None = None
+    role_overridden: bool
+    config: dict[str, str] | None = Field(
+        None,
+        description="Authored button settings, unchanged. New decisions supply an empty object when none are authored; older decisions may omit this field. Configuration does not establish a selected checkout variation.",
+    )
+
+
+class RuntimePlacementDecisionOutput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    output_id: str
+    category: str
+    surface: Surface
+    content: dict[str, Any]
+    promotion: dict[str, Any] | None = None
+    cta_path: dict[str, Any] | None = None
+    ui_path: dict[str, Any] | None = None
+    ctas: list[Cta2] | None = None
+    rule_id: str
+    decision_id: str
+    config_version: str
+    present_upsell: bool
+    message_block_handle: str | None = None
+    message_block_id: str | None = None
+    experiment_id: str | None = None
+    variant_key: str | None = None
+    experiment_version_id: str | None = None
+
+
+class RuntimePlacementSlot(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    id: constr(min_length=1)
+    label: constr(min_length=1)
+    description: str
+    surface_type: str
+    placement_handle: constr(min_length=1) | None = None
+    template: str | None = None
 
 
 class RuntimePromotionSnapshot(BaseModel):
@@ -9929,6 +10018,18 @@ class SurfaceType(Enum):
     custom = "custom"
 
 
+class TargetRef(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    object_type: str | None = None
+    object_id: str | None = None
+    field: str | None = None
+    studio: str | None = None
+    href: str | None = None
+    path: list[str | float] | None = None
+
+
 class TemplateFieldType(Enum):
     header = "header"
     body = "body"
@@ -10370,6 +10471,26 @@ class UserUsageEntry(BaseModel):
     reset_date: str | None = None
 
 
+class Severity1(Enum):
+    error_draft = "error_draft"
+    error_launch = "error_launch"
+    warning = "warning"
+    ai_check = "ai_check"
+
+
+class ValidationFinding(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    code: str
+    severity: Severity1
+    targetRef: TargetRef
+    message: str
+    specRef: str | None = None
+    detail: str | None = None
+    spotlight: bool | None = None
+
+
 class Treatment(Enum):
     placement = "placement"
     entitlement = "entitlement"
@@ -10760,6 +10881,10 @@ class OperatorEventName(RootModel[Any]):
 
 
 class OperatorEventStatus(RootModel[Any]):
+    root: Any
+
+
+class PlaybookEnvironmentConfig(RootModel[Any]):
     root: Any
 
 
@@ -13149,6 +13274,31 @@ class DetectorRequirements(BaseModel):
     evidence: EvidenceRequirement
 
 
+class DraftTrackEvent(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    environment_id: constr(min_length=1)
+    user_id: constr(min_length=1)
+    account_id: constr(min_length=1) | None = None
+    event_name: constr(min_length=1, max_length=120)
+    event_ts: AwareDatetime
+    properties: str | None = None
+    surface_slot_id: str | None = None
+    placement_id: str | None = None
+    payload_id: str | None = None
+    request_id: str | None = None
+    experiment_id: str | None = None
+    variant_key: str | None = None
+    tenant_id: str | None = None
+    event_id: str | None = None
+    origin: EventOrigin | None = None
+    playbook_version: None = None
+    decision_id: str | None = None
+    test: bool | None = None
+    playbook_provenance: DraftEventProvenance
+
+
 class DriftReport(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -13304,7 +13454,7 @@ class Environment(BaseModel):
     updated_at: AwareDatetime
     tenant_id: constr(min_length=1)
     name: constr(min_length=1, max_length=200)
-    handle: constr(min_length=1, max_length=100)
+    handle: constr(pattern=r"^[a-z][a-z0-9-]{1,31}$", min_length=2, max_length=32)
     description: constr(max_length=500) | None = None
     is_production: bool | None = False
     status: EnvironmentStatus | None = "active"
@@ -14212,6 +14362,21 @@ class PolicyProposal(BaseModel):
     created_at: AwareDatetime
 
 
+class PriceLinks(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    plan_variations: list[PortablePlaybookPriceLink] | None = None
+    addon_variations: list[PortablePlaybookPriceLink] | None = None
+
+
+class PortablePlaybookEnvironmentConfig(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    price_links: PriceLinks | None = None
+
+
 class PrimaryContactResolution1(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -14585,6 +14750,146 @@ class RevturbineProducerTrackEvent(
     RootModel[RevturbineProducerTrackEvent1 | RevturbineProducerTrackEvent2]
 ):
     root: RevturbineProducerTrackEvent1 | RevturbineProducerTrackEvent2
+
+
+class RuntimeEntitlementRule(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    id: constr(min_length=1)
+    entitlement_id: constr(min_length=1)
+    targets: list[EntitlementRuleTarget] = Field(..., min_length=1)
+    segment_ids: list[str] | None = []
+    kind: EntitlementType | None = None
+    unit: str | None = None
+    tier_name: str | None = None
+    tier_description: str | None = None
+    enabled: bool | None = None
+    limit_value: float | Literal["unlimited"] | None = None
+    enforcement: EnforcementMode | None = None
+    tier_value: str | None = None
+    period_scope: UsagePeriodScope | None = None
+    included_count: (
+        conint(ge=-9007199254740991, le=9007199254740991) | Literal["unlimited"] | None
+    ) = None
+    seat_type_id: str | None = None
+    one_time_grant: float | None = None
+    allowance_value: float | Literal["unlimited"] | None = None
+    rollover_enabled: bool | None = None
+    max_balance: float | Literal["unlimited"] | None = None
+    reset_period: EntitlementRulePeriodUnit | None = None
+    max_seats: float | Literal["unlimited"] | None = None
+    rate_value: float | None = None
+    amount_cents: conint(ge=-9007199254740991, le=9007199254740991) | None = None
+    currency: str | None = None
+    current_usage: float | None = 0
+    allocation: UsageAllocation | None = None
+    objective: constr(min_length=1, max_length=100) | None = None
+
+
+class RuntimePlacementItem(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    id: constr(min_length=1)
+    name: constr(min_length=1)
+    category: RevTurbineConfigPlacementCategory
+    trigger: RevTurbineConfigPlacementTrigger
+    payloads: list[RevTurbineConfigStudioPayload]
+    order: conint(ge=0, le=9007199254740991)
+    objective: constr(min_length=1, max_length=100) | None = None
+    slot_default: bool | None = None
+
+
+class RuntimePlaybookBody(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    plans: list[RevTurbineConfigPlansItem]
+    addons: list[RevTurbineConfigAddonsItem] | None = None
+    entitlements: list[RevTurbineConfigEntitlementsItem]
+    entitlement_rules: list[RuntimeEntitlementRule]
+    segments: list[RevTurbineConfigSegmentsItem]
+    content_ui_paths: list[ContentUiPath]
+    slot_configs: list[RevTurbineConfigSlotConfigsItem] | None = Field(
+        None, deprecated=True
+    )
+    content_overrides: dict[str, dict[str, str]] | None = Field(None, deprecated=True)
+    theme: dict[str, Any] | None = Field(None, deprecated=True)
+    placement_slots: list[RuntimePlacementSlot] | None = None
+    message_blocks: list[MessageBlock] | None = None
+    placement_payloads: list[RevTurbineConfigPlacementPayloadItem] | None = None
+    placements: list[RuntimePlacementItem] | None = None
+    content_promotions: list[ContentPromotion] | None = None
+    personalization_tokens: list[RevTurbineConfigPersonalizationTokensItem] | None = (
+        None
+    )
+    surface_templates: list[RevTurbineConfigSurfaceTemplatesItem] | None = None
+    free_trial_rules: list[RevTurbineConfigFreeTrialRuleItem] | None = None
+    reverse_trial_rules: list[RevTurbineConfigReverseTrialRuleItem] | None = None
+    objectives: list[RevTurbineConfigObjectivesItem] | None = None
+    plan_variations: list[RevTurbineConfigPlanVariationsItem] | None = None
+    addon_variations: list[RevTurbineConfigAddonVariationsItem] | None = None
+    environments: dict[str, PlaybookEnvironmentConfig] | None = None
+    extension_rules: list[RevTurbineConfigExtensionRulesItem] | None = None
+    seat_types: list[RevTurbineConfigSeatTypesItem] | None = None
+    enforcement_defaults: list[RevTurbineConfigEnforcementDefaultsItem] | None = None
+    placement_settings: list[RevTurbineConfigPlacementSettingsItem] | None = None
+    segment_dimensions: list[RevTurbineConfigSegmentDimensionsItem] | None = None
+    meter_bindings: list[RevTurbineConfigMeterBindingsItem] | None = None
+    experiments: list[Any] | None = Field(None, max_length=0)
+    signal_catalog: dict[str, Any] | None = None
+
+
+class RuntimePlaybook(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    artifact_type: Literal["playbook"]
+    format_version: Literal["1.0.0"]
+    playbook_handle: constr(min_length=1) | None = "default"
+    playbook_version_id: str | None = None
+    tenant_id: constr(min_length=1) | None = None
+    environment_id: constr(min_length=1) | None = None
+    project_id: constr(min_length=1) | None = None
+    exported_at: AwareDatetime | None = None
+    schema_version: constr(min_length=1) | None = None
+    bundle_schema_version: conint(ge=0, le=9007199254740991) | None = None
+    bundle_min_readable_schema_version: conint(ge=0, le=9007199254740991) | None = None
+    plans: list[RevTurbineConfigPlansItem]
+    addons: list[RevTurbineConfigAddonsItem] | None = None
+    entitlements: list[RevTurbineConfigEntitlementsItem]
+    entitlement_rules: list[RuntimeEntitlementRule]
+    segments: list[RevTurbineConfigSegmentsItem]
+    content_ui_paths: list[ContentUiPath]
+    slot_configs: list[RevTurbineConfigSlotConfigsItem] | None = Field(
+        None, deprecated=True
+    )
+    content_overrides: dict[str, dict[str, str]] | None = Field(None, deprecated=True)
+    theme: dict[str, Any] | None = Field(None, deprecated=True)
+    placement_slots: list[RuntimePlacementSlot] | None = None
+    message_blocks: list[MessageBlock] | None = None
+    placement_payloads: list[RevTurbineConfigPlacementPayloadItem] | None = None
+    placements: list[RuntimePlacementItem] | None = None
+    content_promotions: list[ContentPromotion] | None = None
+    personalization_tokens: list[RevTurbineConfigPersonalizationTokensItem] | None = (
+        None
+    )
+    surface_templates: list[RevTurbineConfigSurfaceTemplatesItem] | None = None
+    free_trial_rules: list[RevTurbineConfigFreeTrialRuleItem] | None = None
+    reverse_trial_rules: list[RevTurbineConfigReverseTrialRuleItem] | None = None
+    objectives: list[RevTurbineConfigObjectivesItem] | None = None
+    plan_variations: list[RevTurbineConfigPlanVariationsItem] | None = None
+    addon_variations: list[RevTurbineConfigAddonVariationsItem] | None = None
+    environments: dict[str, PlaybookEnvironmentConfig] | None = None
+    extension_rules: list[RevTurbineConfigExtensionRulesItem] | None = None
+    seat_types: list[RevTurbineConfigSeatTypesItem] | None = None
+    enforcement_defaults: list[RevTurbineConfigEnforcementDefaultsItem] | None = None
+    placement_settings: list[RevTurbineConfigPlacementSettingsItem] | None = None
+    segment_dimensions: list[RevTurbineConfigSegmentDimensionsItem] | None = None
+    meter_bindings: list[RevTurbineConfigMeterBindingsItem] | None = None
+    experiments: list[Any] | None = Field(None, max_length=0)
+    signal_catalog: dict[str, Any] | None = None
 
 
 class SdkMetaEvent(BaseModel):
@@ -16889,6 +17194,57 @@ class CanonicalTrackEvent2(BaseModel):
 
 class CanonicalTrackEvent(RootModel[CanonicalTrackEvent1 | CanonicalTrackEvent2]):
     root: CanonicalTrackEvent1 | CanonicalTrackEvent2
+
+
+class DeliveryPlaybook(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    artifact_type: Literal["playbook"]
+    format_version: Literal["1.1.0"]
+    playbook_handle: constr(min_length=1) | None = "default"
+    playbook_version_id: constr(min_length=1)
+    tenant_id: constr(min_length=1)
+    environment_id: str
+    project_id: constr(min_length=1) | None = None
+    exported_at: AwareDatetime | None = None
+    schema_version: constr(min_length=1) | None = None
+    bundle_schema_version: conint(ge=0, le=9007199254740991) | None = None
+    bundle_min_readable_schema_version: conint(ge=0, le=9007199254740991) | None = None
+    playbook_source: PlaybookSource
+    plans: list[RevTurbineConfigPlansItem]
+    addons: list[RevTurbineConfigAddonsItem] | None = None
+    entitlements: list[RevTurbineConfigEntitlementsItem]
+    entitlement_rules: list[RuntimeEntitlementRule]
+    segments: list[RevTurbineConfigSegmentsItem]
+    content_ui_paths: list[ContentUiPath]
+    slot_configs: list[RevTurbineConfigSlotConfigsItem] | None = Field(
+        None, deprecated=True
+    )
+    content_overrides: dict[str, dict[str, str]] | None = Field(None, deprecated=True)
+    theme: dict[str, Any] | None = Field(None, deprecated=True)
+    placement_slots: list[RuntimePlacementSlot] | None = None
+    message_blocks: list[MessageBlock] | None = None
+    placement_payloads: list[RevTurbineConfigPlacementPayloadItem] | None = None
+    placements: list[RuntimePlacementItem] | None = None
+    content_promotions: list[ContentPromotion] | None = None
+    personalization_tokens: list[RevTurbineConfigPersonalizationTokensItem] | None = (
+        None
+    )
+    surface_templates: list[RevTurbineConfigSurfaceTemplatesItem] | None = None
+    free_trial_rules: list[RevTurbineConfigFreeTrialRuleItem] | None = None
+    reverse_trial_rules: list[RevTurbineConfigReverseTrialRuleItem] | None = None
+    objectives: list[RevTurbineConfigObjectivesItem] | None = None
+    plan_variations: list[RevTurbineConfigPlanVariationsItem] | None = None
+    addon_variations: list[RevTurbineConfigAddonVariationsItem] | None = None
+    extension_rules: list[RevTurbineConfigExtensionRulesItem] | None = None
+    seat_types: list[RevTurbineConfigSeatTypesItem] | None = None
+    enforcement_defaults: list[RevTurbineConfigEnforcementDefaultsItem] | None = None
+    placement_settings: list[RevTurbineConfigPlacementSettingsItem] | None = None
+    segment_dimensions: list[RevTurbineConfigSegmentDimensionsItem] | None = None
+    meter_bindings: list[RevTurbineConfigMeterBindingsItem] | None = None
+    experiments: list[Any] | None = Field(None, max_length=0)
+    signal_catalog: dict[str, Any] | None = None
 
 
 class ExperimentAnalysisResult(BaseModel):

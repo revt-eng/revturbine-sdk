@@ -12,6 +12,7 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineInitOptions } from './customer-side';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 
 type FetchCall = { url: string; init: RequestInit };
 let calls: FetchCall[];
@@ -36,8 +37,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function makeSdk(over: Partial<RevTurbineInitOptions> = {}): RevTurbineCustomerSdk {
-  return new RevTurbineCustomerSdk({
+function makeSdk(over: Partial<RevTurbineInitOptions> = {}): Promise<RevTurbineCustomerSdk> {
+  return admittedSdk({
     user: { id: 'u_test' },
     tenantId: 'tenant_abc',
     apiKey: 'sk_secret_key',
@@ -68,7 +69,7 @@ async function interactionCall(sdk: RevTurbineCustomerSdk) {
 
 describe('web-SDK treatment interactions → one placement_interaction event on /api/track', () => {
   it('carries the presentation context (surface_slot_id / surface_template_id / payload_id)', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.trackTreatmentInteraction({
       userId: 'end_user_1',
       placementId: 'pl_upgrade',
@@ -98,7 +99,7 @@ describe('web-SDK treatment interactions → one placement_interaction event on 
   });
 
   it('reports each interaction once and never posts to a second lane', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.trackTreatmentInteraction({ userId: 'u', placementId: 'p', interactionType: 'dismiss' });
     await interactionCall(sdk);
 
@@ -109,7 +110,7 @@ describe('web-SDK treatment interactions → one placement_interaction event on 
 
 describe('experiment attribution on interactions (plan 183 TASK-6 / AC-4)', () => {
   it('carries experiment_id + variant_key onto the presentation row', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.trackTreatmentInteraction({
       userId: 'end_user_1',
       placementId: 'pl_upgrade',
@@ -130,7 +131,7 @@ describe('experiment attribution on interactions (plan 183 TASK-6 / AC-4)', () =
   });
 
   it('reports a control assignment — control is enrollment, not absence', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.trackTreatmentInteraction({
       userId: 'u', placementId: 'p', interactionType: 'impression',
       experimentId: 'pricing_test', variantKey: 'control',
@@ -145,7 +146,7 @@ describe('experiment attribution on interactions (plan 183 TASK-6 / AC-4)', () =
   it('omits both keys entirely for a user who is not enrolled', async () => {
     // Absence must not become an empty string or null: `experiment_perf` keys on
     // this, and a blank arm would collapse the unenrolled into a real cohort.
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.trackTreatmentInteraction({
       userId: 'u', placementId: 'p', interactionType: 'impression',
     });
@@ -159,7 +160,7 @@ describe('experiment attribution on interactions (plan 183 TASK-6 / AC-4)', () =
   });
 
   it('carries attribution on a conversion, not just an impression', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.trackTreatmentInteraction({
       userId: 'u', placementId: 'p', interactionType: 'cta_completed',
       experimentId: 'pricing_test', variantKey: 'variant_b',

@@ -9,9 +9,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineInitOptions, RevTurbineUserContext } from './customer-side';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 
-function makeSdk(over: Partial<RevTurbineInitOptions> = {}): RevTurbineCustomerSdk {
-  return new RevTurbineCustomerSdk({
+function makeSdk(over: Partial<RevTurbineInitOptions> = {}): Promise<RevTurbineCustomerSdk> {
+  return admittedSdk({
     user: { id: 'u_test' },
     tenantId: 'tenant_cc_test',
     apiKey: 'sk_test',
@@ -38,6 +39,7 @@ function stubFetch(response: ResponseLike) {
 }
 
 const CLIENT_CTX = {
+  environment_id: 'staging',
   subject: 'user_1',
   context_version: 'ctx_1',
   trial: { status: 'active', days_remaining: 8, ends_at: '2026-08-01T00:00:00Z' },
@@ -64,7 +66,7 @@ describe('web-SDK fetchClientContext (plan 157 T5)', () => {
       ...CLIENT_CTX,
       trial: { ...CLIENT_CTX.trial, instance_id: 'trial_http_1', started_at: '2026-07-01T00:00:00Z' },
     }), { status: 200, headers: { 'content-type': 'application/json' } })));
-    const sdk = makeSdk({ runtimeMode: 'local_only' });
+    const sdk = await makeSdk({ runtimeMode: 'local_only' });
     sdk.identify('user_1');
     await sdk.fetchClientContext('rt_client_trial');
     expect(sdk.getUserContext().trial).toMatchObject({
@@ -79,7 +81,7 @@ describe('web-SDK fetchClientContext (plan 157 T5)', () => {
       json: async () => CLIENT_CTX,
       text: async () => '',
     });
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     sdk.setUserContext({ id: 'u1' } as RevTurbineUserContext);
 
     await sdk.fetchClientContext('rt_client_abc');
@@ -87,9 +89,9 @@ describe('web-SDK fetchClientContext (plan 157 T5)', () => {
     // A context change re-evaluates segments (which also calls fetch), so find
     // OUR client-context call specifically.
     const ccCall = fetchMock.mock.calls.find((c) =>
-      String(c[0]).endsWith('/api/sdk/client-context'),
+      String(c[0]).includes('/api/sdk/client-context'),
     );
-    expect(ccCall?.[0]).toBe('https://edge.example.com/api/sdk/client-context');
+    expect(ccCall?.[0]).toBe('https://edge.example.com/api/sdk/client-context?environment_id=staging');
     expect((ccCall?.[1]?.headers as Record<string, string>).authorization).toBe('Bearer rt_client_abc');
 
     const uc = priv(sdk).userContext;
@@ -108,11 +110,11 @@ describe('web-SDK fetchClientContext (plan 157 T5)', () => {
       json: async () => CLIENT_CTX,
       text: async () => '',
     });
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.fetchClientContext('rt_client_abc');
     await sdk.fetchClientContext();
     const ccCalls = fetchMock.mock.calls.filter((c) =>
-      String(c[0]).endsWith('/api/sdk/client-context'),
+      String(c[0]).includes('/api/sdk/client-context'),
     );
     expect(ccCalls).toHaveLength(2);
     for (const call of ccCalls) {
@@ -122,7 +124,7 @@ describe('web-SDK fetchClientContext (plan 157 T5)', () => {
 
   it('clears the token on 401 and never throws on network error', async () => {
     stubFetch({ ok: false, status: 401, json: async () => ({}), text: async () => '' });
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await expect(sdk.fetchClientContext('rt_client_expired')).resolves.toBeUndefined();
     expect(priv(sdk).clientContextToken).toBeUndefined();
 
@@ -137,7 +139,7 @@ describe('web-SDK fetchClientContext (plan 157 T5)', () => {
 
   it('does not overwrite an app-set value with server context (app trait wins)', async () => {
     stubFetch({ ok: true, status: 200, json: async () => CLIENT_CTX, text: async () => '' });
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     // App explicitly says the user is NOT at risk; server enrichment must not
     // clobber an app-set custom trait. (trial is RevTurbine-authoritative and
     // does refresh — asserted above.)
@@ -157,7 +159,7 @@ describe('web-SDK fetchClientContext (plan 157 T5)', () => {
       json: async () => ({ ...CLIENT_CTX, plan: { handle: 'pro', name: 'Pro' } }),
       text: async () => '',
     });
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     // App supplied a stale plan — the Stripe-webhook truth overlays it.
     sdk.setUserContext({ id: 'u1', plan_handle: 'free', plan: { handle: 'free', name: 'Free' } } as RevTurbineUserContext);
     await sdk.fetchClientContext('rt_client_abc');
@@ -172,7 +174,7 @@ describe('web-SDK fetchClientContext (plan 157 T5)', () => {
       json: async () => ({ ...CLIENT_CTX, plan: { handle: 'team' } }),
       text: async () => '',
     });
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.fetchClientContext('rt_client_abc');
     expect(priv(sdk).userContext.plan_handle).toBe('team');
     expect(priv(sdk).userContext.plan).toMatchObject({ handle: 'team', name: 'team' });
@@ -180,7 +182,7 @@ describe('web-SDK fetchClientContext (plan 157 T5)', () => {
 
   it('leaves the app-supplied plan untouched when the response carries no plan', async () => {
     stubFetch({ ok: true, status: 200, json: async () => CLIENT_CTX, text: async () => '' });
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     sdk.setUserContext({ id: 'u1', plan_handle: 'free', plan: { handle: 'free', name: 'Free' } } as RevTurbineUserContext);
     await sdk.fetchClientContext('rt_client_abc');
     expect(priv(sdk).userContext.plan_handle).toBe('free');
@@ -199,7 +201,7 @@ describe('web-SDK fetchClientContext (plan 157 T5)', () => {
         json: async () => ({ ...CLIENT_CTX, builtin_dimensions: { region: 'europe' } }),
         text: async () => '',
       });
-      const sdk = makeSdk();
+      const sdk = await makeSdk();
       sdk.setUserContext({
         id: 'u1',
         builtin_dimensions: { region: 'us_canada', subscription_state: 'paid' },
@@ -214,7 +216,7 @@ describe('web-SDK fetchClientContext (plan 157 T5)', () => {
     it('keeps a leaf a prior delivery set when a later delivery omits it', async () => {
       let clientContextCalls = 0;
       vi.stubGlobal('fetch', vi.fn(async (url: unknown) => {
-        if (String(url).endsWith('/api/sdk/client-context')) clientContextCalls += 1;
+        if (String(url).includes('/api/sdk/client-context')) clientContextCalls += 1;
         return {
           ok: true,
           status: 200,
@@ -227,7 +229,7 @@ describe('web-SDK fetchClientContext (plan 157 T5)', () => {
           text: async () => '',
         } as unknown as Response;
       }));
-      const sdk = makeSdk();
+      const sdk = await makeSdk();
       sdk.setUserContext({ id: 'u1' } as RevTurbineUserContext);
 
       await sdk.fetchClientContext('rt_client_abc');
@@ -245,7 +247,7 @@ describe('web-SDK fetchClientContext (plan 157 T5)', () => {
       // not by the mock's total call count.
       let clientContextCalls = 0;
       const fetchMock = vi.fn(async (url: unknown) => {
-        if (String(url).endsWith('/api/sdk/client-context')) clientContextCalls += 1;
+        if (String(url).includes('/api/sdk/client-context')) clientContextCalls += 1;
         return {
           ok: true,
           status: 200,
@@ -257,7 +259,7 @@ describe('web-SDK fetchClientContext (plan 157 T5)', () => {
         } as unknown as Response;
       });
       vi.stubGlobal('fetch', fetchMock);
-      const sdk = makeSdk();
+      const sdk = await makeSdk();
       sdk.setUserContext({ id: 'u1' } as RevTurbineUserContext);
 
       await sdk.fetchClientContext('rt_client_abc');
@@ -282,7 +284,7 @@ describe('web-SDK fetchClientContext (plan 157 T5)', () => {
         json: async () => ({ ...CLIENT_CTX, builtin_dimensions: { region: 'europe' } }),
         text: async () => '',
       });
-      const sdk = makeSdk();
+      const sdk = await makeSdk();
       sdk.setUserContext({ id: 'u1' } as RevTurbineUserContext);
 
       await sdk.fetchClientContext('rt_client_abc');
@@ -306,7 +308,7 @@ describe('web-SDK fetchClientContext (plan 157 T5)', () => {
       }),
     );
     stubFetch({ ok: true, status: 200, json: async () => CLIENT_CTX, text: async () => '' });
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.fetchClientContext('rt_client_secret_value');
     spies.forEach((s) => s.mockRestore());
     expect(logs.join('\n')).not.toContain('rt_client_secret_value');

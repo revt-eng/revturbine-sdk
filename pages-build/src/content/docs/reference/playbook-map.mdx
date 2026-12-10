@@ -11,6 +11,18 @@ release it ships with read. The
 [changelog](https://github.com/revt-eng/revturbine-sdk/blob/main/CHANGELOG.md)
 records the release each field arrived in.
 
+## Environment settings in portable files
+
+A portable Playbook file can include an optional `environments` section. Each
+key names an existing non-production environment. Its `price_links` settings
+map plan or add-on variation handles to Stripe price IDs for that environment.
+
+Where environment price settings are enabled, uploading the file applies the
+supplied settings immediately. An unknown environment name causes the upload
+to fail. A download naming an environment includes its settings. A plain
+download omits the section. Drafts, releases and the Playbook delivered to an
+SDK contain only the shared Playbook body.
+
 ## The main reference paths
 
 Arrows point from a record that contains a reference to the record it names.

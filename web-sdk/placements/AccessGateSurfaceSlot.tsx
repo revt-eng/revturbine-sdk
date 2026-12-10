@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import type { PersonalizationContext, PlacementUiPath } from './types';
+import type { PersonalizationContext, CtaFallback } from './types';
 import type { PlacementTypeRegistry } from './registry';
 import type {
   RevTurbineContextMode,
@@ -96,7 +96,7 @@ export type AccessGateSurfaceSlotProps = {
   traits?: Record<string, string | number | boolean>;
   personalization?: PersonalizationContext;
   registry?: PlacementTypeRegistry;
-  onCtaClick?: (uiPath: PlacementUiPath) => void;
+  onCtaClick?: CtaFallback;
   /** Callback fired when a gate check denies access. */
   onDenied?: (result: EntitlementResult) => void;
   className?: string;

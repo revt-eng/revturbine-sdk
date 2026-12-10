@@ -36,15 +36,16 @@ import {
   LocalRuntime,
 } from '@revt-eng/core';
 import type {
-  AnyDomainProvider,
   LocalRuntimeOptions,
+  AnyDomainProvider,
   RevTurbineStorage,
 } from '@revt-eng/core';
 import {
   configArtifactForRuntime,
   type ConfigArtifact,
 } from '../web-sdk/config-artifact';
-import { normalizeEnvironmentId } from '../web-sdk/environment';
+import { localPlaybookProviders, type PortableProviderOptions } from '../web-sdk/local-playbook-providers';
+import { classifyEnvironmentId } from '../web-sdk/environment';
 
 import type {
   ServerEvaluationPayload,
@@ -62,7 +63,8 @@ function generateRequestId(): string {
 export interface LocalEvaluationServerOptions {
   tenantId: string;
   /**
-   * Pre-built domain providers (from createStaticProviders, createDrizzleProviders, etc.).
+   * Domain providers or a factory receiving the prepared Playbook. Portable files with
+   * environment settings require the factory so provider data uses the selected prices.
    * Segment membership comes from these providers, not from
    * {@link LocalEvaluationRequest.traits}: build them for the user being
    * evaluated (BL-0369).
@@ -109,7 +111,7 @@ export class LocalEvaluationServer {
   private readonly runtime: LocalRuntime;
   private readonly defaultTtlSeconds: number;
 
-  constructor(options: LocalEvaluationServerOptions) {
+  constructor(options: LocalEvaluationServerOptions | PortableProviderOptions<LocalEvaluationServerOptions>) {
     this.tenantId = options.tenantId;
     this.defaultTtlSeconds = options.defaultTtlSeconds ?? 60;
 
@@ -118,10 +120,10 @@ export class LocalEvaluationServer {
       'LocalEvaluationServer.playbook',
       {
         tenantId: options.tenantId,
-        environmentId: normalizeEnvironmentId(options.environmentId),
+        ...classifyEnvironmentId(options.environmentId),
       },
     );
-    if (!playbook) {
+    if (!options.playbook || !playbook) {
       throw new Error('LocalEvaluationServer requires a playbook');
     }
 
@@ -129,7 +131,7 @@ export class LocalEvaluationServer {
       tenantId: options.tenantId,
       userId: '__server__',
       playbook,
-      providers: options.providers,
+      providers: localPlaybookProviders(options.playbook, playbook, options),
       storage: options.storage,
       ...(options.userEntitlements ? { userEntitlements: options.userEntitlements } : {}),
       ...(options.trialStatus ? { trialStatus: options.trialStatus } : {}),
@@ -197,7 +199,7 @@ export class LocalEvaluationServer {
 }
 
 export function createLocalEvaluationServer(
-  options: LocalEvaluationServerOptions,
+  options: LocalEvaluationServerOptions | PortableProviderOptions<LocalEvaluationServerOptions>,
 ): LocalEvaluationServer {
   return new LocalEvaluationServer(options);
 }

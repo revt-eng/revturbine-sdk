@@ -11,6 +11,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineInitOptions } from './customer-side';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 import { createAnalyticsProvider } from './analytics';
 
 type FetchCall = { url: string; init: RequestInit };
@@ -46,8 +47,8 @@ afterEach(() => {
 function makeSdk(
   captured: string[],
   over: Partial<RevTurbineInitOptions> = {},
-): RevTurbineCustomerSdk {
-  return new RevTurbineCustomerSdk({
+): Promise<RevTurbineCustomerSdk> {
+  return admittedSdk({
     user: { id: 'u_test' },
     tenantId: 'tenant_abc',
     apiKey: 'sk_secret_key',
@@ -66,7 +67,7 @@ const trackCalls = (): FetchCall[] => calls.filter((c) => c.url.endsWith('/api/t
 describe('telemetry consent gate', () => {
   it('consent: denied creates zero events and reaches no destination (AC-3)', async () => {
     const captured: string[] = [];
-    const sdk = makeSdk(captured, { telemetry: { consent: 'denied' } });
+    const sdk = await makeSdk(captured, { telemetry: { consent: 'denied' } });
 
     await sdk.capture('feature_used', { plan: 'pro' }, { immediate: true });
     await Promise.resolve(); // let any async dispatch settle
@@ -79,7 +80,7 @@ describe('telemetry consent gate', () => {
 
   it('consent: pending drops events just like denied (REQ-11)', async () => {
     const captured: string[] = [];
-    const sdk = makeSdk(captured, { telemetry: { consent: 'pending' } });
+    const sdk = await makeSdk(captured, { telemetry: { consent: 'pending' } });
 
     await sdk.capture('feature_used', {}, { immediate: true });
     await Promise.resolve();
@@ -91,7 +92,7 @@ describe('telemetry consent gate', () => {
 
   it('flipping consent denied → granted resumes emission without a remount (AC-3, REQ-12)', async () => {
     const captured: string[] = [];
-    const sdk = makeSdk(captured, { telemetry: { consent: 'denied' } });
+    const sdk = await makeSdk(captured, { telemetry: { consent: 'denied' } });
 
     await sdk.capture('feature_used', {}, { immediate: true });
     expect(trackCalls()).toHaveLength(0);
@@ -106,7 +107,7 @@ describe('telemetry consent gate', () => {
 
   it('flipping consent granted → denied stops emission mid-session', async () => {
     const captured: string[] = [];
-    const sdk = makeSdk(captured); // default granted
+    const sdk = await makeSdk(captured); // default granted
 
     await sdk.capture('first', {}, { immediate: true });
     const afterFirst = trackCalls().length;
@@ -120,7 +121,7 @@ describe('telemetry consent gate', () => {
 
   it('no telemetry option defaults to granted and emits (AC-21)', async () => {
     const captured: string[] = [];
-    const sdk = makeSdk(captured); // no `telemetry` key at all
+    const sdk = await makeSdk(captured); // no `telemetry` key at all
 
     expect(sdk.getTelemetryConsent()).toBe('granted');
     await sdk.capture('feature_used', {}, { immediate: true });
@@ -131,7 +132,7 @@ describe('telemetry consent gate', () => {
 describe('telemetry pipeline counters', () => {
   it('tallies created / queued / sent on the happy path', async () => {
     const captured: string[] = [];
-    const sdk = makeSdk(captured);
+    const sdk = await makeSdk(captured);
 
     await sdk.capture('feature_used', {}, { immediate: true });
     const snap = sdk.getTelemetryCounters();
@@ -143,7 +144,7 @@ describe('telemetry pipeline counters', () => {
 
   it('counts a queued (non-immediate) capture separately from a sent one', async () => {
     const captured: string[] = [];
-    const sdk = makeSdk(captured, { eventBatching: { flushIntervalMs: 0 } });
+    const sdk = await makeSdk(captured, { eventBatching: { flushIntervalMs: 0 } });
 
     await sdk.capture('buffered', {}); // not immediate → queued
     expect(sdk.getTelemetryCounters().queued).toBeGreaterThan(0);
@@ -152,7 +153,7 @@ describe('telemetry pipeline counters', () => {
 
   it('returns an immutable snapshot — mutating it never touches live tallies', async () => {
     const captured: string[] = [];
-    const sdk = makeSdk(captured);
+    const sdk = await makeSdk(captured);
     await sdk.capture('feature_used', {}, { immediate: true });
 
     const snap = sdk.getTelemetryCounters();

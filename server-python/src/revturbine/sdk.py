@@ -28,10 +28,8 @@ Out of scope — the browser ``customer-side.ts`` bespoke decision engine
 decision-cache / interaction-state hydration, the HTTP-backed dual-mode
 dispatch, and personalization-token derivation. (Segment membership IS
 derived here since BL-0369 - see :class:`UserContext`.)
-The legacy thin-RPC HTTP client at ``revturbine_server`` stays
-independently importable and unchanged — it is composable with this
-class, not folded into it (the original plan's ``runtime_mode``
-dual-mode framing is superseded by the headless-server scope decision).
+For connected Playbook loading and scoped refresh, use
+:func:`revturbine.delivery.init_revturbine`. It composes this evaluator.
 
 No persistence beyond memory: ``LocalRuntime`` defaults to
 ``InMemoryStorage`` / ``InMemoryImpressionStore`` and this class never

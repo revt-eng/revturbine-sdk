@@ -23,6 +23,7 @@ import {
 } from './customer-side';
 import type { RevTurbineInitOptions } from './customer-side';
 import type { RevTurbineConfig } from './generated';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 
 type FetchCall = { url: string; init: RequestInit };
 
@@ -53,8 +54,8 @@ afterEach(() => {
   else process.env.NODE_ENV = ORIGINAL_NODE_ENV;
 });
 
-function makeSdk(over: Partial<RevTurbineInitOptions> = {}): RevTurbineCustomerSdk {
-  return new RevTurbineCustomerSdk({
+function makeSdk(over: Partial<RevTurbineInitOptions> = {}): Promise<RevTurbineCustomerSdk> {
+  return admittedSdk({
     user: { id: 'u_test' },
     tenantId: 'tenant_abc',
     environmentId: 'staging',
@@ -63,7 +64,7 @@ function makeSdk(over: Partial<RevTurbineInitOptions> = {}): RevTurbineCustomerS
     anonymousTelemetry: false,
     contextPolicy: { inferUser: false, inferPage: false, routerAutoTrack: false },
     ...over,
-  });
+  }, (url, init) => calls.push({ url: String(url), init: init ?? {} }));
 }
 
 function bearerOf(call: FetchCall | undefined): string | undefined {
@@ -94,7 +95,7 @@ describe('resolveBrowserPublicKey reads publicKey and nothing else (AC-2, BL-011
 
 describe('publicKey is the browser bearer (AC-1)', () => {
   it('authenticates ingest with publicKey', async () => {
-    const sdk = makeSdk({ publicKey: 'rtk_public_key' });
+    const sdk = await makeSdk({ publicKey: 'rtk_public_key' });
     await sdk.capture('feature_used', {}, { immediate: true });
     expect(bearerOf(trackCall())).toBe('Bearer rtk_public_key');
   });
@@ -103,14 +104,14 @@ describe('publicKey is the browser bearer (AC-1)', () => {
   // (resolveSdkDeliveryCredential; hosted-server-key.test.ts).
   it('authenticates ingest with publicKey even when a server apiKey is also set', async () => {
     stubBrowserGlobals();
-    const sdk = makeSdk({ publicKey: 'rtk_public_key', apiKey: 'old_api' });
+    const sdk = await makeSdk({ publicKey: 'rtk_public_key', apiKey: 'old_api' });
     await sdk.capture('feature_used', {}, { immediate: true });
     expect(bearerOf(trackCall())).toBe('Bearer rtk_public_key');
   });
 
   it('uses the same publicKey on every control-plane fetch, not only ingest (in a browser)', async () => {
     stubBrowserGlobals();
-    const sdk = makeSdk({ publicKey: 'rtk_public_key', apiKey: 'old_api' });
+    const sdk = await makeSdk({ publicKey: 'rtk_public_key', apiKey: 'old_api' });
     await sdk.capture('feature_used', {}, { immediate: true });
     await sdk.getTrialStatus();
     await sdk.fetchUserContext('user_123').catch(() => undefined);
@@ -138,12 +139,12 @@ describe('no browser-key alias remains to warn about (AC-3, BL-0113)', () => {
     expect(resolveBrowserPublicKey({ apiKey: 'rtk_server_key' } as { publicKey?: string })).toBeUndefined();
   });
 
-  it('does not warn about a deprecated browser key alias in any runtime', () => {
+  it('does not warn about a deprecated browser key alias in any runtime', async () => {
     process.env.NODE_ENV = 'development';
     stubBrowserGlobals();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    makeSdk({ apiKey: 'legacy_key' });
-    makeSdk({ publicKey: 'rtk_public_key', apiKey: 'legacy_key' });
+    await makeSdk({ apiKey: 'legacy_key' });
+    await makeSdk({ publicKey: 'rtk_public_key', apiKey: 'legacy_key' });
     expect(warn.mock.calls.some(([m]) => String(m).includes('is deprecated on the browser init'))).toBe(false);
   });
 });
@@ -175,7 +176,7 @@ describe('local-only minimal init (AC-4)', () => {
 
 describe('keyless anonymous beacon still keys off a real public key (REQ-6)', () => {
   it('does not send the keyless beacon when publicKey is set', async () => {
-    const sdk = makeSdk({ publicKey: 'rtk_public_key', anonymousTelemetry: true });
+    const sdk = await makeSdk({ publicKey: 'rtk_public_key', anonymousTelemetry: true });
     await sdk.capture('feature_used', {}, { immediate: true });
     expect(calls.some((c) => c.url.includes('/api/sdk/meta'))).toBe(false);
   });

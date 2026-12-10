@@ -14,6 +14,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineInitOptions } from './customer-side';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 
 type FetchCall = { url: string; init: RequestInit };
 let calls: FetchCall[];
@@ -39,8 +40,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function makeSdk(over: Partial<RevTurbineInitOptions> = {}): RevTurbineCustomerSdk {
-  return new RevTurbineCustomerSdk({
+function makeSdk(over: Partial<RevTurbineInitOptions> = {}): Promise<RevTurbineCustomerSdk> {
+  return admittedSdk({
     user: { id: 'u_test' },
     tenantId: 'tenant_abc',
     apiKey: 'sk',
@@ -76,7 +77,7 @@ function payloadOf(event: WireEvent | undefined): Record<string, unknown> {
 
 describe('generic lane namespaces platform collisions (anti-forgery)', () => {
   it('track() cannot mint platform vocabulary', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.track('gate_attempted', { entitlement_handle: 'seats' });
     await sdk.track('payment_failed', {});
     await sdk.track('subscription_started', {});
@@ -95,7 +96,7 @@ describe('generic lane namespaces platform collisions (anti-forgery)', () => {
   });
 
   it('leaves genuinely custom names and the page-view alias untouched', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.track('my_custom_event', { anything: 1 });
     await sdk.track('page_view', {});
     await sdk.flushEvents();
@@ -109,7 +110,7 @@ describe('generic lane namespaces platform collisions (anti-forgery)', () => {
   });
 
   it('emitSemantic rides the generic lane now', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.emitSemantic('gate_evaluated', { entitlement_handle: 'seats' });
     await sdk.flushEvents();
     expect(wireNames()).toContain('clickstream_gate_evaluated');
@@ -121,7 +122,7 @@ describe('generic lane namespaces platform collisions (anti-forgery)', () => {
     // R-2, webhook_derived billing vocabulary. Pre-228, emitTrigger sent
     // trial_expired RAW — a nudge event indistinguishable from a billing
     // fact. The generic lane's namespacing closes that.
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.emitTrigger('trial_expired', {});
     await sdk.emitTrigger('usage_limit_approaching', { usage_percent: 85 });
     await sdk.flushEvents();
@@ -136,7 +137,7 @@ describe('generic lane namespaces platform collisions (anti-forgery)', () => {
 
 describe('typed lanes send raw names', () => {
   it('emitPlatformEvent lands the taxonomy name unaltered', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.emitPlatformEvent('gate_evaluated', {
       entitlement_handle: 'seats',
       outcome: 'denied',
@@ -160,7 +161,7 @@ describe('typed lanes send raw names', () => {
   });
 
   it('trackControlPlaneEvent lands the renamed playbook_version vocabulary raw', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.trackControlPlaneEvent('playbook_version_deployed', { playbook_version_id: 'pv_9' });
     await sdk.flushEvents();
 
@@ -170,7 +171,7 @@ describe('typed lanes send raw names', () => {
   });
 
   it('a schema-violating typed payload emits an sdk_validation_warning in dev builds', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     // Runtime callers (window.RevTurbine, plain JS) bypass compile checks —
     // that is exactly what emit-time validation exists for.
     await sdk.emitPlatformEvent(
@@ -195,7 +196,7 @@ describe('typed lanes send raw names', () => {
     // Scoped to the TYPED lane's verdict: the pre-existing page-context
     // collector still emits its own sdk_validation_warning in a bare test
     // environment (invalid_page_context_url), which is not what this guards.
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.emitPlatformEvent('segment_enrolled', { segment_id: 'power_users', user_id: 'u1' });
     await sdk.flushEvents();
     const contractWarnings = wireEvents().filter(
@@ -207,7 +208,7 @@ describe('typed lanes send raw names', () => {
 
 describe('segment_ids envelope stamp (REQ-11a)', () => {
   it('stamps effective segment ids exactly as experiment assignments are stamped', async () => {
-    const sdk = makeSdk({
+    const sdk = await makeSdk({
       user: { id: 'user_a' },
       domainProviders: [
         {
@@ -227,7 +228,7 @@ describe('segment_ids envelope stamp (REQ-11a)', () => {
   });
 
   it('omits the stamp entirely when no segments are in effect', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.track('custom_thing', {});
     await sdk.flushEvents();
     const custom = wireEvents().find((e) => e.event_name === 'custom_thing');

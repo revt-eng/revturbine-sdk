@@ -1,4 +1,7 @@
-import type { CtaResolverContext } from './placements/types';
+import type { CtaResolverContext, PlacementUiPath, CtaFallback } from './placements/types';
+import { warnUnboundPrices, selectedCheckoutUnavailable, type RevTurbineCheckoutSelection, type RevTurbineCheckoutUnavailableError } from './checkout-availability';
+export { RevTurbineCheckoutUnavailableError } from './checkout-availability';
+export type { RevTurbineCheckoutSelection } from './checkout-availability';
 import { DomainProviderRegistry } from './providers/registry';
 import { ServerUserContextProvider } from './providers/server-user-context-provider';
 import {
@@ -19,7 +22,10 @@ import { resolveBranding, type ResolvedBranding } from './branding';
 import { TrialTriggerHistory } from './trial-trigger-history';
 import type { BrandingConfig } from './generated';
 import { isServer, isBrowser, isServerKeyContext } from './env';
-import { normalizeEnvironmentId } from './environment';
+import { classifyEnvironmentId, normalizeEnvironmentId } from './environment';
+import { readDraftResponse, draftContinuation, draftResponseSource, confirmDraftSource } from './draft-delivery';
+import { DeliveryEnvironment, RevTurbineEnvironmentError, credentialDestination, environmentResponseCode } from './delivery-environment';
+export { RevTurbineEnvironmentError } from './delivery-environment';
 import { devWarn as warnInDevelopmentBuild, isDevelopmentBuild } from './build-mode';
 import { redactPii, redactIdentityField, redactEnvelope } from './pii-redact';
 import { fallbackAccountId } from './account-identity';
@@ -49,11 +55,14 @@ import type {
   RevTurbineConfigSegmentsItemPredicatesItem,
   ContentUiPath,
   ClientContext,
-  UserContext,
+  SdkBrowserUserContextInput,
+  SdkUserContextInput,
+  SdkUserContextSnapshot,
   UserTrialStatus,
-  TrialInstance,
+  SdkTrialInstance as TrialInstance,
   UserPlanContext,
   TriggerEventType,
+  DraftEventProvenance,
   TrackEvent,
 } from '@revt-eng/schema';
 import {
@@ -67,6 +76,7 @@ import {
   validateEventPayload,
   ComponentTypeSchema,
   TriggerEventTypeSchema,
+  ProductKeyEnvironmentIdSchema,
 } from '@revt-eng/schema';
 import type { EventPayloadInput, PlatformEventName } from '@revt-eng/schema';
 import type { components } from './generated/openapi';
@@ -109,11 +119,16 @@ import {
 import {
   assertPlaybookPayloadReadable,
   PlaybookPayloadVersionError,
+  DELIVERY_PLAYBOOK_FORMAT_VERSION,
+  RUNTIME_ABI,
   BundleManifestSchema,
   checkManifestWindow,
   sha256Hex,
   verifyManifest,
   type BundleManifest,
+  type PlaybookSource,
+  PlaybookSourceSchema,
+  DeliveryBundleManifestSchema, type DeliveryBundleManifest,
   type TrustedKey,
 } from '@revt-eng/core/bundle';
 import {
@@ -150,6 +165,7 @@ import {
   // ── Evaluation helpers ──
   evaluatePredicateVerbose,
   // ── Lifecycle pure functions ──
+  SDK_USER_CONTEXT_SERVER_ASSIGNED_KEYS,
   mergeUserContext as coreMergeUserContext,
   computeUserContextHash,
   validatePurchasedAddons,
@@ -177,6 +193,7 @@ import {
   getPersonalizationTokens as coreGetPersonalizationTokens,
   getUsage as coreGetUsage,
   evaluateTrialStatus as coreEvaluateTrialStatus,
+  projectSdkTrialInstance,
 } from '@revt-eng/core';
 import {
   NO_TRIAL_PROVIDER_NOTICE,
@@ -189,6 +206,8 @@ import {
 } from './trial-revision';
 import {
   configArtifactForRuntime,
+  deliveredConfigForRuntime,
+  configTargetDefaultsWithTenant,
   type ConfigArtifact,
   type ConfigTargetDefaults,
   type UnvalidatedConfigArtifact,
@@ -198,6 +217,8 @@ import { applyPlacementRegistrySeed } from './placements/registry';
 import {
   bridgeUiPathResolversIntoRegistry,
   canonicalCtaActionType,
+  dispatchCtaClick as dispatchPlacementCta,
+  CtaResolverRegistry,
   getDefaultCtaResolverRegistry,
   registerBuiltinSnoozeResolver,
   registerServerActionResolvers,
@@ -598,6 +619,7 @@ const VALID_COMPONENT_TYPES: ReadonlySet<RevTurbineComponentType> = new Set<RevT
  * Convenience input type for identify / setUserContext calls.
  * Omits the persistence envelope fields (`tenant_id`, `user_id`,
  * `created_at`, `updated_at`) which the SDK populates automatically.
+ * The server resolves storage scope from the authenticated credential.
  *
  * @example
  * ```ts
@@ -610,7 +632,7 @@ const VALID_COMPONENT_TYPES: ReadonlySet<RevTurbineComponentType> = new Set<RevT
  * });
  * ```
  */
-export type UserContextInput = Omit<UserContext, 'id' | 'tenant_id' | 'user_id' | 'created_at' | 'updated_at'>;
+export type UserContextInput = SdkUserContextInput;
 
 /**
  * User-context fields only the server may write, so the browser input types
@@ -647,21 +669,8 @@ export type UserContextInput = Omit<UserContext, 'id' | 'tenant_id' | 'user_id' 
  *   upsert (server-node `setBuiltinDimensions`); the control plane folds them
  *   into `builtin_dimensions` before delivery.
  */
-const SERVER_ASSIGNED_USER_CONTEXT_KEYS = [
-  'seat_type_handle',
-  'activity_score',
-  'activity_score_computed_at',
-  'builtin_dimensions',
-  'customer_builtin_dimensions',
-  // Canonical ServerOnly lifecycle fields: callers cannot retire or merge users.
-  'retired_at',
-  'provisional',
-  'merged_into',
-  // Observation-created rows are not trusted identities until authorized adoption.
-  'observed_only',
-] as const satisfies readonly (keyof UserContextInput)[];
-type ServerAssignedUserContextKey = (typeof SERVER_ASSIGNED_USER_CONTEXT_KEYS)[number];
-const SERVER_ASSIGNED_USER_CONTEXT_KEY_SET: ReadonlySet<string> = new Set(SERVER_ASSIGNED_USER_CONTEXT_KEYS);
+type ServerAssignedUserContextKey = (typeof SDK_USER_CONTEXT_SERVER_ASSIGNED_KEYS)[number];
+const SERVER_ASSIGNED_USER_CONTEXT_KEY_SET: ReadonlySet<string> = new Set(SDK_USER_CONTEXT_SERVER_ASSIGNED_KEYS);
 
 /**
  * Copy `context` without its server-assigned keys (see
@@ -969,9 +978,8 @@ export type ServerEvaluationHydrationPayload = GeneratedServerEvaluationPayload;
 /**
  * SDK-local user context state.
  *
- * Extends the canonical {@link UserContextInput} with a local `id` field
- * for user identification. The full persistence-ready {@link UserContext}
- * (with `tenant_id`, `user_id`, timestamps) is built by the SDK via
+ * Extends the canonical browser input with a local `id` for user identification.
+ * To read the SDK snapshot with tenant ID, user ID and timestamps, use
  * {@link RevTurbineCustomerSdk.getUserContext getUserContext()}.
  *
  * `custom` is widened to `Record<string, unknown>` at the SDK boundary
@@ -999,14 +1007,13 @@ export type ServerEvaluationHydrationPayload = GeneratedServerEvaluationPayload;
  */
 export interface RevTurbineUserContext
   extends Omit<
-    UserContextInput,
+    SdkBrowserUserContextInput,
     | 'custom'
     | 'entitlements'
     | 'usage'
     | 'personalization'
     | 'derived_computed_at'
     | 'context_hash'
-    | ServerAssignedUserContextKey
   > {
   /**
    * Authenticated user identifier — your stable internal user id.
@@ -1086,14 +1093,14 @@ export type RevTurbineInitUser = RevTurbineUserContext & {
 };
 
 /**
- * What {@link RevTurbineCustomerSdk.getUserContext} returns: the persistence
- * shaped {@link UserContext}, except that `entitlements` carries what the app
+ * The browser snapshot returned by {@link RevTurbineCustomerSdk.getUserContext}
+ * omits the server-owned storage scope. Its `entitlements` carries what the app
  * mirrored in (a boolean or a grant with optional `status`, `allowed`,
  * `limit`, `used`, `remaining`, `reason`) rather than a full schema row.
  *
  * @public
  */
-export type RevTurbineHeldUserContext = Omit<UserContext, 'entitlements'> & {
+export type RevTurbineHeldUserContext = Omit<SdkUserContextSnapshot, 'entitlements'> & {
   /** App-mirrored entitlement data, keyed by handle. */
   entitlements: Record<string, MirroredEntitlement>;
 };
@@ -1216,6 +1223,12 @@ export interface RevTurbinePlacementBehaviorFlags {
 
 /** Resolver function for a UI path action type. */
 export type RevTurbineUiPathResolver = (uiPath: JsonObject, context?: CtaResolverContext) => void | Promise<void>;
+
+/** Return the actual selected purchase, or undefined while the shopper is choosing. */
+export type RevTurbineCheckoutSelectionResolver = (
+  uiPath: PlacementUiPath,
+  context: CtaResolverContext,
+) => RevTurbineCheckoutSelection | undefined;
 
 /** Map of `action_type` -> resolver implementation supplied by the customer app. */
 export type RevTurbineUiPathResolverMap = Record<string, NonNullable<RevTurbineUiPathResolver>>;
@@ -1489,12 +1502,15 @@ export interface RevTurbineInitOptions {
    */
   trustedManifestKeys?: readonly TrustedKey[];
   /**
-   * Environment identifier stamped on every ingested clickstream event
-   * (`TrackEvent.environment_id`, e.g. `'production'` / `'staging'`). Lets a
-   * tenant separate analytics by deployment environment. Defaults to
-   * `'production'` when omitted, empty, or whitespace-only.
+   * Select the connected Playbook environment and stamp its events. Explicit
+   * production is sent to the server; omitted or blank input adopts the key's
+   * environment (production for a tenant-wide key). Unknown or conflicting
+   * environments produce {@link RevTurbineEnvironmentError}. Local artifacts
+   * retain their existing artifact-first precedence and warning behavior.
    */
   environmentId?: string;
+  /** Request the active draft in an explicit non-production connected environment. */
+  playbook?: 'draft' | 'launched';
   /**
    * Locale used to format Playbook-backed price tokens. When omitted, the
    * host runtime locale is used by `Intl.NumberFormat`.
@@ -1688,6 +1704,12 @@ export interface RevTurbineInitOptions {
   experimentAssignmentFacts?: readonly ExperimentAssignmentFactDeclaration[];
   /** Optional UI path resolver map used by `validateUiPathResolvers()`. */
   uiPathResolvers?: RevTurbineUiPathResolverMap;
+  /**
+   * Read the application's actual checkout selection at activation time.
+   * Return undefined until a variation is selected; the SDK never chooses one
+   * from a plan handle, catalog order or an authored purchase hint.
+   */
+  checkoutSelection?: RevTurbineCheckoutSelectionResolver;
   /**
    * App-owned handlers for CTA-triggered server mutations.
    *
@@ -2703,7 +2725,13 @@ interface ValidationIssue {
  * What the SDK remembers about an output so a later `convert()` / `dismiss()` /
  * `snooze()` — which receive only an output id — can reach the interaction path.
  */
+// Private metadata survives envelope redaction and never appears in customer properties.
+const capturedPlaybook = Symbol('capturedPlaybook');
+type CapturedReference = Pick<TrackEvent, 'playbook_version'> & { playbook_provenance?: DraftEventProvenance };
+type CapturedEnvelope = RevTurbineEventEnvelope & { [capturedPlaybook]?: CapturedReference };
+
 interface OutputPlacementRef {
+  playbookReference?: CapturedReference;
   placementId: string;
   category?: string;
   treatmentId?: string;
@@ -3268,10 +3296,21 @@ function playbookStepFailure(
   return { stage, ...(url ? { url } : {}), message: `${detail}${url ? ` (${url})` : ''}.` };
 }
 
+/** Provenance of the admitted payload for an explicit draft request. @public */
+export interface RevTurbinePlaybookDeliveryInfo {
+  requested: 'draft';
+  source: PlaybookSource;
+  environmentId: string;
+  versionId: string;
+  sha256: string;
+}
+
 interface RuntimePlaybookProvider {
+  draftInfo?: RevTurbinePlaybookDeliveryInfo;
   getPlaybook(): RevTurbineConfig | undefined;
+  dispose?(): void;
   hasUnreadablePayload?(): boolean;
-  refresh?(): Promise<RevTurbineConfig | undefined>;
+  refresh?(explicit?: boolean): Promise<RevTurbineConfig | undefined>;
   /**
    * Why the most recent load produced no Playbook, or `undefined` after a
    * successful one (BL-0012). Only hosted delivery reports failures.
@@ -3283,6 +3322,7 @@ interface RuntimePlaybookProvider {
    * they agree, when none was configured, or before the first delivery.
    */
   adoptedTenantId?(): string | undefined;
+  deliveryEnvironment?: DeliveryEnvironment;
 }
 
 class StaticPlaybookProvider implements RuntimePlaybookProvider {
@@ -3305,6 +3345,15 @@ class StaticPlaybookProvider implements RuntimePlaybookProvider {
  * manifest, integrity, decode, or compatibility failure.
  */
 class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
+  private readonly cancellation = new AbortController();
+  readonly deliveryEnvironment: DeliveryEnvironment;
+  draftInfo?: RevTurbinePlaybookDeliveryInfo;
+  private warnedDraftFallback = false;
+  // In-memory direct-response cache for this immutable environment, credential and intent.
+  // It stays unavailable to evaluation until a current conditional read authenticates it.
+  private draftRevalidation?: { etag: string; config: RevTurbineConfig; info: RevTurbinePlaybookDeliveryInfo; tenant: string };
+  private verifiedDigest?: string;
+  private attemptManifest?: BundleManifest;
   private cached?: RevTurbineConfig;
   private unreadablePayload = false;
   private etag?: string;
@@ -3325,12 +3374,21 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
     private readonly targetDefaults: ConfigTargetDefaults,
     private readonly trustedManifestKeys: readonly TrustedKey[],
     initialConfig?: RevTurbineConfig,
+    draft = false,
+    private readonly credentialKind: 'public' | 'server' = 'public',
   ) {
-    this.cached = initialConfig;
+    // A startup seed cannot prove the credential's environment.
+    void initialConfig;
+    this.deliveryEnvironment = new DeliveryEnvironment(targetDefaults, draft);
+    credentialDestination(endpoint);
   }
 
   getPlaybook(): RevTurbineConfig | undefined {
-    return this.cached;
+    return this.deliveryEnvironment.failure || this.cancellation.signal.aborted ? undefined : this.cached;
+  }
+
+  dispose(): void {
+    this.cancellation.abort();
   }
 
   hasUnreadablePayload(): boolean {
@@ -3351,16 +3409,26 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
 
   /** The key's tenant, adopted when it differs from the configured one (D-49). */
   private adopted?: string;
+  private verifiedTenant?: string;
+  private continuationTenantPath?: string;
   private tenantMismatchWarned = false;
 
   /**
-   * Record the tenant a key-authenticated delivery named. When the integration
-   * configured a different one, warn ONCE for this SDK instance and adopt the
-   * key's tenant (D-49: "the key is the sole arbiter of resolving the tenant").
-   * Returns the tenant to normalize the Playbook against.
+   * Compare a candidate tenant without publishing it. The first fully accepted
+   * key-authenticated delivery establishes immutable tenant authority.
    */
   private observeDeliveredTenant(delivered: string | undefined): string | undefined {
-    if (!delivered) return this.adopted ?? this.tenantId;
+    if (delivered && (this.verifiedTenant && delivered !== this.verifiedTenant
+      || this.continuationTenantPath && encodeURIComponent(delivered) !== this.continuationTenantPath)) {
+      this.deliveryEnvironment.refuse('environment_delivery_tenant_mismatch');
+    }
+    return delivered ?? this.verifiedTenant ?? this.tenantId;
+  }
+
+  /** Publish tenant authority only alongside a fully accepted payload. */
+  private admitDeliveredTenant(delivered: string): void {
+    this.observeDeliveredTenant(delivered);
+    this.verifiedTenant = delivered;
     if (this.tenantId !== undefined && delivered !== this.tenantId) {
       if (!this.tenantMismatchWarned) {
         this.tenantMismatchWarned = true;
@@ -3368,24 +3436,30 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
           `[RevTurbine] tenantId ${this.tenantId} does not match the key's tenant ${delivered}; using ${delivered}`,
         );
       }
-      this.adopted = delivered;
     }
-    return delivered;
+    this.adopted = delivered;
   }
 
   /** Target defaults for a key-delivered Playbook: the key's tenant wins. */
   private deliveredTargetDefaults(tenantId: string | undefined): ConfigTargetDefaults {
-    return { ...this.targetDefaults, tenantId };
+    return configTargetDefaultsWithTenant(this.targetDefaults, tenantId);
   }
 
-  async refresh(): Promise<RevTurbineConfig | undefined> {
+  async refresh(explicit = false): Promise<RevTurbineConfig | undefined> {
+    if (this.cancellation.signal.aborted) return undefined;
     const now = Date.now();
     // Poll no more than once per TTL — a launched Playbook is immutable per
     // version, so intra-TTL re-fetching only wastes requests.
-    if (this.cached && now - this.lastFetchedAt < ServerLaunchedPlaybookProvider.REFRESH_TTL_MS) {
+    if (this.cached && (this.deliveryEnvironment.draft ? !explicit : now - this.lastFetchedAt < ServerLaunchedPlaybookProvider.REFRESH_TTL_MS)) {
       return this.cached;
     }
     if (this.inFlight) return this.inFlight;
+    if (this.deliveryEnvironment.draft && explicit) {
+      this.deliveryEnvironment.failure = undefined;
+      this.deliveryEnvironment.admitted = undefined;
+      this.cached = undefined;
+      this.draftInfo = undefined;
+    }
     this.lastFetchedAt = now;
     const refresh = this.refreshOnce();
     this.inFlight = refresh;
@@ -3398,20 +3472,130 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
 
   private async refreshOnce(): Promise<RevTurbineConfig | undefined> {
     this.cdnFailure = undefined;
+    this.attemptManifest = undefined;
+    this.continuationTenantPath = undefined;
+    if (this.deliveryEnvironment.failure) return undefined;
     try {
+      if (this.deliveryEnvironment.draft) {
+        this.cached = await this.fetchDraftConfig();
+        this.failure = undefined;
+        return this.cached;
+      }
       const cdnConfig = await this.fetchCdnConfig();
+      if (this.cancellation.signal.aborted) return undefined;
       if (cdnConfig) {
         this.cached = cdnConfig;
         this.unreadablePayload = false;
         this.failure = undefined;
         return this.cached;
       }
+      if (this.trustedManifestKeys.length > 0) this.deliveryEnvironment.refuse('environment_manifest_trust_failed');
       return await this.fetchLegacyConfig();
     } catch (error) {
+      if (this.deliveryEnvironment.draft) {
+        const refusal = error instanceof RevTurbineEnvironmentError ? error : new RevTurbineEnvironmentError('draft_delivery_unavailable', this.deliveryEnvironment.requested);
+        this.deliveryEnvironment.failure = refusal;
+        this.draftRevalidation = undefined;
+        this.draftInfo = undefined;
+        this.cached = undefined;
+        this.failure = playbookStepFailure('config', undefined, refusal.message);
+        return undefined;
+      }
+      if (error instanceof RevTurbineEnvironmentError) {
+        this.cached = undefined;
+        this.etag = undefined;
+        this.failure = playbookStepFailure('config', undefined, error.message);
+        return undefined;
+      }
       // Network/parse/refusal failure — keep last-known-good; never throw.
       this.failure = playbookStepFailure('config', undefined, `the Playbook load failed: ${errorMessage(error)}`);
       return this.cached;
     }
+  }
+
+  private async fetchDraftConfig(): Promise<RevTurbineConfig | undefined> {
+    const scope = this.deliveryEnvironment;
+    const environment = scope.requested;
+    if (!environment || environment === 'production') return scope.refuse('draft_not_allowed_in_production');
+    const initial = (path: string, etag?: string) => fetch(scope.playbookSelector(credentialDestination(this.endpoint + path)), {
+      signal: this.cancellation.signal, ...scope.requestOptions(), credentials: 'omit',
+      headers: { accept: 'application/json', authorization: `Bearer ${this.token}`, ...(etag ? { 'if-none-match': etag } : {}) },
+    });
+    const continuation = (url: URL) => fetch(url.toString(), {
+      signal: this.cancellation.signal, ...scope.requestOptions(), credentials: 'omit',
+      headers: this.credentialKind === 'server'
+        ? { accept: 'application/json', authorization: `Bearer ${this.token}` } : { accept: 'application/json' },
+    });
+    let manifest: DeliveryBundleManifest | undefined;
+    let response: Response;
+    const bootstrap = await initial('/api/sdk/bootstrap').catch(() => undefined);
+    if (this.cancellation.signal.aborted) return undefined;
+    if (bootstrap) await scope.checkResponse(bootstrap);
+    if (!bootstrap || bootstrap.status === 404 || bootstrap.status >= 500) {
+      if (this.trustedManifestKeys.length) scope.refuse('environment_manifest_trust_failed');
+      const previous = this.draftRevalidation;
+      response = await initial('/api/sdk/config', previous?.etag);
+      if (response.status === 304) {
+        if (!previous) return scope.refuse('environment_cold_not_modified');
+        if (response.headers.get('x-bundle-sha256') !== previous.info.sha256
+            || response.headers.get('etag') !== previous.etag) return scope.refuse('draft_delivery_metadata_mismatch');
+        confirmDraftSource(draftResponseSource(response.headers, environment), previous.info.source);
+        if (this.cancellation.signal.aborted) return undefined;
+        this.admitDeliveredTenant(previous.tenant);
+        scope.admit(environment);
+        this.draftInfo = previous.info;
+        return previous.config;
+      }
+    } else {
+      if (bootstrap.status === 304) scope.refuse('environment_cold_not_modified');
+      if (!bootstrap.ok) scope.refuse('draft_delivery_unavailable');
+      const body: unknown = await bootstrap.json(); // sdk-ok: boundary-parse
+      if (!isRecord(body) || typeof body.manifest_url !== 'string') return scope.refuse('draft_delivery_metadata_mismatch');
+      const bootSource = PlaybookSourceSchema.safeParse(body.playbook_source);
+      if (!bootSource.success) return scope.refuse('draft_delivery_metadata_mismatch');
+      confirmDraftSource(bootSource.data, draftResponseSource(bootstrap.headers, environment));
+      const mutable = draftContinuation(this.endpoint, this.resolveDeliveryUrl(body.manifest_url), environment, this.credentialKind, this.verifiedTenant);
+      let raw = body.manifest;
+      let source = bootSource.data;
+      if (raw === undefined) {
+        const res = await continuation(mutable);
+        await scope.checkResponse(res);
+        if (!res.ok) scope.refuse('draft_delivery_unavailable');
+        source = draftResponseSource(res.headers, environment);
+        raw = await res.json();
+      }
+      const parsed = DeliveryBundleManifestSchema.safeParse(raw);
+      if (!parsed.success) return scope.refuse('environment_manifest_invalid');
+      manifest = parsed.data;
+      draftContinuation(this.endpoint, this.resolveDeliveryUrl(body.manifest_url), environment, this.credentialKind, manifest.tenant_id);
+      if (manifest.runtime_abi !== RUNTIME_ABI) scope.refuse('environment_manifest_abi_unsupported');
+      if (manifest.environment_id !== environment) scope.refuse('environment_delivery_mismatch');
+      confirmDraftSource(source, manifest.playbook_source);
+      if (!this.manifestWindowIsValid(manifest, Date.now())) scope.refuse('environment_manifest_expired');
+      if (this.trustedManifestKeys.length && !(await verifyManifest(manifest, this.trustedManifestKeys)).ok) scope.refuse('environment_manifest_trust_failed');
+      const immutable = draftContinuation(this.endpoint, this.resolveDeliveryUrl(manifest.active.url), environment, this.credentialKind, manifest.tenant_id, manifest);
+      if (immutable.searchParams.get('credential_id') !== mutable.searchParams.get('credential_id')) scope.refuse('draft_delivery_metadata_mismatch');
+      response = await continuation(immutable);
+    }
+    await scope.checkResponse(response);
+    if (!response.ok) scope.refuse('draft_delivery_unavailable');
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const accepted = await readDraftResponse(bytes, response.headers, environment, manifest);
+    if (manifest && !this.manifestWindowIsValid(manifest, Date.now())) scope.refuse('environment_manifest_expired');
+    if (this.cancellation.signal.aborted) return undefined;
+    const tenant = accepted.playbook.tenant_id;
+    const config = deliveredConfigForRuntime(accepted.playbook, 'authenticated Playbook', this.deliveredTargetDefaults(this.observeDeliveredTenant(tenant)));
+    if (!config || !tenant) return scope.refuse('environment_delivery_unreadable');
+    this.admitDeliveredTenant(tenant);
+    scope.admit(environment);
+    this.draftInfo = { requested: 'draft', environmentId: environment, source: accepted.source, versionId: accepted.versionId, sha256: accepted.digest };
+    const etag = response.headers.get('etag');
+    this.draftRevalidation = !manifest && etag ? { etag, config, info: this.draftInfo, tenant } : undefined;
+    if (accepted.source.kind === 'released' && !this.warnedDraftFallback) {
+      this.warnedDraftFallback = true;
+      warnInDevelopmentBuild('[RevTurbine] No active draft is available. Using the released Playbook (no_active_draft).');
+    }
+    return config;
   }
 
   /** Record a signed-delivery failure and report "no config" (BL-0012). */
@@ -3421,39 +3605,71 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
   }
 
   private async fetchCdnConfig(): Promise<RevTurbineConfig | undefined> {
-    const bootstrapUrl = `${this.endpoint}/api/sdk/bootstrap`;
+    const bootstrapUrl = this.deliveryEnvironment.playbookSelector(credentialDestination(`${this.endpoint}/api/sdk/bootstrap`));
     let stage: RevTurbinePlaybookLoadFailure['stage'] = 'bootstrap';
     let stageUrl = bootstrapUrl;
+    let decodingScopedBundle = false;
+    let decodingScopedResponse = false;
     try {
       const bootstrap = await fetch(bootstrapUrl, {
+        signal: this.cancellation.signal,
+        ...this.deliveryEnvironment.requestOptions(),
         method: 'GET',
         headers: {
           accept: 'application/json',
           authorization: `Bearer ${this.token}`,
         },
       });
+      if (this.cancellation.signal.aborted) return undefined;
+      await this.deliveryEnvironment.checkResponse(bootstrap);
       if (!bootstrap.ok) return this.cdnMiss(await playbookResponseFailure('bootstrap', bootstrapUrl, bootstrap));
 
+      // A key-authenticated scope marker is provisional authority, never a
+      // Playbook admission. Keep it across every later availability fallback.
+      const bootstrapEnvironment = bootstrap.headers.get('x-rt-environment-id');
+      if (bootstrapEnvironment !== null) {
+        this.deliveryEnvironment.compare(bootstrapEnvironment);
+        this.deliveryEnvironment.candidate = bootstrapEnvironment;
+      }
+
+      decodingScopedResponse = this.deliveryEnvironment.scoped;
       const bootstrapRaw: unknown = await bootstrap.json(); // sdk-ok: boundary-parse
       if (!isRecord(bootstrapRaw) || typeof bootstrapRaw.manifest_url !== 'string') {
+        if (this.deliveryEnvironment.scoped) this.deliveryEnvironment.refuse('environment_bootstrap_invalid');
         return this.cdnMiss(playbookStepFailure('bootstrap', bootstrapUrl, 'the bootstrap response named no manifest_url'));
       }
 
       // The server issues `not_before` during this request, so validate against
       // a post-response clock instead of the TTL timestamp captured pre-fetch.
-      stage = 'manifest';
       stageUrl = this.resolveDeliveryUrl(bootstrapRaw.manifest_url);
+      stage = 'manifest';
+      if (this.deliveryEnvironment.scoped || new URL(stageUrl).searchParams.has('environment_id')) {
+        this.validateContinuation(stageUrl, 'manifest');
+        this.continuationTenantPath = new URL(stageUrl).pathname.split('/').pop();
+      }
+      const continuationEnvironment = new URL(stageUrl).searchParams.get('environment_id');
+      if (continuationEnvironment !== null) {
+        this.deliveryEnvironment.compare(continuationEnvironment);
+        this.deliveryEnvironment.candidate = continuationEnvironment;
+      }
+      decodingScopedResponse = false;
       let manifest = await this.acceptManifest(bootstrapRaw.manifest, Date.now());
       if (!manifest) {
         const manifestResponse = await fetch(stageUrl, {
+          signal: this.cancellation.signal,
           method: 'GET',
+          redirect: 'error',
           headers: { accept: 'application/json' },
         });
+        await this.deliveryEnvironment.checkResponse(manifestResponse);
         if (!manifestResponse.ok) return this.cdnMiss(await playbookResponseFailure('manifest', stageUrl, manifestResponse));
+        decodingScopedResponse = this.deliveryEnvironment.scoped;
         const manifestRaw: unknown = await manifestResponse.json(); // sdk-ok: boundary-parse
+        decodingScopedResponse = false;
         manifest = await this.acceptManifest(manifestRaw, Date.now());
       }
       if (!manifest) {
+        if (this.deliveryEnvironment.scoped) this.deliveryEnvironment.refuse('environment_manifest_invalid');
         return this.cdnMiss(playbookStepFailure(
           'manifest',
           stageUrl,
@@ -3461,35 +3677,67 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
         ));
       }
 
+      this.attemptManifest = manifest;
+      const manifestEnvironment = 'environment_id' in manifest ? manifest.environment_id : 'production';
+      this.deliveryEnvironment.compare(manifestEnvironment);
+      stageUrl = this.validateContinuation(stageUrl, 'manifest', manifest.tenant_id, manifestEnvironment, manifest.active.sha256);
       stage = 'bundle';
-      stageUrl = this.resolveDeliveryUrl(manifest.active.url);
+      stageUrl = this.validateContinuation(this.resolveDeliveryUrl(manifest.active.url), 'bundle', manifest.tenant_id, manifestEnvironment, manifest.active.sha256);
       const bundleResponse = await fetch(stageUrl, {
+        signal: this.cancellation.signal,
+        redirect: 'error',
         method: 'GET',
         headers: { accept: 'application/json' },
       });
+      await this.deliveryEnvironment.checkResponse(bundleResponse);
       if (!bundleResponse.ok) return this.cdnMiss(await playbookResponseFailure('bundle', stageUrl, bundleResponse));
       const bytes = new Uint8Array(await bundleResponse.arrayBuffer());
-      if (await sha256Hex(bytes) !== manifest.active.sha256) {
+      if (this.cancellation.signal.aborted) return undefined;
+      if (bytes.byteLength !== manifest.active.byte_length || await sha256Hex(bytes) !== manifest.active.sha256) {
+        if (manifestEnvironment !== 'production') this.deliveryEnvironment.refuse('environment_delivery_integrity');
         return this.cdnMiss(playbookStepFailure('bundle', stageUrl, 'the Playbook bundle failed its integrity check'));
       }
       // The bundle fetch itself may cross the activation boundary. Re-check
       // immediately before decode so even a just-expired manifest cannot
       // activate after a slow network response.
       if (!this.manifestWindowIsValid(manifest, Date.now())) {
+        if (manifestEnvironment !== 'production') this.deliveryEnvironment.refuse('environment_manifest_expired');
         return this.cdnMiss(playbookStepFailure('bundle', stageUrl, 'the bundle manifest expired during the download'));
       }
 
-      const text = new TextDecoder().decode(bytes);
+      decodingScopedBundle = manifestEnvironment !== 'production';
+      const text = new TextDecoder('utf-8', { fatal: decodingScopedBundle }).decode(bytes);
       const raw: unknown = JSON.parse(text); // sdk-ok: boundary-parse
       assertPlaybookPayloadReadable(raw);
+      const reported = this.rawEnvironment(raw);
+      if (reported !== manifestEnvironment || (isRecord(raw) && typeof raw.tenant_id === 'string' && raw.tenant_id !== manifest.tenant_id)
+        || (manifestEnvironment !== 'production'
+        && (!isRecord(raw) || raw.tenant_id !== manifest.tenant_id || raw.format_version !== manifest.config_version))) {
+        this.deliveryEnvironment.refuse('environment_delivery_mismatch', reported);
+      }
       // The signed manifest names the key's tenant; it wins over a configured
-      // one (D-49) — `acceptManifest` already warned and adopted it.
-      return configArtifactForRuntime(
+      // one (D-49), but authority is published only after payload validation.
+      const accepted = deliveredConfigForRuntime(
         raw,
         'signed Playbook bundle',
         this.deliveredTargetDefaults(this.observeDeliveredTenant(manifest.tenant_id)),
       );
+      if (accepted) {
+        this.admitDeliveredTenant(manifest.tenant_id);
+        this.deliveryEnvironment.admit(reported);
+        this.verifiedDigest = manifest.active.sha256;
+      } else if (manifestEnvironment !== 'production') {
+        this.deliveryEnvironment.refuse('environment_delivery_unreadable');
+      }
+      return accepted;
     } catch (error) {
+      if (error instanceof RevTurbineEnvironmentError) throw error;
+      if (decodingScopedResponse) {
+        this.deliveryEnvironment.refuse(stage === 'manifest' ? 'environment_manifest_invalid' : 'environment_bootstrap_invalid');
+      }
+      if (decodingScopedBundle) {
+        this.deliveryEnvironment.refuse('environment_delivery_unreadable');
+      }
       if (error instanceof PlaybookPayloadVersionError) this.unreadablePayload = true;
       return this.cdnMiss(playbookStepFailure(stage, stageUrl, `the ${stage} step failed: ${errorMessage(error)}`));
     }
@@ -3499,17 +3747,39 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
     raw: unknown, // sdk-ok: boundary-parse
     nowMs: number,
   ): Promise<BundleManifest | undefined> {
+    // Bootstrap may name only the signed continuation; absence is not an
+    // invalid manifest and must allow that tokenless request to run.
+    if (raw === undefined) return undefined;
     const parsed = BundleManifestSchema.safeParse(raw);
-    if (!parsed.success) return undefined;
-    if (!this.manifestWindowIsValid(parsed.data, nowMs)) return undefined;
+    if (!parsed.success) {
+      if (this.deliveryEnvironment.scoped || isRecord(raw)
+        && (raw.manifest_version === '1.1.0' || typeof raw.environment_id === 'string')) {
+        this.deliveryEnvironment.refuse('environment_manifest_invalid');
+      }
+      return undefined;
+    }
+    // Source-aware delivery is opt-in in the published producer contract.
+    // ST-11568 enables that lane only after its Web dependency is ready.
+    if ('playbook_source' in parsed.data) {
+      this.deliveryEnvironment.refuse('environment_delivery_source_not_enabled');
+    }
+    const environment = 'environment_id' in parsed.data ? parsed.data.environment_id : 'production';
+    this.deliveryEnvironment.compare(environment);
+    if (!this.manifestWindowIsValid(parsed.data, nowMs)) {
+      // A scoped refusal must not lose its scope and become an eligible
+      // ordinary-production fallback when the caller omitted environmentId.
+      if (environment !== 'production') {
+        this.deliveryEnvironment.refuse('environment_manifest_window_invalid', environment);
+      }
+      return undefined;
+    }
     if (this.trustedManifestKeys.length > 0) {
       const verified = await verifyManifest(parsed.data, this.trustedManifestKeys);
       if (!verified.ok) return undefined;
     }
-    // D-49: the manifest came from a key-authenticated bootstrap, so its
-    // tenant IS the key's. A configured tenant that differs is warned about
-    // and the manifest's tenant adopted — the manifest is never refused.
-    this.observeDeliveredTenant(parsed.data.tenant_id);
+    // Retain scope for continuation validation. Tenant authority is committed
+    // with a fully validated payload, preserving the configured-tenant warning.
+    this.deliveryEnvironment.candidate = environment;
     return parsed.data;
   }
 
@@ -3522,6 +3792,37 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
     // Allow only bounded client/server skew at the opening edge. Expiry stays
     // strict because validationTime never moves backward from the client clock.
     return checkManifestWindow(manifest, new Date(validationTime)).ok;
+  }
+
+  private rawEnvironment(raw: unknown): string { // sdk-ok: boundary-parse — compare raw delivery metadata before canonical normalization
+    if (isRecord(raw) && ('playbook_source' in raw || raw.format_version === DELIVERY_PLAYBOOK_FORMAT_VERSION)) {
+      this.deliveryEnvironment.refuse('environment_delivery_source_not_enabled');
+    }
+    if (isRecord(raw) && typeof raw.environment_id === 'string' && raw.environment_id.length > 0) return raw.environment_id;
+    if (this.deliveryEnvironment.scoped) this.deliveryEnvironment.refuse('environment_delivery_metadata_missing');
+    return 'production';
+  }
+
+  private validateContinuation(url: string, stage: 'manifest' | 'bundle', tenant?: string, environment?: string, digest?: string): string {
+    if (!(this.deliveryEnvironment.scoped || environment && environment !== 'production' || new URL(url).searchParams.has('environment_id'))) return url;
+    const parsed = new URL(url);
+    const base = new URL(this.endpoint);
+    const prefix = base.pathname.replace(/\/+$/, '');
+    const expected = stage === 'manifest' ? `${prefix}/api/config/manifest/` : `${prefix}/api/bundles/`;
+    const parts = parsed.pathname.slice(expected.length).split('/');
+    if (parsed.origin !== base.origin || parsed.username || parsed.password || parsed.hash
+      || !parsed.pathname.startsWith(expected) || !parts[0]
+      || (tenant !== undefined && parts[0] !== encodeURIComponent(tenant))
+      || (stage === 'manifest' ? parts.length !== 1 : parts.length !== 2)
+      || (environment ?? this.deliveryEnvironment.requested ?? this.deliveryEnvironment.admitted ?? this.deliveryEnvironment.candidate) !== undefined
+        && parsed.searchParams.get('environment_id') !== (environment ?? this.deliveryEnvironment.requested ?? this.deliveryEnvironment.admitted ?? this.deliveryEnvironment.candidate)
+      || ['environment_id', 'playbook', 'sha256', 'e', 's'].some((name) => parsed.searchParams.getAll(name).length !== 1)
+      || parsed.searchParams.get('playbook') !== 'released'
+      || (digest !== undefined && (parsed.searchParams.get('sha256') !== digest
+        || stage === 'bundle' && parts[1] !== `${digest}.json`))) {
+      this.deliveryEnvironment.refuse('environment_delivery_destination');
+    }
+    return url;
   }
 
   private resolveDeliveryUrl(url: string): string {
@@ -3555,9 +3856,12 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
   }
 
   private async fetchLegacyConfig(): Promise<RevTurbineConfig | undefined> {
-    const configUrl = `${this.endpoint}/api/sdk/config`;
+    const configUrl = this.deliveryEnvironment.playbookSelector(credentialDestination(`${this.endpoint}/api/sdk/config`));
+    let readingScopedPayload = false;
     try {
       const response = await fetch(configUrl, {
+        signal: this.cancellation.signal,
+        ...this.deliveryEnvironment.requestOptions(),
         method: 'GET',
         headers: {
           accept: 'application/json',
@@ -3569,9 +3873,14 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
           ...(this.etag ? { 'if-none-match': this.etag } : {}),
         },
       });
+      if (this.cancellation.signal.aborted) return undefined;
+      await this.deliveryEnvironment.checkResponse(response);
       // 304 (unchanged) or any non-2xx: keep the last-known-good config. A
       // caller with no config at all fails closed at the check site.
       if (response.status === 304) {
+        if (!this.deliveryEnvironment.admitted || !this.cached) this.deliveryEnvironment.refuse('environment_cold_not_modified');
+        if (this.deliveryEnvironment.scoped && (response.headers.get('x-rt-environment-id') !== this.deliveryEnvironment.admitted
+          || !this.verifiedDigest || response.headers.get('x-bundle-sha256') !== this.verifiedDigest)) this.deliveryEnvironment.refuse('environment_delivery_metadata_mismatch');
         if (this.cached) this.failure = undefined;
         return this.cached;
       }
@@ -3579,15 +3888,20 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
       // The body is the canonical-JSON payload artifact (plan 177 TASK-5).
       // Read it as TEXT so integrity is verified over the exact received
       // bytes, not a re-serialization.
-      const text = await response.text();
+      readingScopedPayload = this.deliveryEnvironment.scoped
+        || (response.headers.get('x-rt-environment-id') !== null
+          && response.headers.get('x-rt-environment-id') !== 'production');
+      const bytes = readingScopedPayload ? new Uint8Array(await response.arrayBuffer()) : undefined;
+      const text = bytes ? new TextDecoder('utf-8', { fatal: true }).decode(bytes) : await response.text();
       // Integrity: when the server names the content address, the received
       // bytes MUST hash to it — a mismatch is a failed fetch (keep
       // last-known-good). An older control plane that doesn't address its
       // body skips the check rather than failing every fetch.
       const expectedSha = response.headers.get('x-bundle-sha256');
       if (expectedSha) {
-        const actualSha = await sha256Hex(new TextEncoder().encode(text));
+        const actualSha = await sha256Hex(bytes ?? new TextEncoder().encode(text));
         if (actualSha !== expectedSha) {
+          if (this.deliveryEnvironment.scoped || response.headers.get('x-rt-environment-id')) this.deliveryEnvironment.refuse('environment_delivery_integrity');
           return this.legacyMiss(playbookStepFailure('config', configUrl, 'the Playbook failed its integrity check'));
         }
       }
@@ -3596,17 +3910,39 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
       // runtime cannot fully understand is never partially applied — the
       // throw lands in the fail-soft catch below, keeping last-known-good.
       assertPlaybookPayloadReadable(raw);
+      const reported = this.rawEnvironment(raw);
+      this.deliveryEnvironment.compare(reported);
+      if (reported !== 'production'
+        && (!isRecord(raw) || typeof raw.tenant_id !== 'string' || raw.tenant_id.trim().length === 0)) {
+        this.deliveryEnvironment.refuse('environment_delivery_metadata_missing', reported);
+      }
+      const responseEnvironment = response.headers.get('x-rt-environment-id');
+      if (responseEnvironment !== null && responseEnvironment !== reported) {
+        this.deliveryEnvironment.refuse('environment_delivery_metadata_mismatch', reported);
+      }
+      if (reported !== 'production' && this.attemptManifest
+        && (this.attemptManifest.active.sha256 !== expectedSha
+          || !isRecord(raw) || raw.tenant_id !== this.attemptManifest.tenant_id
+          || raw.format_version !== this.attemptManifest.config_version)) this.deliveryEnvironment.refuse('environment_delivery_mismatch', reported);
+      if ((reported !== 'production' || this.deliveryEnvironment.scoped)
+        && (!expectedSha || response.headers.get('x-rt-environment-id') !== reported)) {
+        this.deliveryEnvironment.refuse('environment_delivery_metadata_missing', reported);
+      }
       // The config response is key-authenticated, so its `tenant_id` is the
       // key's tenant and wins over a configured one (D-49).
       const delivered = isRecord(raw) && typeof raw.tenant_id === 'string' && raw.tenant_id.length > 0
         ? raw.tenant_id
         : undefined;
-      const next = configArtifactForRuntime(
+      const next = deliveredConfigForRuntime(
         raw,
         'GET /api/sdk/config',
         this.deliveredTargetDefaults(this.observeDeliveredTenant(delivered)),
       );
+      if (this.cancellation.signal.aborted) return undefined;
       if (next) {
+        if (delivered) this.admitDeliveredTenant(delivered);
+        this.deliveryEnvironment.admit(reported);
+        this.verifiedDigest = expectedSha ?? undefined;
         this.cached = next;
         this.unreadablePayload = false;
         this.etag = response.headers.get('etag') ?? undefined;
@@ -3614,6 +3950,8 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
       }
       return this.cached;
     } catch (error) {
+      if (error instanceof RevTurbineEnvironmentError) throw error;
+      if (readingScopedPayload) this.deliveryEnvironment.refuse('environment_delivery_unreadable');
       if (error instanceof PlaybookPayloadVersionError) this.unreadablePayload = true;
       return this.legacyMiss(playbookStepFailure('config', configUrl, `the Playbook could not be read: ${errorMessage(error)}`));
     }
@@ -3736,7 +4074,16 @@ export class RevTurbineCustomerSdk {
    * 0.16.0 keyed installs send `sdk_init` too.)
    */
   private readonly ingestKeyConfigured: boolean;
-  private readonly environmentId: string;
+  private readonly configuredEnvironmentId: string;
+  private get environmentId(): string {
+    return this.configProvider?.deliveryEnvironment?.admitted ?? this.configuredEnvironmentId;
+  }
+  private disposed = false;
+  private clientContextGeneration = 0;
+  private readonly contextScopeWarnings = new Set<string>();
+  private readonly unboundPriceWarnings = new Set<string>();
+  private pendingUserReady?: Promise<void>;
+  private settlePendingUser?: () => void;
   private readonly locale?: string;
   // Caller-declared test traffic (plan 164) — stamps `test: true` on every
   // emitted event; analytics default-exclude those rows.
@@ -3787,6 +4134,8 @@ export class RevTurbineCustomerSdk {
   } | null = null;
   private readonly providerFailureSlotBehavior: RevTurbineProviderFailureSlotBehavior;
   private readonly uiPathResolvers: RevTurbineUiPathResolverMap;
+  private readonly checkoutSelection?: RevTurbineCheckoutSelectionResolver;
+  private checkoutSelectionWarningIssued = false;
   private readonly serverActions: ServerActionMap;
   private unbridgeUiPathCtaResolvers: () => void = () => {};
   private unregisterBuiltinSnoozeResolver: () => void = () => {};
@@ -3835,7 +4184,8 @@ export class RevTurbineCustomerSdk {
   private readonly defaultRemindLaterMs = 60 * 60 * 1000;
   private readonly defaultUsageWarningPercent = 80;
   private readonly defaultTrialExpiringDays = 3;
-  private readonly events: RevTurbineEventEnvelope[] = [];
+  private readonly events: CapturedEnvelope[] = [];
+  private readonly assignmentReferences = new WeakMap<RevTurbineEventOptions, CapturedReference>();
   private readonly placements = new Map<string, RevTurbinePlacementRecord>();
   private readonly syncedSurfaceSlotIds = new Set<string>();
   private userContext: HeldUserContext;
@@ -3979,6 +4329,20 @@ export class RevTurbineCustomerSdk {
   readonly impressionHistory: ImpressionHistory;
 
   constructor(options: RevTurbineInitOptions) {
+    if (options.playbook !== undefined) {
+      if (options.playbook !== 'draft' && options.playbook !== 'launched') throw new RevTurbineEnvironmentError('invalid_playbook_selector');
+      if (options.runtimeMode === RuntimeMode.LocalOnly) throw new RevTurbineEnvironmentError('playbook_selector_not_supported_locally');
+      if (options.playbook === 'draft') {
+        const environment = classifyEnvironmentId(options.environmentId);
+        if (environment.environmentIdDefaulted || environment.environmentId === 'production') throw new RevTurbineEnvironmentError('draft_not_allowed_in_production');
+        if (!ProductKeyEnvironmentIdSchema.safeParse(environment.environmentId).success) throw new RevTurbineEnvironmentError('environment_invalid');
+        const target = new URL(credentialDestination(options.endpoint ?? DEFAULT_HOSTED_ENDPOINT));
+        if (target.search || (target.protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(target.hostname))) throw new RevTurbineEnvironmentError('environment_delivery_destination');
+        if (!resolveSdkDeliveryCredential(options) || options.configProvider || resolvePlaybookResolver(options.localRuntime?.resolvers)) {
+          throw new RevTurbineEnvironmentError('draft_requires_connected_delivery', environment.environmentId);
+        }
+      }
+    }
     this.configuredTenantId = hasValue(options.tenantId) ? options.tenantId : undefined;
     // BL-0335: `tenantId` is optional only because the public key names the
     // tenant through the control plane. `local_only` makes no such round trip,
@@ -3997,7 +4361,7 @@ export class RevTurbineCustomerSdk {
     // On a backend the server key identifies the tenant just as a public key
     // does (only its hash ever reaches a storage key).
     this.tenantNamespace = resolveTenantNamespace(this.configuredTenantId, this.publicKey || this.ingestBearer);
-    this.environmentId = normalizeEnvironmentId(options.environmentId);
+    this.configuredEnvironmentId = normalizeEnvironmentId(options.environmentId);
     this.locale = options.locale?.trim() || undefined;
     this.testTraffic = options.test === true;
     this.analyticsEnabled = options.analytics !== false;
@@ -4048,6 +4412,7 @@ export class RevTurbineCustomerSdk {
     this.entitlementMerge = options.entitlementMerge;
     this.providerFailureSlotBehavior = options.providerFailureSlotBehavior ?? 'invisible';
     this.uiPathResolvers = sanitizeUiPathResolverMap(options.uiPathResolvers, 'RevTurbineInitOptions.uiPathResolvers');
+    this.checkoutSelection = typeof options.checkoutSelection === 'function' ? options.checkoutSelection : undefined;
     this.serverActions = sanitizeServerActionMap(options.serverActions);
     this.persistentStore = resolvePersistentStorage(options.persistentStorage);
     this.sessionStore = resolveSessionStorage(options.sessionStorage);
@@ -4191,12 +4556,14 @@ export class RevTurbineCustomerSdk {
    */
   private awaitPendingUser(promise: RevTurbineInitUserPromise): void {
     const token = {};
+    this.pendingUserReady = new Promise((resolve) => { this.settlePendingUser = resolve; });
     this.pendingUserToken = token;
     const isCurrent = (): boolean => this.pendingUserToken === token;
     promise.then(
       (user) => {
         if (!isCurrent()) return;
         this.pendingUserToken = undefined;
+        this.settlePendingUser?.();
         const id: unknown = isRecord(user) ? user.id : undefined; // sdk-ok: boundary-parse — a promise from plain JS can resolve to anything
         if (!hasValue(id)) {
           this.reportUserRequired('init', {
@@ -4213,6 +4580,7 @@ export class RevTurbineCustomerSdk {
       (reason: unknown) => { // sdk-ok: boundary-parse — a rejection can be any value
         if (!isCurrent()) return;
         this.pendingUserToken = undefined;
+        this.settlePendingUser?.();
         const detail = reason instanceof Error ? reason.message : String(reason);
         this.reportUserRequired('init', {
           context: 'user_promise_rejected',
@@ -4404,7 +4772,7 @@ export class RevTurbineCustomerSdk {
       // normalizeInitOptions stamps "local" on a local-only init that gave no
       // tenant; that placeholder is not the author's claim (BUG-825).
       ...(options.tenantId === LOCAL_ONLY_INIT_DEFAULTS.tenantId ? { tenantIdDefaulted: true } : {}),
-      environmentId: normalizeEnvironmentId(options.environmentId),
+      ...classifyEnvironmentId(options.environmentId),
     };
 
     if (options.configProvider) {
@@ -4413,7 +4781,7 @@ export class RevTurbineCustomerSdk {
 
     // BL-0365: a Playbook the app supplies was never exported, so it carries
     // no built-in `rt.*` definitions; synthesize them from the catalogue here.
-    const initialConfig = withLocalBuiltinSegments(configArtifactForRuntime(
+    const initialConfig = options.playbook === 'draft' ? undefined : withLocalBuiltinSegments(configArtifactForRuntime(
       resolveLocalPlaybook(options.localRuntime),
       'localRuntime.playbook',
       targetDefaults,
@@ -4433,15 +4801,17 @@ export class RevTurbineCustomerSdk {
     const runtimeMode = options.runtimeMode ?? RuntimeMode.Server;
     // The public key in a browser; on a backend, the server key when supplied
     // (hosted Node server SDK) — see resolveSdkDeliveryCredential.
-    const configToken = resolveSdkDeliveryCredential(options)?.token;
-    if (runtimeMode !== RuntimeMode.LocalOnly && configToken) {
+    const credential = resolveSdkDeliveryCredential(options);
+    if (runtimeMode !== RuntimeMode.LocalOnly && credential) {
       return new ServerLaunchedPlaybookProvider(
         this.endpoint,
         targetDefaults.tenantId,
-        configToken,
+        credential.token,
         targetDefaults,
         options.trustedManifestKeys ?? [],
         initialConfig,
+        options.playbook === 'draft',
+        credential.kind,
       );
     }
 
@@ -4452,12 +4822,16 @@ export class RevTurbineCustomerSdk {
     return undefined;
   }
 
-  private async refreshPlaybookSnapshot(): Promise<void> {
+  private async refreshPlaybookSnapshot(explicit = false): Promise<void> {
     // Concurrent callers share one attempt (BL-0177): a cold load kicks this
     // from the constructor and from every racing `getPlacementDecision`, and
     // awaiting the same in-flight promise is what lets those decisions wait for
     // the fetch instead of each firing their own.
+    if (this.disposed) return;
     if (this.playbookLoadInFlight) return this.playbookLoadInFlight;
+    // A local read must not occupy the request slot ahead of an explicit draft refresh.
+    const scope = this.configProvider?.deliveryEnvironment;
+    if (!explicit && scope?.draft && (this.configProvider?.draftInfo || scope.failure)) return;
     // ST-1416: the Playbook is delivered for a user. Without one nothing is
     // fetched (no /api/sdk/config, no CDN bootstrap) and nothing is loaded.
     if (this.identifiedUserId === undefined) return;
@@ -4466,11 +4840,21 @@ export class RevTurbineCustomerSdk {
       let previousConfig: RevTurbineConfig | undefined;
       try {
         previousConfig = this.getConfiguredPlaybook();
-        await this.configProvider?.refresh?.();
-        if (this.getConfiguredPlaybook()) this.playbookAdmissionRefused = false;
+        await this.configProvider?.refresh?.(explicit);
+        if (this.disposed) return;
+        if (this.configProvider?.deliveryEnvironment?.failure) {
+          this.events.length = 0;
+          this.playbookAdmissionRefused = true;
+        }
+        if (this.getConfiguredPlaybook()) {
+          this.playbookAdmissionRefused = false;
+          this.warnUnboundEnvironmentPrices();
+          if (!previousConfig) this.autoFetchClientContext();
+        }
         this.warnPlaybookLoadFailure(this.configProvider?.lastLoadFailure?.());
         this.rebuildSegmentPredicateFieldIndex();
         if (previousConfig !== this.getConfiguredPlaybook()) {
+          if (this.configProvider?.deliveryEnvironment) this.decisionCache.clear();
           this.invalidateEffectiveContext();
           this.recalculateDerivedUsageTraits();
           // BL-0417: a Playbook that authors `trials` placements turns the
@@ -4498,6 +4882,87 @@ export class RevTurbineCustomerSdk {
       this.playbookLoadAttempted = true;
       this.notifyPlaybookSettled();
     }
+  }
+
+  /**
+   * Return a typed refusal for an exact selected unbound sandbox price.
+   * Undefined is not proof of checkout availability: it also covers an absent
+   * or ambiguous selection, which leaves the application free to choose.
+   * @public
+   */
+  getCheckoutUnavailableReason(selection?: RevTurbineCheckoutSelection): RevTurbineCheckoutUnavailableError | undefined {
+    return selectedCheckoutUnavailable(this.getConfiguredPlaybook(), selection);
+  }
+
+  /**
+   * Dispatch a CTA through this SDK's actual selection callback and catalog.
+   * A definite unbound selection calls fallback with the typed reason before
+   * any registered resolver, including init resolvers and server actions.
+   * The boolean result retains dispatchCtaClick's handled/fallback contract.
+   * @public
+   */
+  dispatchCtaClick(
+    uiPath: PlacementUiPath,
+    context: CtaResolverContext,
+    resolvers: CtaResolverRegistry = getDefaultCtaResolverRegistry(),
+    fallback?: CtaFallback,
+  ): boolean {
+    return dispatchPlacementCta(uiPath, context, resolvers, fallback, (path, cta) => {
+      let selection: RevTurbineCheckoutSelection | undefined;
+      try {
+        selection = this.checkoutSelection?.(path, cta);
+      } catch {
+        if (!this.checkoutSelectionWarningIssued) {
+          this.checkoutSelectionWarningIssued = true;
+          warnInDevelopmentBuild('[RevTurbine] checkoutSelection failed; no variation was inferred.');
+        }
+      }
+      return this.getCheckoutUnavailableReason(selection);
+    });
+  }
+
+  private warnUnboundEnvironmentPrices(): void {
+    if (!isDevelopmentBuild()) return;
+    const playbook = this.getConfiguredPlaybook();
+    if (!playbook) return;
+    const delivery = this.configProvider?.deliveryEnvironment;
+    const environment = delivery ? delivery.admitted : playbook.environment_id;
+    if (!environment || environment === 'production') return;
+    warnUnboundPrices(playbook, environment, this.unboundPriceWarnings);
+  }
+
+  /**
+   * Await the first eligible connected environment admission. Scope refusals
+   * reject with {@link RevTurbineEnvironmentError}; ordinary unavailable reads
+   * retain the SDK's fail-soft policy. Pending user identity is respected.
+   * This is separate from the never-rejecting {@link whenPlaybookSettled}.
+   */
+  async whenEnvironmentAdmitted(): Promise<void> {
+    if (!this.configProvider?.deliveryEnvironment) return;
+    if (this.pendingUserToken) await this.pendingUserReady;
+    if (this.disposed) return;
+    await this.refreshPlaybookSnapshot();
+    if (this.disposed) return;
+    const failure = this.configProvider.deliveryEnvironment.failure;
+    if (failure) throw failure;
+  }
+
+  /** Return the active draft-requested source and its exact content digest. */
+  getPlaybookDeliveryInfo(): RevTurbinePlaybookDeliveryInfo | undefined {
+    const info = this.configProvider?.draftInfo;
+    return !this.disposed && info ? { ...info, source: { ...info.source } } : undefined;
+  }
+
+  /** Current connected admission failure, for the provider's existing settled subscription. @internal */
+  getPlaybookAdmissionError(): RevTurbineEnvironmentError | undefined {
+    return this.configProvider?.deliveryEnvironment?.failure;
+  }
+
+  /** Request current content again. A failed draft refresh withdraws the previous Playbook. */
+  async refreshPlaybook(): Promise<void> {
+    await this.refreshPlaybookSnapshot(true);
+    const error = this.configProvider?.deliveryEnvironment?.failure;
+    if (error) throw error;
   }
 
   /**
@@ -5263,6 +5728,7 @@ export class RevTurbineCustomerSdk {
       // (version as a number), hex-encoded. JSON-array encoding keeps the
       // tuple unambiguous regardless of the characters ids contain, so
       // re-resolution of the same subject collapses in storage.
+      const playbookReference = this.capturePlaybookReference();
       const assignmentId = await sha256Hex(new TextEncoder().encode(JSON.stringify([
         // The real tenant (a decision runs on a loaded Playbook, which names
         // it); the namespace only as a never-expected fallback.
@@ -5272,6 +5738,8 @@ export class RevTurbineCustomerSdk {
         assignmentUnit,
         subjectId,
       ])));
+      const options = { immediate: false };
+      if (playbookReference) this.assignmentReferences.set(options, playbookReference);
       await this.emitPlatformEvent('experiment_assigned', {
         schema_version: 1,
         assignment_id: assignmentId,
@@ -5287,7 +5755,7 @@ export class RevTurbineCustomerSdk {
         ...(selection.providerRevision !== undefined
           ? { provider_revision: String(selection.providerRevision) }
           : {}),
-      }, { immediate: false });
+      }, options);
     } catch {
       // Telemetry must never break the calling app.
     }
@@ -5717,6 +6185,10 @@ export class RevTurbineCustomerSdk {
   }
 
   private decisionCacheStorageKey(): string | undefined {
+    // Old persisted answers have no endpoint/credential/environment binding.
+    // Connected answers therefore stay in this provider instance's memory;
+    // legacy keys remain untouched for local-only/custom-provider callers.
+    if (this.configProvider?.deliveryEnvironment) return undefined;
     return this.userScopedStorageKey(DECISION_CACHE_STORAGE_PREFIX);
   }
 
@@ -5748,6 +6220,7 @@ export class RevTurbineCustomerSdk {
     // whichever one happened to be indexed first.
     this.outputPlacementIndex.delete(outputId);
     this.outputPlacementIndex.set(outputId, {
+      playbookReference: this.capturePlaybookReference(),
       placementId: decision.placementId,
       category: decision.output?.category,
       treatmentId: decision.output?.rule_id,
@@ -7536,7 +8009,21 @@ export class RevTurbineCustomerSdk {
     });
   }
 
-  private toEventEnvelope(type: string, properties: SdkEventProperties): RevTurbineEventEnvelope {
+  private capturePlaybookReference(): CapturedReference | undefined {
+    const info = this.getPlaybookDeliveryInfo();
+    if (!info) return undefined;
+    if (info.source.kind === 'draft') {
+      return { playbook_version: null, playbook_provenance: {
+        kind: 'draft', draft_id: info.source.draft_id, content_sha256: info.sha256,
+      } };
+    }
+    return { playbook_version: info.versionId };
+  }
+
+  private toEventEnvelope(type: string, properties: SdkEventProperties, reference?: CapturedReference): CapturedEnvelope {
+    const evaluated = type === 'placement_interaction' && typeof properties.payload_id === 'string'
+      ? this.outputPlacementIndex.get(properties.payload_id)?.playbookReference : undefined;
+    const captured = reference ?? evaluated ?? this.capturePlaybookReference();
     const resolvedPage = {
       ...(this.policy.inferPage ? inferPageContext() : {}),
       ...this.pageContext,
@@ -7571,6 +8058,7 @@ export class RevTurbineCustomerSdk {
       : withAssignments;
 
     return {
+      ...(captured ? { [capturedPlaybook]: captured } : {}),
       // Empty until a key-only integration's Playbook loads (BL-0335); the
       // wire row omits it then and the control plane stamps the key's tenant.
       tenant_id: this.tenantId ?? '',
@@ -7944,8 +8432,20 @@ export class RevTurbineCustomerSdk {
   }
 // @revturbine-graph source:revturbine-sdk-internal:web-sdk/customer-side.ts#sendEvents
 
-  private async sendEvents(events: RevTurbineEventEnvelope[]): Promise<void> {
-    if (events.length === 0) return;
+  private async sendEvents(events: CapturedEnvelope[]): Promise<void> {
+    if (events.length === 0 || this.disposed) return;
+    const admission = this.configProvider?.deliveryEnvironment;
+    if (admission && (!admission.admitted || admission.failure)) {
+      if (admission.failure) {
+        this.telemetryCounters.dropped += events.length;
+      } else {
+        // Use the existing bounded queue; no guessed production events escape.
+        const space = Math.max(0, this.maxBatchSize - this.events.length);
+        this.events.push(...events.slice(0, space));
+        this.telemetryCounters.dropped += Math.max(0, events.length - space);
+      }
+      return;
+    }
 
     // Consent safety net (plan 144 TASK-8 / AC-3): `capture` already gates
     // the common path, but a direct-send path (e.g. a placement validation
@@ -8075,7 +8575,8 @@ export class RevTurbineCustomerSdk {
         // config that produced the experience. Values left null when absent.
         ...liftProvenanceFields(event.properties),
         origin: classifyEventOrigin(event.type),
-        playbook_version:
+        ...(event[capturedPlaybook]?.playbook_provenance ? { playbook_provenance: event[capturedPlaybook].playbook_provenance } : {}),
+        playbook_version: event[capturedPlaybook] ? event[capturedPlaybook].playbook_version :
           interactionLift.playbook_version
           ?? (typeof playbookVersion === 'string' && playbookVersion.length > 0 ? playbookVersion : null),
         // Sortable, unique id minted here at the wire boundary (plan 144
@@ -8115,9 +8616,16 @@ export class RevTurbineCustomerSdk {
     // collapses into a single `events_clickstream` row via the storage-layer
     // ReplacingMergeTree instead of manufacturing a duplicate (AC-23). Delivery
     // never throws — a failed send can't crash the app or block a mirror.
-    const url = this.endpointFor('ingestEvents', INGEST_GATEWAY_PATH);
+    let url: string;
+    try {
+      url = credentialDestination(this.endpointFor('ingestEvents', INGEST_GATEWAY_PATH));
+    } catch {
+      this.telemetryCounters.failed += trackEvents.length;
+      return;
+    }
     const init: RequestInit = {
       method: 'POST',
+      redirect: 'error',
       headers: {
         'content-type': 'application/json',
         authorization: `Bearer ${this.ingestBearer}`,
@@ -8128,7 +8636,12 @@ export class RevTurbineCustomerSdk {
       // complete after the document starts tearing down (plan 95 TASK-6).
       keepalive: true,
     };
-    const outcome = await deliverWithRetry(() => fetch(url, init));
+    const outcome = await deliverWithRetry(() => {
+      if (this.disposed || this.configProvider?.deliveryEnvironment?.failure) {
+        return Promise.reject(new Error('SDK event delivery was cancelled'));
+      }
+      return fetch(url, init);
+    });
     // Diagnostic tallies (plan 144 TASK-8) — one per delivered/failed row.
     if (outcome.delivered) this.telemetryCounters.sent += trackEvents.length;
     else this.telemetryCounters.failed += trackEvents.length;
@@ -8249,7 +8762,7 @@ export class RevTurbineCustomerSdk {
         });
       }
     }
-    await this.captureRaw(eventName, payload as SdkEventProperties, options);
+    await this.captureRaw(eventName, payload as SdkEventProperties, options, options && this.assignmentReferences.get(options));
   }
 
   /**
@@ -8265,7 +8778,7 @@ export class RevTurbineCustomerSdk {
     }
   }
 
-  private async captureRaw(eventName: string, properties: SdkEventProperties, options?: RevTurbineEventOptions): Promise<void> {
+  private async captureRaw(eventName: string, properties: SdkEventProperties, options?: RevTurbineEventOptions, reference?: CapturedReference): Promise<void> {
     // Consent gate (plan 144 TASK-8 / REQ-11, AC-3): `denied` / `pending`
     // prevent event CREATION — no envelope is built, buffered, or delivered to
     // any destination. Checked live, so a `setTelemetryConsent('granted')`
@@ -8282,8 +8795,13 @@ export class RevTurbineCustomerSdk {
       return;
     }
 
+    if (this.configProvider?.deliveryEnvironment?.draft && !this.getPlaybookDeliveryInfo()) {
+      this.telemetryCounters.dropped += 1;
+      return;
+    }
+
     const normalizedEventType = normalizeEventType(eventName);
-    const primaryEnvelope = this.toEventEnvelope(normalizedEventType, properties);
+    const primaryEnvelope = this.toEventEnvelope(normalizedEventType, properties, reference);
 
     const issues = [
       ...this.collectPageContextIssues(),
@@ -8403,6 +8921,14 @@ export class RevTurbineCustomerSdk {
    * instance (e.g. SPA unmount) to avoid a dangling interval/listeners.
    */
   dispose(): void {
+    if (this.disposed) return;
+    const admission = this.configProvider?.deliveryEnvironment;
+    if (!admission || admission.admitted && !admission.failure) void this.flushEvents();
+    this.disposed = true;
+    this.configProvider?.dispose?.();
+    this.clientContextGeneration += 1;
+    this.settlePendingUser?.();
+    this.events.length = 0;
     // A user promise still pending must apply nothing to a disposed SDK.
     this.pendingUserToken = undefined;
     this.unbridgeUiPathCtaResolvers();
@@ -8419,7 +8945,6 @@ export class RevTurbineCustomerSdk {
         // Listener removal is best-effort.
       }
     }
-    void this.flushEvents();
   }
 
   /**
@@ -8686,7 +9211,7 @@ export class RevTurbineCustomerSdk {
     // the browser's registered placement IDs.
 
     // Pre-populate entitlements
-    if (payload.entitlements) {
+    if (payload.entitlements && !this.configProvider?.deliveryEnvironment) {
       for (const [handle, result] of Object.entries(payload.entitlements)) {
         this.localEntitlementsByHandle.set(handle, {
           status: result.status,
@@ -9147,6 +9672,8 @@ export class RevTurbineCustomerSdk {
   }
 
   private readDecisionCache(key: string): RevTurbinePlacementDecision | null {
+    const admission = this.configProvider?.deliveryEnvironment;
+    if (admission && (!admission.admitted || admission.failure || this.disposed)) return null;
     if (this.playbookAdmissionRefused || this.configProvider?.hasUnreadablePayload?.()) return null;
     const cached = this.decisionCache.get(key);
     if (!cached) return null;
@@ -9381,7 +9908,8 @@ export class RevTurbineCustomerSdk {
       }
 
       const localDecision = this.localDecisionsByPlacementId.get(input.placementId);
-      if (localDecision && !this.playbookAdmissionRefused && !this.configProvider?.hasUnreadablePayload?.()) {
+      if (localDecision && !this.configProvider?.deliveryEnvironment
+        && !this.playbookAdmissionRefused && !this.configProvider?.hasUnreadablePayload?.()) {
         const resolved = { ...localDecision, decisionSource: 'fallback' as const };
         const interacting = this.gateDecisionByInteraction(resolved, input);
         if (resolved.visible && !interacting.visible) return interacting;
@@ -9644,7 +10172,7 @@ export class RevTurbineCustomerSdk {
     const handle = metadata?.entitlement_handle;
     const entitlementHandle = typeof handle === 'string' && handle.length > 0 ? handle : undefined;
     const gated = entitlementHandle !== undefined || metadata?.surface_slot_category === 'gated';
-    const playbookVersion = this.getConfiguredPlaybook()?.playbook_version_id;
+    const playbookVersion = this.getPlaybookDeliveryInfo()?.source.kind === 'draft' ? undefined : this.getConfiguredPlaybook()?.playbook_version_id;
     return {
       ...(gated ? { trigger_source: 'gate' as const } : {}),
       ...(entitlementHandle ? { entitlement_handle: entitlementHandle } : {}),
@@ -10133,10 +10661,7 @@ export class RevTurbineCustomerSdk {
 
     console.warn(
       `[RevTurbine] ${verb}() dropped server-assigned user-context key(s): ${dropped.join(', ')}. ` +
-        'These are written only by your backend (server-key user-context upsert) or by ' +
-        "RevTurbine's server-side enrichment, never from the browser; the SDK receives " +
-        'their resolved built-in dimension values from the client-context fetch ' +
-        '(a clientSession minter backed by your server).',
+        'Omit these fields from the user context supplied by your app.',
     );
     // Key NAMES only — never their values, which are customer data.
     this.emitSdkWarning(`${verb} received server-assigned user-context key(s)`, {
@@ -10283,7 +10808,8 @@ export class RevTurbineCustomerSdk {
     if (derived) return derived;
 
     const existing = this.localEntitlementsByHandle.get(handle);
-    if (existing && !this.playbookAdmissionRefused && !this.configProvider?.hasUnreadablePayload?.()) return existing;
+    if (existing && !this.configProvider?.deliveryEnvironment
+      && !this.playbookAdmissionRefused && !this.configProvider?.hasUnreadablePayload?.()) return existing;
 
     // No config YET. Before failing closed, wait out an in-flight load
     // (BL-0179 — the entitlement half of BL-0177). A gate that mounts on a cold
@@ -10446,7 +10972,7 @@ export class RevTurbineCustomerSdk {
   }
 
   /**
-   * Build the full persistence-ready {@link UserContext} from the current
+   * Build the app-visible {@link RevTurbineHeldUserContext} from the current
    * SDK state. Includes `tenant_id` and `user_id` required for API storage.
    *
    * Also projects the decision-driving fields — `plan_handle`,
@@ -10620,6 +11146,14 @@ export class RevTurbineCustomerSdk {
    * @param clientToken the `rt_client_` token; when omitted, reuses the last one.
    */
   async fetchClientContext(clientToken?: string): Promise<void> {
+    const admission = this.configProvider?.deliveryEnvironment;
+    if (this.disposed || admission && (!admission.admitted || admission.failure)) return;
+    const requestedUser = this.identifiedUserId;
+    const admittedEnvironment = admission?.admitted;
+    const generation = this.clientContextGeneration;
+    const isCurrent = (): boolean => !this.disposed
+      && this.identifiedUserId === requestedUser && this.clientContextGeneration === generation
+      && (!admission || !admission.failure && admission.admitted === admittedEnvironment);
     // ST-1416: a client-session token is minted for a user; without one there
     // is nothing to mint or fetch.
     if (this.identifiedUserId === undefined) return;
@@ -10629,17 +11163,30 @@ export class RevTurbineCustomerSdk {
     // Plan 191 REQ-5: with a minter configured the SDK sources its own token,
     // so the app never has to hold (or refresh) one.
     if (!this.clientContextToken) {
-      this.clientContextToken = await this.mintClientSessionToken();
+      const minted = await this.mintClientSessionToken();
+      if (!isCurrent()) return;
+      this.clientContextToken = minted;
     }
     const token = this.clientContextToken;
-    if (!token) return;
+    if (!token || !isCurrent()) return;
 
     try {
-      const response = await fetch(this.endpointFor('clientContext', '/api/sdk/client-context'), {
+      const destination = credentialDestination(this.endpointFor('clientContext', '/api/sdk/client-context'));
+      const response = await fetch(admission ? admission.selector(destination) : destination, {
+        redirect: 'error',
         method: 'GET',
         headers: { authorization: `Bearer ${token}` },
       });
+      if (!isCurrent()) return;
       if (!response.ok) {
+        const scopeCode = await environmentResponseCode(response);
+        if (scopeCode) {
+          if (isCurrent() && !this.contextScopeWarnings.has(scopeCode)) {
+            this.contextScopeWarnings.add(scopeCode);
+            warnInDevelopmentBuild(`[RevTurbine] Optional client context is unavailable (${scopeCode}); the admitted Playbook remains active.`);
+          }
+          return;
+        }
         if (response.status === 401) {
           // Expired or revoked (these tokens live ~10 minutes). Re-mint ONCE
           // and retry, so a long-lived session keeps enriching without the
@@ -10648,7 +11195,7 @@ export class RevTurbineCustomerSdk {
           this.clientContextToken = undefined;
           if (this.clientSessionProvider && !this.retriedClientContextAfterMint) {
             const fresh = await this.mintClientSessionToken();
-            if (fresh) {
+            if (fresh && isCurrent()) {
               this.retriedClientContextAfterMint = true;
               try {
                 await this.fetchClientContext(fresh);
@@ -10661,6 +11208,10 @@ export class RevTurbineCustomerSdk {
         return;
       }
       const data = (await response.json()) as ClientSafeContextResponse; // sdk-ok: boundary-parse — client-context response
+      if (!isCurrent()) return;
+      if (admission?.scoped && (!isRecord(data) || data.environment_id !== admission.admitted)) return;
+      if (admission && isRecord(data) && 'environment_id' in data
+        && data.environment_id !== admission.admitted) return;
       const patch = this.dropStalePostConversionPlan(this.mapClientSafeContext(data));
       if (Object.keys(patch).length === 0) return;
 
@@ -10767,9 +11318,10 @@ export class RevTurbineCustomerSdk {
    * token is discarded once it lands and a fresh one is minted.
    */
   private remintClientContextForSwitch(): void {
+    this.clientContextGeneration += 1;
+    this.clientContextToken = undefined;
     if (!this.clientSessionProvider) return;
     const pending = this.clientContextFetchInFlight;
-    this.clientContextToken = undefined;
     if (!pending) {
       this.autoFetchClientContext();
       return;
@@ -11107,7 +11659,7 @@ export class RevTurbineCustomerSdk {
       ...(playbook?.reverse_trial_rules !== undefined
         ? { reverseTrialRules: playbook.reverse_trial_rules }
         : {}),
-      instances,
+      instances: instances.map(projectSdkTrialInstance),
       nowIso,
       usageBalances: this.usageBalances,
       ...(options?.basePlanHandle !== undefined ? { basePlanHandle: options.basePlanHandle } : {}),
@@ -11807,6 +12359,7 @@ export class RevTurbineCustomerSdk {
     }
     // An explicit identity wins over a user promise still pending.
     this.pendingUserToken = undefined;
+    this.settlePendingUser?.();
     warnOnEmailShapedIdentity('user id', userId);
     // BL-0131 (D-19): `account_id` is the OTHER identity key, and the one the
     // account-map joins are built from, so an email there is at least as
@@ -11959,6 +12512,7 @@ export class RevTurbineCustomerSdk {
     // The client-session token was minted for the signed-out user; the next
     // identify mints a fresh one.
     this.clientContextToken = undefined;
+    this.clientContextGeneration += 1;
     this.recalculateDerivedUsageTraits();
     this.markSegmentsDirtyFromContextChange(previousContext, this.userContext);
     this.decisionCache.clear();

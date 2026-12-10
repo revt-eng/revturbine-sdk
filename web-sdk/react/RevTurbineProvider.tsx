@@ -126,6 +126,8 @@ export type RevTurbineProviderProps<
    * excess-property check stops applying.
    */
   options: TOptions & ExactInitOptions<TOptions> & { user: Exact<RevTurbineInitUser, TUser> | RevTurbineInitUserPromise };
+  /** Report an initialization failure once for this provider generation. Children remain mounted. */
+  onError?: (error: Error) => void;
   /** Placements to bootstrap (preload decisions) on mount. */
   bootstrapPlacements?: BootstrapPlacementInput[];
   /**
@@ -203,6 +205,7 @@ export function RevTurbineProvider<
   TOptions extends RevTurbineInitInputOptions = RevTurbineInitInputOptions,
 >({
   options,
+  onError,
   bootstrapPlacements,
   domCapture,
   colorScheme = 'system',
@@ -212,6 +215,8 @@ export function RevTurbineProvider<
   const [sdk, setSdk] = useState<RevTurbineCustomerSdk | null>(null);
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState('');
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
   const [initStatus, setInitStatus] = useState<RevTurbineInitStatus>(INIT_STATUS_OK);
   const [theme, setTheme] = useState<RevTurbineTheme>(DEFAULT_THEME);
   // The branding tokens as resolved at init, kept so a scheme change can
@@ -310,6 +315,7 @@ export function RevTurbineProvider<
     // later render tears this effect down. Effect cleanups run
     // synchronously, so this cannot race the assignment inside `initialize`.
     let instanceToDispose: ReturnType<typeof initRevTurbine> | undefined;
+    let stopObservingDraft: (() => void) | undefined;
 
     async function initialize() {
       // Declared outside the try so the catch can report through it (plan 182
@@ -357,6 +363,10 @@ export function RevTurbineProvider<
           const { id, ...context } = user as { id: string } & ProviderIdentifyInput;
           nextSdk.identify(id, identifyContextOf(context));
         }
+
+        phase = 'environment';
+        await nextSdk.whenEnvironmentAdmitted();
+        if (!mounted) return;
 
         // Theme — the branding ladder is the BASE, always resolved without a
         // network call.
@@ -461,14 +471,32 @@ export function RevTurbineProvider<
         }
 
         if (!mounted) return;
+        if (options.playbook === 'draft') {
+          const initialized = nextSdk;
+          let lastError: Error | undefined;
+          stopObservingDraft = initialized.onPlaybookSettled(() => {
+            if (!mounted) return;
+            const error = initialized.getPlaybookAdmissionError();
+            if (error === lastError) return;
+            lastError = error;
+            setInitStatus(error ? initStatusForError('environment', error) : INIT_STATUS_OK);
+            setError(error?.message ?? '');
+            setIsReady(!error);
+            if (error) {
+              try { onErrorRef.current?.(error); } catch { /* Keep the provider available for recovery. */ }
+            }
+          });
+        }
         setSdk(nextSdk);
         setInitStatus(INIT_STATUS_OK);
         setIsReady(true);
       } catch (error) {
+        nextSdk?.dispose();
         if (!mounted) return;
+        try { onErrorRef.current?.(error instanceof Error ? error : new Error(String(error))); } catch { /* Host callbacks cannot break failure cleanup. */ }
         // Plan 174 TASK-4 (F-69b): propagate the cause — the constant string
         // alone hid the real failure from useRevTurbine().error.
-        console.error('[RevTurbine] SDK provider initialization failed:', error);
+        console.error('[RevTurbine] SDK provider initialization failed:', options.playbook === 'draft' && error instanceof Error ? error.message : error);
         const cause = error instanceof Error ? error.message : String(error);
         // Anonymous "the SDK itself failed" beacon (plan 182 TASK-5). Undefined
         // only when the synchronous constructor threw — a malformed-options
@@ -493,6 +521,7 @@ export function RevTurbineProvider<
 
     return () => {
       mounted = false;
+      stopObservingDraft?.();
       // BL-0375: this effect's cleanup previously only flipped `mounted`,
       // leaving the SDK instance this run created (its flush interval,
       // page-unload listeners, and any buffered telemetry) running forever

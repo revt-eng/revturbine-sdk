@@ -10,7 +10,7 @@ import type {
 } from '../customer-side';
 import { usePlacement, type UsePlacementResult } from '../react/usePlacement';
 import { PlacementRenderer } from '../placements/PlacementRenderer';
-import type { PersonalizationContext, PlacementUiPath } from '../placements/types';
+import type { PersonalizationContext, CtaFallback } from '../placements/types';
 import type { PlacementTypeRegistry } from '../placements/registry';
 import { usePlacementPersonalization } from './usePlacementPersonalization';
 
@@ -37,7 +37,7 @@ export type UseSurfaceSlotOptions = {
   /** Rendered when the placement renderer cannot show an eligible surface. */
   fallback?: React.ReactNode;
   /** Callback when CTA is clicked. Receives the parsed ui_path. */
-  onCtaClick?: (uiPath: PlacementUiPath) => void;
+  onCtaClick?: CtaFallback;
   /**
    * Called after the user dismisses the placement (plan 233 TASK-9).
    *
@@ -134,10 +134,11 @@ export function useSurfaceSlot(options: UseSurfaceSlotOptions): UseSurfaceSlotRe
     }
   }, [result.ctaClick, result.decision]);
 
-  const handleCtaClick = useCallback(
-    (uiPath: PlacementUiPath) => {
+  const handleCtaClick = useCallback<CtaFallback>(
+    (uiPath, unavailable) => {
       if (!result.decision?.output?.ctas) void result.ctaClick(uiPath.type);
-      onCtaClick?.(uiPath);
+      if (unavailable) onCtaClick?.(uiPath, unavailable);
+      else onCtaClick?.(uiPath);
     },
     [result.ctaClick, result.decision, onCtaClick],
   );

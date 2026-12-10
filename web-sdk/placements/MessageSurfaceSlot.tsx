@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import type { PersonalizationContext, PlacementUiPath } from './types';
+import type { PersonalizationContext, CtaFallback } from './types';
 import type { PlacementTypeRegistry } from './registry';
 import type {
   RevTurbineContextMode,
@@ -58,7 +58,7 @@ export type MessageSurfaceSlotProps = {
   traits?: Record<string, string | number | boolean>;
   personalization?: PersonalizationContext;
   registry?: PlacementTypeRegistry;
-  onCtaClick?: (uiPath: PlacementUiPath) => void;
+  onCtaClick?: CtaFallback;
   /** Callback when a message placement is presented. */
   onPresented?: (placement: PlacementOutput) => void;
   /** Callback when the message is dismissed. */

@@ -622,6 +622,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/webhooks/stripe/sandbox/{endpointId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive an endpoint-bound Stripe sandbox snapshot
+         * @description The endpoint selects one saved non-production generation before its signing secret verifies the raw UTF-8 body. The body is bounded to 1 MiB and a ten-second read timeout. Only Stripe snapshot events at the supported API version are accepted. The signed event account/context and test mode must match the saved source. A pending generation accepts only the independently armed product.updated verification event and writes no billing receipt or queue message. Active billing requires separately enabled source authority. An acknowledged verification replay remains fenced after activation. Every response has an empty body; no credential, provider or driver diagnostic is returned.
+         */
+        post: operations["post_webhooks_stripe_sandbox_endpointId"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -766,9 +786,15 @@ export interface components {
             playbook_version?: components["schemas"]["Anon_4fc4bfa2adad_11"];
             decision_id?: components["schemas"]["Anon_4fc4bfa2adad_12"];
             test?: components["schemas"]["Anon_fb9ddeea992e_2"];
+            playbook_provenance?: components["schemas"]["Anon_30c131f53652"];
         };
         /** @enum {string} */
         EventOrigin: "explicit" | "automatic" | "derived" | "raw";
+        DraftEventProvenance: {
+            kind: components["schemas"]["Anon_ddbe08341a84"];
+            draft_id: components["schemas"]["Anon_9ac136edb99a_9"];
+            content_sha256: components["schemas"]["Anon_89e74b579cb7"];
+        };
         SdkMetaIngestBatch: {
             events: components["schemas"]["Anon_96967a4faf8d"];
         };
@@ -1178,12 +1204,17 @@ export interface components {
         Anon_f090cb615c84_24: string | null;
         Anon_fb9ddeea992e_2: components["schemas"]["Anon_7cb541e84f22_33"];
         Anon_7cb541e84f22_33: boolean;
+        Anon_30c131f53652: components["schemas"]["DraftEventProvenance"];
+        /** @constant */
+        Anon_ddbe08341a84: "draft";
+        Anon_9ac136edb99a_9: string;
+        Anon_89e74b579cb7: string;
         Anon_96967a4faf8d: components["schemas"]["SdkMetaEvent"][];
         Anon_53b83ce9a609: components["schemas"]["SdkMetaEventType"];
         /** Format: date-time */
         Anon_3c179513a5d9_4: string;
-        Anon_4e04ec5cc4e6_4: components["schemas"]["Anon_9ac136edb99a_9"];
-        Anon_9ac136edb99a_9: string;
+        Anon_4e04ec5cc4e6_4: components["schemas"]["Anon_9ac136edb99a_10"];
+        Anon_9ac136edb99a_10: string;
         Anon_e17de468dbc9: components["schemas"]["Anon_520c691f88f7_3"];
         Anon_520c691f88f7_3: string;
         Anon_e17de468dbc9_1: components["schemas"]["Anon_520c691f88f7_4"];
@@ -1627,6 +1658,23 @@ export interface components {
         };
         /** @enum {string} */
         SurfaceSlotStatus: "live" | "idle";
+        ValidationFinding: {
+            code: components["schemas"]["Anon_00404e686415_65"];
+            severity: components["schemas"]["Anon_6c3af7f05e79"];
+            targetRef: components["schemas"]["TargetRef"];
+            message: components["schemas"]["Anon_00404e686415_71"];
+            specRef?: components["schemas"]["Anon_00404e686415_72"];
+            detail?: components["schemas"]["Anon_00404e686415_73"];
+            spotlight?: components["schemas"]["Anon_7cb541e84f22_105"];
+        };
+        TargetRef: {
+            object_type?: components["schemas"]["Anon_00404e686415_66"];
+            object_id?: components["schemas"]["Anon_00404e686415_67"];
+            field?: components["schemas"]["Anon_00404e686415_68"];
+            studio?: components["schemas"]["Anon_00404e686415_69"];
+            href?: components["schemas"]["Anon_00404e686415_70"];
+            path?: components["schemas"]["Anon_8dcb03fce87a"];
+        };
         null: {
             accepted: components["schemas"]["Anon_274ba4ca49d5_28"];
         };
@@ -1659,8 +1707,8 @@ export interface components {
         /** @default null */
         Anon_11c9ad639448_1: components["schemas"]["Anon_b0c21ae8f968_28"];
         /** @default production */
-        Anon_51cbbf69cb41_1: components["schemas"]["Anon_9ac136edb99a_11"];
-        Anon_9ac136edb99a_11: string;
+        Anon_51cbbf69cb41_1: components["schemas"]["Anon_9ac136edb99a_12"];
+        Anon_9ac136edb99a_12: string;
         Anon_0eb2e3b6e08c_6: string;
         Anon_ed3fcc71dea7: {
             error: string;
@@ -1668,14 +1716,14 @@ export interface components {
             request_id: string;
         };
         /** @default null */
-        Anon_7f83d3357e9c_1: components["schemas"]["Anon_f090cb615c84_29"];
-        Anon_f090cb615c84_29: string | null;
+        Anon_7f83d3357e9c_1: components["schemas"]["Anon_f090cb615c84_32"];
+        Anon_f090cb615c84_32: string | null;
         /** @default true */
-        Anon_d295959bf4db_2: components["schemas"]["Anon_7cb541e84f22_72"];
-        Anon_7cb541e84f22_72: boolean;
+        Anon_d295959bf4db_2: components["schemas"]["Anon_7cb541e84f22_74"];
+        Anon_7cb541e84f22_74: boolean;
         /** @default false */
-        Anon_4dc549443053_1: components["schemas"]["Anon_7cb541e84f22_73"];
-        Anon_7cb541e84f22_73: boolean;
+        Anon_4dc549443053_1: components["schemas"]["Anon_7cb541e84f22_75"];
+        Anon_7cb541e84f22_75: boolean;
         /** @default null */
         Anon_e4ee8e45dcea_1: components["schemas"]["Anon_b0c21ae8f968_29"];
         Anon_b0c21ae8f968_29: string | null;
@@ -1690,8 +1738,8 @@ export interface components {
         Anon_52ba84a4bbf3_3: string;
         Anon_af12d548dbee_21: components["schemas"]["Anon_0eb2e3b6e08c_6"];
         /** @default 0 */
-        Anon_2aa59aec1f23_3: components["schemas"]["Anon_97cc9ecfdea9_36"];
-        Anon_97cc9ecfdea9_36: number;
+        Anon_2aa59aec1f23_3: components["schemas"]["Anon_97cc9ecfdea9_37"];
+        Anon_97cc9ecfdea9_37: number;
         /** @default 0 */
         Anon_f95d5b2e4f52_5: components["schemas"]["Anon_278eaeabce08_6"];
         Anon_278eaeabce08_6: number;
@@ -1704,16 +1752,16 @@ export interface components {
         /** @enum {string} */
         Anon_129e203b1449_2: "monthly" | "annual" | "one_time" | "custom";
         /** @default null */
-        Anon_f7fb9744a6e4_10: components["schemas"]["Anon_f090cb615c84_30"];
-        Anon_f090cb615c84_30: string | null;
+        Anon_f7fb9744a6e4_10: components["schemas"]["Anon_f090cb615c84_33"];
+        Anon_f090cb615c84_33: string | null;
         Anon_7ab7b70b014d_3: number;
         Anon_1788a9a8a0b9: components["schemas"]["CurrencyOutput"];
         Anon_063c0cce3710_2: string;
         Anon_1b09b93e2f83_3: components["schemas"]["PricingModel"];
         /** @default public */
         Anon_a5e31586a542_5: components["schemas"]["PlanVisibility"];
-        Anon_96f9066c2fdc_36: components["schemas"]["Anon_00404e686415_40"];
-        Anon_00404e686415_40: string;
+        Anon_96f9066c2fdc_36: components["schemas"]["Anon_00404e686415_41"];
+        Anon_00404e686415_41: string;
         /** @default static */
         Anon_b5714cb1e73b_1: components["schemas"]["PriceSource"];
         Anon_fb248bf5a9f7_13: string;
@@ -1731,15 +1779,15 @@ export interface components {
         /** @enum {string} */
         Anon_129e203b1449_3: "monthly" | "annual" | "one_time" | "custom";
         /** @default null */
-        Anon_f7fb9744a6e4_11: components["schemas"]["Anon_f090cb615c84_31"];
-        Anon_f090cb615c84_31: string | null;
+        Anon_f7fb9744a6e4_11: components["schemas"]["Anon_f090cb615c84_34"];
+        Anon_f090cb615c84_34: string | null;
         Anon_7ab7b70b014d_4: number;
         Anon_1788a9a8a0b9_1: components["schemas"]["CurrencyOutput"];
         Anon_1b09b93e2f83_4: components["schemas"]["PricingModel"];
         /** @default public */
         Anon_a5e31586a542_7: components["schemas"]["PlanVisibility"];
-        Anon_96f9066c2fdc_37: components["schemas"]["Anon_00404e686415_41"];
-        Anon_00404e686415_41: string;
+        Anon_96f9066c2fdc_37: components["schemas"]["Anon_00404e686415_42"];
+        Anon_00404e686415_42: string;
         /** @default static */
         Anon_43943d0e9ae5_1: components["schemas"]["Anon_4fc7f7e3b3e6_1"];
         /** @enum {string} */
@@ -1753,11 +1801,11 @@ export interface components {
         Anon_1788a9a8a0b9_2: components["schemas"]["CurrencyOutput"];
         Anon_1b09b93e2f83_5: components["schemas"]["PricingModel"];
         /** @default null */
-        Anon_f7fb9744a6e4_12: components["schemas"]["Anon_f090cb615c84_32"];
-        Anon_f090cb615c84_32: string | null;
+        Anon_f7fb9744a6e4_12: components["schemas"]["Anon_f090cb615c84_35"];
+        Anon_f090cb615c84_35: string | null;
         /** @default false */
-        Anon_062d958a93c4_7: components["schemas"]["Anon_7cb541e84f22_74"];
-        Anon_7cb541e84f22_74: boolean;
+        Anon_062d958a93c4_7: components["schemas"]["Anon_7cb541e84f22_76"];
+        Anon_7cb541e84f22_76: boolean;
         Anon_711dc9708535_7: components["schemas"]["Anon_11c9ad639448_1"];
         Anon_fb248bf5a9f7_15: string;
         Anon_4c26b3baab05_16: components["schemas"]["Anon_52ba84a4bbf3_3"];
@@ -1801,41 +1849,41 @@ export interface components {
         Anon_25c82cf56487_2: components["schemas"]["EnforcementMode"];
         Anon_82a173df2abc_2: components["schemas"]["Anon_ff52ebcb2a4e_1"];
         Anon_ff52ebcb2a4e_1: number;
-        Anon_96f9066c2fdc_38: components["schemas"]["Anon_00404e686415_42"];
-        Anon_00404e686415_42: string;
-        Anon_7e1e37293611_8: components["schemas"]["Anon_97cc9ecfdea9_37"];
-        Anon_97cc9ecfdea9_37: number;
-        Anon_96f9066c2fdc_39: components["schemas"]["Anon_00404e686415_43"];
+        Anon_96f9066c2fdc_38: components["schemas"]["Anon_00404e686415_43"];
         Anon_00404e686415_43: string;
+        Anon_7e1e37293611_8: components["schemas"]["Anon_97cc9ecfdea9_38"];
+        Anon_97cc9ecfdea9_38: number;
+        Anon_96f9066c2fdc_39: components["schemas"]["Anon_00404e686415_44"];
+        Anon_00404e686415_44: string;
         Anon_9c7f41b09bde_4: components["schemas"]["Anon_cddf8275afa1_8"];
         Anon_cddf8275afa1_8: number;
         Anon_9c7f41b09bde_5: components["schemas"]["Anon_cddf8275afa1_9"];
         Anon_cddf8275afa1_9: number;
         Anon_811366723713_3: components["schemas"]["Anon_4c1d2cc17cf8_3"];
         Anon_4c1d2cc17cf8_3: number | "unlimited";
-        Anon_fb9ddeea992e_6: components["schemas"]["Anon_7cb541e84f22_75"];
-        Anon_7cb541e84f22_75: boolean;
+        Anon_fb9ddeea992e_6: components["schemas"]["Anon_7cb541e84f22_77"];
+        Anon_7cb541e84f22_77: boolean;
         /** @default null */
         Anon_d84a41962ed1_1: components["schemas"]["Anon_853b74b4f5a9_2"];
         Anon_853b74b4f5a9_2: (number | "unlimited") | null;
-        Anon_96f9066c2fdc_40: components["schemas"]["Anon_00404e686415_44"];
-        Anon_00404e686415_44: string;
+        Anon_96f9066c2fdc_40: components["schemas"]["Anon_00404e686415_45"];
+        Anon_00404e686415_45: string;
         Anon_5d154a3d9b9e_1: components["schemas"]["Anon_e41be67a03a1_1"];
         Anon_e41be67a03a1_1: number | "unlimited";
         Anon_28e076aa98f9_1: components["schemas"]["Anon_408f15090b22_1"];
         /** @enum {string} */
         Anon_408f15090b22_1: "hard_cap" | "auto_upgrade_at_renewal";
-        Anon_96f9066c2fdc_41: components["schemas"]["Anon_00404e686415_45"];
-        Anon_00404e686415_45: string;
-        Anon_fb9ddeea992e_7: components["schemas"]["Anon_7cb541e84f22_76"];
-        Anon_7cb541e84f22_76: boolean;
+        Anon_96f9066c2fdc_41: components["schemas"]["Anon_00404e686415_46"];
+        Anon_00404e686415_46: string;
+        Anon_fb9ddeea992e_7: components["schemas"]["Anon_7cb541e84f22_78"];
+        Anon_7cb541e84f22_78: boolean;
         Anon_a7c491664ac5_4: components["schemas"]["UsageAllocation"];
         Anon_0dc47bdde23b_1: components["schemas"]["Anon_853b74b4f5a9_3"];
         Anon_853b74b4f5a9_3: (number | "unlimited") | null;
         Anon_18968514c96d_1: components["schemas"]["Anon_278eaeabce08_9"];
         Anon_278eaeabce08_9: number;
-        Anon_96f9066c2fdc_42: components["schemas"]["Anon_00404e686415_46"];
-        Anon_00404e686415_46: string;
+        Anon_96f9066c2fdc_42: components["schemas"]["Anon_00404e686415_47"];
+        Anon_00404e686415_47: string;
         Anon_94e2b717b43e: components["schemas"]["Anon_b9f8542e5a53"];
         Anon_b9f8542e5a53: components["schemas"]["EntitlementRuleWarning"][];
         Anon_47cb53910d2c: components["schemas"]["EntitlementRuleWarningCode"];
@@ -1847,11 +1895,11 @@ export interface components {
         Anon_57796118d046_39: string;
         Anon_872e58432369_2: string;
         /** @default false */
-        Anon_062d958a93c4_8: components["schemas"]["Anon_7cb541e84f22_77"];
-        Anon_7cb541e84f22_77: boolean;
+        Anon_062d958a93c4_8: components["schemas"]["Anon_7cb541e84f22_79"];
+        Anon_7cb541e84f22_79: boolean;
         /** @default {} */
-        Anon_5142f8473790_6: components["schemas"]["Anon_c65c1fbd5acf_12"];
-        Anon_c65c1fbd5acf_12: {
+        Anon_5142f8473790_6: components["schemas"]["Anon_c65c1fbd5acf_13"];
+        Anon_c65c1fbd5acf_13: {
             [key: string]: unknown;
         };
         Anon_fb248bf5a9f7_17: string;
@@ -1865,34 +1913,34 @@ export interface components {
         /** @default 0 */
         Anon_f95d5b2e4f52_8: components["schemas"]["Anon_278eaeabce08_10"];
         Anon_278eaeabce08_10: number;
-        Anon_96f9066c2fdc_43: components["schemas"]["Anon_00404e686415_47"];
-        Anon_00404e686415_47: string;
-        Anon_96f9066c2fdc_44: components["schemas"]["Anon_00404e686415_48"];
+        Anon_96f9066c2fdc_43: components["schemas"]["Anon_00404e686415_48"];
         Anon_00404e686415_48: string;
-        Anon_96f9066c2fdc_45: components["schemas"]["Anon_00404e686415_49"];
+        Anon_96f9066c2fdc_44: components["schemas"]["Anon_00404e686415_49"];
         Anon_00404e686415_49: string;
+        Anon_96f9066c2fdc_45: components["schemas"]["Anon_00404e686415_50"];
+        Anon_00404e686415_50: string;
         Anon_82a173df2abc_3: components["schemas"]["Anon_ff52ebcb2a4e_1"];
         Anon_66461f6ab64d_1: components["schemas"]["Anon_1e39f641876a_1"];
         /** @enum {string} */
         Anon_1e39f641876a_1: "free" | "reverse";
-        Anon_96f9066c2fdc_46: components["schemas"]["Anon_00404e686415_50"];
-        Anon_00404e686415_50: string;
+        Anon_96f9066c2fdc_46: components["schemas"]["Anon_00404e686415_51"];
+        Anon_00404e686415_51: string;
         Anon_b3e59c48ae6e_2: components["schemas"]["Anon_1ef289951720_4"];
         Anon_1ef289951720_4: number;
-        Anon_7e1e37293611_9: components["schemas"]["Anon_97cc9ecfdea9_38"];
-        Anon_97cc9ecfdea9_38: number;
+        Anon_7e1e37293611_9: components["schemas"]["Anon_97cc9ecfdea9_39"];
+        Anon_97cc9ecfdea9_39: number;
         Anon_a8be2b5da5e8_1: components["schemas"]["Anon_aa6d7e4eede4_1"];
         /** @enum {string} */
         Anon_aa6d7e4eede4_1: "none_always_on" | "overage_vs_upgrade" | "time_bound" | "payment_failed" | "payment_at_risk";
-        Anon_e077e17ea982_5: components["schemas"]["Anon_02ecf48bed22_7"];
-        /** Format: date-time */
-        Anon_02ecf48bed22_7: string;
-        Anon_e077e17ea982_6: components["schemas"]["Anon_02ecf48bed22_8"];
+        Anon_e077e17ea982_5: components["schemas"]["Anon_02ecf48bed22_8"];
         /** Format: date-time */
         Anon_02ecf48bed22_8: string;
+        Anon_e077e17ea982_6: components["schemas"]["Anon_02ecf48bed22_9"];
+        /** Format: date-time */
+        Anon_02ecf48bed22_9: string;
         /** @default false */
-        Anon_062d958a93c4_9: components["schemas"]["Anon_7cb541e84f22_78"];
-        Anon_7cb541e84f22_78: boolean;
+        Anon_062d958a93c4_9: components["schemas"]["Anon_7cb541e84f22_80"];
+        Anon_7cb541e84f22_80: boolean;
         Anon_f27cb44c32f6_17: components["schemas"]["Anon_f2d1b3e449b4_1"];
         Anon_deca7bd23776: components["schemas"]["Anon_4683dfa2b0e7"];
         Anon_4683dfa2b0e7: components["schemas"]["PlacementWarning"][];
@@ -1920,8 +1968,8 @@ export interface components {
         Anon_681004346c78_17: string[];
         Anon_57796118d046_42: string;
         /** @default {} */
-        Anon_5142f8473790_7: components["schemas"]["Anon_c65c1fbd5acf_13"];
-        Anon_c65c1fbd5acf_13: {
+        Anon_5142f8473790_7: components["schemas"]["Anon_c65c1fbd5acf_14"];
+        Anon_c65c1fbd5acf_14: {
             [key: string]: unknown;
         };
         /** @default [] */
@@ -1930,14 +1978,14 @@ export interface components {
         Anon_872e58432369_3: string;
         Anon_6fd1ceb6e366_1: components["schemas"]["CtaPathType"];
         /** @default {} */
-        Anon_5142f8473790_8: components["schemas"]["Anon_c65c1fbd5acf_14"];
-        Anon_c65c1fbd5acf_14: {
+        Anon_5142f8473790_8: components["schemas"]["Anon_c65c1fbd5acf_15"];
+        Anon_c65c1fbd5acf_15: {
             [key: string]: unknown;
         };
-        Anon_96f9066c2fdc_47: components["schemas"]["Anon_00404e686415_51"];
-        Anon_00404e686415_51: string;
-        Anon_96f9066c2fdc_48: components["schemas"]["Anon_00404e686415_52"];
+        Anon_96f9066c2fdc_47: components["schemas"]["Anon_00404e686415_52"];
         Anon_00404e686415_52: string;
+        Anon_96f9066c2fdc_48: components["schemas"]["Anon_00404e686415_53"];
+        Anon_00404e686415_53: string;
         /** @default null */
         Anon_45e0e0d4a0da_4: components["schemas"]["Anon_c648138a0918_17"];
         Anon_c648138a0918_17: number | null;
@@ -1953,8 +2001,8 @@ export interface components {
         Anon_beae1a1b3acf_1: components["schemas"]["Anon_761abd3347d0_1"];
         /** @enum {string} */
         Anon_761abd3347d0_1: "next_tier_up" | "best_value" | "custom";
-        Anon_96f9066c2fdc_49: components["schemas"]["Anon_00404e686415_53"];
-        Anon_00404e686415_53: string;
+        Anon_96f9066c2fdc_49: components["schemas"]["Anon_00404e686415_54"];
+        Anon_00404e686415_54: string;
         Anon_872e58432369_4: string;
         Anon_67e8169f51c4: components["schemas"]["ComponentType"];
         /** @default [] */
@@ -1979,8 +2027,8 @@ export interface components {
         /** @default idle */
         Anon_4c42c2590496: components["schemas"]["SurfaceSlotStatus"];
         /** @default 0 */
-        Anon_b32f11b2ff5e_2: components["schemas"]["Anon_97cc9ecfdea9_39"];
-        Anon_97cc9ecfdea9_39: number;
+        Anon_b32f11b2ff5e_2: components["schemas"]["Anon_97cc9ecfdea9_40"];
+        Anon_97cc9ecfdea9_40: number;
         Anon_fb248bf5a9f7_21: string;
         Anon_4c26b3baab05_20: components["schemas"]["Anon_52ba84a4bbf3_3"];
         Anon_af12d548dbee_27: components["schemas"]["Anon_0eb2e3b6e08c_6"];
@@ -1988,23 +2036,23 @@ export interface components {
         /** @default [] */
         Anon_3b6346b139c2: components["schemas"]["Anon_f836473839d1"];
         Anon_f836473839d1: components["schemas"]["FieldDefinitionOutput"][];
-        Anon_9ac136edb99a_12: string;
+        Anon_9ac136edb99a_13: string;
         /** @default false */
         Anon_f56777819c8b_5: boolean;
         Anon_44136fa355b3_3: unknown;
-        Anon_97cc9ecfdea9_44: number;
+        Anon_97cc9ecfdea9_45: number;
         Anon_373775e26848_11: string;
         Anon_ee9224780226_7: components["schemas"]["Anon_853cc883e392_1"];
         Anon_fb248bf5a9f7_22: string;
         Anon_4c26b3baab05_21: components["schemas"]["Anon_52ba84a4bbf3_3"];
         Anon_af12d548dbee_28: components["schemas"]["Anon_0eb2e3b6e08c_6"];
         /** @default {} */
-        Anon_5142f8473790_11: components["schemas"]["Anon_c65c1fbd5acf_17"];
-        Anon_c65c1fbd5acf_17: {
+        Anon_5142f8473790_11: components["schemas"]["Anon_c65c1fbd5acf_18"];
+        Anon_c65c1fbd5acf_18: {
             [key: string]: unknown;
         };
-        Anon_96f9066c2fdc_52: components["schemas"]["Anon_00404e686415_56"];
-        Anon_00404e686415_56: string;
+        Anon_96f9066c2fdc_52: components["schemas"]["Anon_00404e686415_59"];
+        Anon_00404e686415_59: string;
         Anon_e3bd16668ab2: components["schemas"]["Anon_6387ddceba47"];
         Anon_6387ddceba47: {
             segment_value_id: string;
@@ -2015,8 +2063,8 @@ export interface components {
         Anon_796ec99afe20_3: components["schemas"]["Anon_333f67ffab65_3"];
         Anon_333f67ffab65_3: string;
         /** @default 0 */
-        Anon_b32f11b2ff5e_4: components["schemas"]["Anon_97cc9ecfdea9_45"];
-        Anon_97cc9ecfdea9_45: number;
+        Anon_b32f11b2ff5e_4: components["schemas"]["Anon_97cc9ecfdea9_46"];
+        Anon_97cc9ecfdea9_46: number;
         Anon_fb248bf5a9f7_23: string;
         Anon_4c26b3baab05_22: components["schemas"]["Anon_52ba84a4bbf3_3"];
         Anon_af12d548dbee_29: components["schemas"]["Anon_0eb2e3b6e08c_6"];
@@ -2026,28 +2074,24 @@ export interface components {
         Anon_4fc4bfa2adad_17: components["schemas"]["Anon_f090cb615c84_39"];
         Anon_f090cb615c84_39: string | null;
         /** @default {} */
-        Anon_5142f8473790_12: components["schemas"]["Anon_c65c1fbd5acf_18"];
-        Anon_c65c1fbd5acf_18: {
+        Anon_5142f8473790_12: components["schemas"]["Anon_c65c1fbd5acf_19"];
+        Anon_c65c1fbd5acf_19: {
             [key: string]: unknown;
         };
         Anon_f27cb44c32f6_18: components["schemas"]["Anon_f2d1b3e449b4_1"];
-        Anon_a93a75795238: {
-            code: string;
-            /** @enum {string} */
-            severity: "error_draft" | "error_launch" | "warning" | "ai_check";
-            targetRef: {
-                object_type?: string;
-                object_id?: string;
-                field?: string;
-                studio?: string;
-                href?: string;
-                path?: (string | number)[];
-            };
-            message: string;
-            specRef?: string;
-            detail?: string;
-            spotlight?: boolean;
-        };
+        Anon_00404e686415_65: string;
+        /** @enum {string} */
+        Anon_6c3af7f05e79: "error_draft" | "error_launch" | "warning" | "ai_check";
+        Anon_00404e686415_66: string;
+        Anon_00404e686415_67: string;
+        Anon_00404e686415_68: string;
+        Anon_00404e686415_69: string;
+        Anon_00404e686415_70: string;
+        Anon_8dcb03fce87a: (string | number)[];
+        Anon_00404e686415_71: string;
+        Anon_00404e686415_72: string;
+        Anon_00404e686415_73: string;
+        Anon_7cb541e84f22_105: boolean;
         Anon_274ba4ca49d5_28: number;
         Anon_761f976a1da1_7: string;
         Anon_a328336b75d6: {
@@ -2146,11 +2190,11 @@ export interface components {
             description?: components["schemas"]["Anon_ee9224780226_7"];
         };
         FieldDefinitionOutput: {
-            name: components["schemas"]["Anon_9ac136edb99a_12"];
+            name: components["schemas"]["Anon_9ac136edb99a_13"];
             field_type: components["schemas"]["TemplateFieldType"];
             required: components["schemas"]["Anon_f56777819c8b_5"];
             default_value?: components["schemas"]["Anon_44136fa355b3_3"];
-            order?: components["schemas"]["Anon_97cc9ecfdea9_44"];
+            order?: components["schemas"]["Anon_97cc9ecfdea9_45"];
             help_text?: components["schemas"]["Anon_373775e26848_11"];
         };
         MessageBlockRecordOutput: {
@@ -2194,6 +2238,28 @@ export interface components {
             target_plan_id?: components["schemas"]["Anon_4fc4bfa2adad_17"];
             config_fields: components["schemas"]["Anon_5142f8473790_12"];
             metadata: components["schemas"]["Anon_f27cb44c32f6_18"];
+        };
+        StripeSandboxWebhookSnapshot: {
+            /** @constant */
+            object: "event";
+            readonly id: string;
+            /** @enum {string} */
+            type: "charge.captured" | "charge.expired" | "charge.failed" | "charge.pending" | "charge.refunded" | "charge.succeeded" | "charge.updated" | "checkout.session.completed" | "customer.created" | "customer.deleted" | "customer.subscription.created" | "customer.subscription.deleted" | "customer.subscription.paused" | "customer.subscription.pending_update_applied" | "customer.subscription.pending_update_expired" | "customer.subscription.resumed" | "customer.subscription.trial_will_end" | "customer.subscription.updated" | "customer.updated" | "invoice.created" | "invoice.finalization_failed" | "invoice.finalized" | "invoice.marked_uncollectible" | "invoice.overdue" | "invoice.overpaid" | "invoice.paid" | "invoice.payment_action_required" | "invoice.payment_attempt_required" | "invoice.payment_failed" | "invoice.payment_succeeded" | "invoice.sent" | "invoice.updated" | "invoice.voided" | "invoice.will_be_due" | "invoice_payment.paid" | "payment_intent.amount_capturable_updated" | "payment_intent.canceled" | "payment_intent.created" | "payment_intent.partially_funded" | "payment_intent.payment_failed" | "payment_intent.processing" | "payment_intent.requires_action" | "payment_intent.succeeded" | "payment_method.attached" | "price.created" | "price.deleted" | "price.updated" | "product.created" | "product.deleted" | "product.updated" | "subscription_schedule.aborted" | "subscription_schedule.canceled" | "subscription_schedule.completed" | "subscription_schedule.created" | "subscription_schedule.expiring" | "subscription_schedule.released" | "subscription_schedule.updated";
+            readonly created: number;
+            readonly account?: string | null;
+            readonly context?: string | null;
+            /** @constant */
+            livemode: false;
+            /** @constant */
+            api_version: "2026-04-22.dahlia";
+            readonly data: {
+                readonly object: {
+                    [key: string]: unknown;
+                };
+                readonly previous_attributes?: {
+                    [key: string]: unknown;
+                };
+            };
         };
     };
     responses: never;
@@ -4055,7 +4121,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        findings: components["schemas"]["Anon_a93a75795238"][];
+                        findings: components["schemas"]["ValidationFinding"][];
                     } | {
                         identity: {
                             /** @enum {string} */
@@ -4082,7 +4148,7 @@ export interface operations {
                             status: "passed" | "failed" | "pending" | "not_checked";
                             reason?: string;
                         }[];
-                        findings: components["schemas"]["Anon_a93a75795238"][];
+                        findings: components["schemas"]["ValidationFinding"][];
                         blocked: boolean;
                     };
                 };
@@ -4299,6 +4365,81 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Anon_ed3fcc71dea7"];
                 };
+            };
+        };
+    };
+    post_webhooks_stripe_sandbox_endpointId: {
+        parameters: {
+            query?: never;
+            header: {
+                "stripe-signature": string;
+            };
+            path: {
+                endpointId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StripeSandboxWebhookSnapshot"];
+            };
+        };
+        responses: {
+            /** @description Accepted or already acknowledged; no response body. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid signature/body, malformed active JSON, or invalid UTF-8. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Verification or billing authority is unavailable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Body read exceeded ten seconds. */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Connection/reservation changed or the bounded verification window is unavailable. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Body exceeds 1 MiB or its declared length is invalid. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unsupported snapshot, mode, account/context or event object; invalid pending JSON. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Transient admission, storage or dispatch failure; retry delivery. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

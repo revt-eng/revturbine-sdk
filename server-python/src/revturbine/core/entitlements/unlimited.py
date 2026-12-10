@@ -45,6 +45,11 @@ def resolve_limit_value(v: Any) -> float | None:
     """
     if is_unlimited_limit(v):
         return math.inf
-    if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
-        return float(v)
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        try:
+            converted = float(v)
+        except OverflowError:
+            return None
+        if math.isfinite(converted):
+            return converted
     return None

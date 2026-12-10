@@ -212,6 +212,7 @@ const consumerManifest = {
   type: 'module',
   dependencies: {
     '@revturbine/sdk': `file:${tarball.replace(/\\/g, '/')}`,
+    '@revturbine/sdk-baseline': 'npm:@revturbine/sdk@0.19.0',
     react: '^19.0.0',
     'react-dom': '^19.0.0',
     '@types/react': '^19.0.0',
@@ -233,6 +234,23 @@ const install = run('npm', ['install', '--no-audit', '--no-fund', '--registry=ht
 if (install.status !== 0) {
   console.error(install.out);
   fail('npm install of the tarball failed');
+}
+if (install.status === 0) {
+  step('retain every published 0.19.0 root and headless export');
+  const exportedNames = (file) => {
+    const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+    return new Set(source.statements.filter(ts.isExportDeclaration).flatMap(statement =>
+      statement.exportClause && ts.isNamedExports(statement.exportClause)
+        ? statement.exportClause.elements.map(element => element.name.text) : []));
+  };
+  for (const entry of ['headless', 'index']) {
+    const baseline = join(consumer, 'node_modules/@revturbine/sdk-baseline/dist', `${entry}.d.ts`);
+    const current = exportedNames(join(pkgRoot, 'dist', `${entry}.d.ts`));
+    const previous = exportedNames(baseline);
+    if (previous.size === 0) fail(`${entry}: empty published export baseline`);
+    const missing = [...previous].filter(name => !current.has(name));
+    if (missing.length) fail(`${entry}: removed published exports: ${missing.join(', ')}`);
+  }
 }
 
 // ── 4. compile ──────────────────────────────────────────────────────────────
@@ -262,11 +280,11 @@ if (install.status === 0) {
   }
 
   // ── 5. runtime smoke ──────────────────────────────────────────────────────
-  step('load the headless entry in Node (import and require)');
+  step('compare published runtime exports and app-supplied trial behavior');
   const loaded = run(process.execPath, ['runtime-smoke.mjs'], { cwd: consumer, shell: false });
   if (loaded.status !== 0) {
     console.error(loaded.out);
-    fail('the headless entry did not load in Node');
+    fail('public package runtime or trial compatibility failed');
   } else {
     console.log(loaded.out.trim());
   }

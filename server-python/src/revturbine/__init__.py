@@ -1,17 +1,9 @@
-"""RevTurbine Python SDK — headless, in-memory server-side decisioning.
+"""RevTurbine Python SDK for evaluating a Playbook in the application process.
 
-``RevTurbineCustomerSdk`` (plan 33 TASK-7) is the public entry point: a
-stateless wrapper that decides entitlements and placements in-process
-from a caller-supplied user context + Playbook — no network,
-no persistence beyond memory. See :mod:`revturbine.sdk` for the scope
-boundary (the browser bespoke decision engine is intentionally not
-ported — plan 33 REQ-14).
-
-The legacy thin-RPC HTTP client at ``revturbine_server`` remains
-importable and unchanged; it is independent of, and composable with,
-this in-memory class — not folded into it (the original plan's
-dual-mode ``runtime_mode`` dispatch is superseded by the
-headless-server scope decision).
+Use :class:`RevTurbineCustomerSdk` for a caller-supplied Playbook and user
+context. For connected or portable Playbook loading, use
+:func:`revturbine.delivery.init_revturbine` with an application-supplied
+scoped user context. Both entry points evaluate locally.
 """
 
 from importlib.metadata import PackageNotFoundError

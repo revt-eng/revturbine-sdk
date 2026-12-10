@@ -35,6 +35,8 @@ sidebar:
 | `config_unavailable` | Diagnose delivery/authentication/version admission; do not turn an unavailable policy into a paid grant. |
 | `VAL-PLN-07` | A numeric cap has no explicit enforcement choice. The default blocks at the cap. Choose `hard_block`, `block_with_upsell`, `degrade`, or `allow_overage` intentionally in the authored rule. |
 | Playbook `tenant_id` differs from the SDK initialization target (for example, `local`) | Check the imported artifact and the explicit `tenantId` option. For local input, the init target wins and a mismatch warns; align them with the intended tenant rather than suppressing the warning. This is not an instruction to rewrite a signed hosted artifact. |
+| Connected initialization fails with `environment_key_mismatch` | Match `environmentId` to the key's scope or use a production-valid key for the same tenant. Check `initStatus.cause` in React. |
+| A local Playbook declares a different environment from the explicit `environmentId` | Check the file’s `environment_id` and the init option. The SDK uses the local file’s environment and warns on the mismatch in development and production. Load the intended file or change the option to match it. |
 | The server's schema is newer than this CLI's bundled snapshot | Offline validation may lack newer rules. Update the repository's pinned CLI (`npm install -D @revturbine/cli@latest`, or your package manager's equivalent). The warning clears when that CLI's bundled schema version is at least the server stamp; reinstalling the same version does not resolve the lag. |
 
 Read `initStatus` inside the actual provider and inspect `getPlaybookLoadFailure()`

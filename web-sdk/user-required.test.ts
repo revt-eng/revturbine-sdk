@@ -25,6 +25,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RevTurbineCustomerSdk, RuntimeMode } from './customer-side';
 import type { RevTurbineInitOptions } from './customer-side';
 import { InMemoryStorage } from './storage';
+import { installConnectedDelivery } from '../tests/helpers/admitted-sdk';
 
 type FetchCall = { url: string; init: RequestInit };
 let calls: FetchCall[];
@@ -243,6 +244,7 @@ describe('ST-1696 — `user` may be a Promise of the user (0.16.0)', () => {
   });
 
   it('drops events captured while pending silently, counts them, never sends them later; resolve identifies once and fires the deferred page_view', async () => {
+    installConnectedDelivery({ user: { id: 'u1' }, tenantId: 't_1' });
     const user = deferred<{ id: string; plan_handle: string }>();
     const sdk = build(serverKeyed(), user.promise);
     const before = sdk.getTelemetryCounters().dropped;
@@ -252,6 +254,7 @@ describe('ST-1696 — `user` may be a Promise of the user (0.16.0)', () => {
 
     user.resolve({ id: 'u1', plan_handle: 'free' });
     await vi.waitFor(() => expect(sdk.getUserContext().user_id).toBe('u1'));
+    await sdk.whenEnvironmentAdmitted();
     await sdk.flushEvents();
     await vi.waitFor(() => expect(calls.some((c) => c.url.endsWith('/api/track'))).toBe(true));
 
@@ -455,10 +458,12 @@ describe('an identified SDK keys everything to the user id', () => {
   });
 
   it('puts the identified user id on every /api/track row, and never an anonymous id in its place', async () => {
+    installConnectedDelivery({ user: { id: 'user_9' }, tenantId: 't_1' });
     const sdk = build({
       runtimeMode: RuntimeMode.Server, publicKey: 'rtk_public', tenantId: 't_1',
       persistentStorage: new InMemoryStorage(), sessionStorage: new InMemoryStorage(),
     }, { id: 'user_9' });
+    await sdk.whenEnvironmentAdmitted();
     await sdk.capture('clicked', { a: 1 }, { immediate: true });
     await sdk.flushEvents();
     const rows = calls

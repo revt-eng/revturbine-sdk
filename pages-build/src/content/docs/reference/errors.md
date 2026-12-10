@@ -5,6 +5,23 @@ description: Enumerated error and reason codes returned by the SDK, with causes 
 
 This page lists all error and reason codes the SDK may return, organized by category.
 
+## Environment selection and draft delivery
+
+Connected Web and React clients verify the selected environment before admitting a Playbook. A refused asynchronous initialization or refresh rejects with `RevTurbineEnvironmentError`. Check its `code`. React also exposes initialization failures through `initStatus.cause` and `onError`.
+
+| Code | What to do |
+|---|---|
+| `environment_not_found` | Check the environment handle in this tenant. The SDK will not fetch a production Playbook as a fallback. |
+| `environment_key_mismatch` | Select the environment the key is bound to, or use a key authorized for the intended environment. |
+| `environment_archived` | Select an active environment. |
+| `draft_not_allowed_in_production` | Use launched content for production. To request a draft, explicitly select a named non-production environment. |
+| `draft_environment_key_required` | Supply a key restricted to the selected environment for the draft request. |
+| `draft_delivery_disabled` | Enable draft delivery for the selected environment or request launched content. |
+| `draft_delivery_forbidden` | Check the credential's permission and the environment's delivery settings before retrying. |
+| `draft_invalid` | Inspect the validation findings, correct the draft, and refresh. Decisions are unavailable while the draft is invalid. |
+
+For a paid sandbox Stripe variation without a price link, the checkout fallback receives a separate `RevTurbineCheckoutUnavailableError` with code `price_not_bound_in_environment`. Link the selected variation to its sandbox price before retrying checkout. A shopper who has not selected a variation can keep choosing.
+
 ## Placement Reason Codes
 
 Returned in `decision.reasonCodes[]` to explain why a placement was or wasn't shown. This is the complete set the SDK emits — generated from the public reason contract (`tests/reason-contract.json` in revturbine-sdk-internal), the same file [`reason-contract.test.ts`](https://github.com/revt-eng/revturbine-sdk-internal/blob/main/web-sdk/reason-contract.test.ts) enforces against live SDK fixtures. Do not hand-edit the table below; run `pnpm gen:reason-codes` (from `pages-build/`) after the contract changes.

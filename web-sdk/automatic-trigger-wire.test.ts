@@ -25,6 +25,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineInitOptions } from './customer-side';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 import { DOGFOOD_CLIENT_EVENT_NAMES } from '@revt-eng/schema';
 import type { RevTurbineConfig, TrialInstance } from '@revt-eng/schema';
 
@@ -80,8 +81,8 @@ function usageConfig(): RevTurbineConfig {
   } as unknown as RevTurbineConfig;
 }
 
-function makeSdk(over: Partial<RevTurbineInitOptions> = {}): RevTurbineCustomerSdk {
-  return new RevTurbineCustomerSdk({
+function makeSdk(over: Partial<RevTurbineInitOptions> = {}): Promise<RevTurbineCustomerSdk> {
+  return admittedSdk({
     user: { id: 'u_test' },
     tenantId: 'tenant_trigger_wire',
     apiKey: 'sk_test',
@@ -135,7 +136,7 @@ const dogfoodMirrorWouldCapture = (name: string): boolean =>
 
 describe('automatic trial-lifecycle triggers reach the wire under the ruled names (AC-3)', () => {
   it('setTrialInstances at day 5 (midpoint) emits raw trial_midpoint', async () => {
-    const sdk = makeSdk({ placementBehavior: { enableTrialAutoTriggers: true } });
+    const sdk = await makeSdk({ placementBehavior: { enableTrialAutoTriggers: true } });
     await sdk.setTrialInstances([tenDayTrialInstance()], { nowIso: '2026-01-06T00:00:00.000Z' });
     await sdk.flushEvents();
 
@@ -147,7 +148,7 @@ describe('automatic trial-lifecycle triggers reach the wire under the ruled name
   });
 
   it('setTrialInstances at day 8 (expiring, <= 3 days remaining) emits raw trial_expiring', async () => {
-    const sdk = makeSdk({ placementBehavior: { enableTrialAutoTriggers: true } });
+    const sdk = await makeSdk({ placementBehavior: { enableTrialAutoTriggers: true } });
     await sdk.setTrialInstances([tenDayTrialInstance()], { nowIso: '2026-01-09T00:00:00.000Z' });
     await sdk.flushEvents();
 
@@ -160,7 +161,7 @@ describe('automatic trial-lifecycle triggers reach the wire under the ruled name
     // manufacture an "expired" transition (`deriveTrialTriggerStage` only
     // reports 'expired' out of a KNOWN prior stage) — so first observe the
     // trial mid-flight, then cross expiry.
-    const sdk = makeSdk({ placementBehavior: { enableTrialAutoTriggers: true } });
+    const sdk = await makeSdk({ placementBehavior: { enableTrialAutoTriggers: true } });
     const instance = tenDayTrialInstance();
     await sdk.setTrialInstances([instance], { nowIso: '2026-01-06T00:00:00.000Z' }); // midpoint
     await sdk.setTrialInstances([instance], { nowIso: '2026-01-12T00:00:00.000Z' }); // past expiry
@@ -173,7 +174,7 @@ describe('automatic trial-lifecycle triggers reach the wire under the ruled name
   });
 
   it('repeated calls at the same derived stage do not reemit', async () => {
-    const sdk = makeSdk({ placementBehavior: { enableTrialAutoTriggers: true } });
+    const sdk = await makeSdk({ placementBehavior: { enableTrialAutoTriggers: true } });
     const instance = tenDayTrialInstance();
     await sdk.setTrialInstances([instance], { nowIso: '2026-01-06T00:00:00.000Z' });
     await sdk.setTrialInstances([instance], { nowIso: '2026-01-06T00:00:01.000Z' }); // still midpoint
@@ -183,7 +184,7 @@ describe('automatic trial-lifecycle triggers reach the wire under the ruled name
   });
 
   it('enableTrialAutoTriggers: false prevents every trial signal across the full lifecycle', async () => {
-    const sdk = makeSdk({ placementBehavior: { enableTrialAutoTriggers: false } });
+    const sdk = await makeSdk({ placementBehavior: { enableTrialAutoTriggers: false } });
     const instance = tenDayTrialInstance();
     await sdk.setTrialInstances([instance], { nowIso: '2026-01-06T00:00:00.000Z' }); // would be midpoint
     await sdk.setTrialInstances([instance], { nowIso: '2026-01-09T00:00:00.000Z' }); // would be expiring
@@ -198,7 +199,7 @@ describe('automatic trial-lifecycle triggers reach the wire under the ruled name
   });
 });
 
-function makeUsageSdk(): RevTurbineCustomerSdk {
+function makeUsageSdk(): Promise<RevTurbineCustomerSdk> {
   // BUG-1185: the singular user-context route no longer exists on the hosted
   // control plane, so the SDK calls it only when the integrator names one. This
   // fixture is that integrator: its "backend" supplies the previous usage.
@@ -225,7 +226,7 @@ async function waitForUserContextFetches(min: number): Promise<void> {
 
 describe('automatic usage-threshold crossings reach the wire under the ruled names (AC-3)', () => {
   it('crossing the 80% warning line emits raw usage_limit_approaching, then reaching 100% emits raw usage_limit_reached', async () => {
-    const sdk = makeUsageSdk();
+    const sdk = await makeUsageSdk();
     sdk.identify('u_usage', { plan_handle: 'free' });
 
     // No prior usage on record: 0 -> 85 crosses the 80% warning line.
@@ -251,7 +252,7 @@ describe('automatic usage-threshold crossings reach the wire under the ruled nam
   });
 
   it('a repeated, unchanged usage report does not reemit a crossing', async () => {
-    const sdk = makeUsageSdk();
+    const sdk = await makeUsageSdk();
     sdk.identify('u_usage_repeat', { plan_handle: 'free' });
 
     sdk.updateUsage({ generations: 85 });
@@ -271,7 +272,7 @@ describe('automatic usage-threshold crossings reach the wire under the ruled nam
 
 describe('explicit generic-lane collisions stay namespaced (negative control)', () => {
   it('emitTrigger("feature_gated") and emitTrigger("payment_failed") land clickstream_*, never raw', async () => {
-    const sdk = makeSdk();
+    const sdk = await makeSdk();
     await sdk.emitTrigger('feature_gated', { feature: 'advanced_automation' } as never);
     await sdk.emitTrigger('payment_failed', { billing_ref: 'acc_1:pay:1' } as never);
     await sdk.flushEvents();
@@ -286,7 +287,7 @@ describe('explicit generic-lane collisions stay namespaced (negative control)', 
 
 describe('the dogfood PostHog mirror filter never matches a generic-lane wire name', () => {
   it('none of the automatic-trigger or explicit-collision wire names pass the exact-match dogfood filter', async () => {
-    const sdk = makeSdk({ placementBehavior: { enableTrialAutoTriggers: true } });
+    const sdk = await makeSdk({ placementBehavior: { enableTrialAutoTriggers: true } });
     await sdk.setTrialInstances([tenDayTrialInstance()], { nowIso: '2026-01-06T00:00:00.000Z' }); // trial_midpoint
     await sdk.setTrialInstances([tenDayTrialInstance()], { nowIso: '2026-01-12T00:00:00.000Z' }); // clickstream_trial_expired
     await sdk.emitTrigger('feature_gated', { feature: 'x' } as never);

@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { validateEventPayload } from '@revt-eng/schema';
 import { TrackEventSchema } from '@revt-eng/schema/zod';
 import { RevTurbineCustomerSdk } from './customer-side';
+import { admittedSdk } from '../tests/helpers/admitted-sdk';
 import {
   FALLBACK_ACCOUNT_ID_PREFIX,
   fallbackAccountId,
@@ -53,8 +54,8 @@ function stubFetch(): void {
   }));
 }
 
-function sdk(): RevTurbineCustomerSdk {
-  return new RevTurbineCustomerSdk({
+function sdk(): Promise<RevTurbineCustomerSdk> {
+  return admittedSdk({
     user: { id: 'u_test' },
     tenantId: 'tenant_abc',
     apiKey: 'sk_secret_key',
@@ -118,7 +119,7 @@ afterEach(() => {
 
 describe('the placement_interaction event the SDK puts on the /api/track wire', () => {
   it('a single interaction is one event whose row and record the contracts accept', async () => {
-    const client = sdk();
+    const client = await sdk();
     await client.trackTreatmentInteraction(interaction());
 
     const { wire, payload } = await sentInteraction(client);
@@ -132,7 +133,7 @@ describe('the placement_interaction event the SDK puts on the /api/track wire', 
     // The old POST lane sent a bare object for one interaction and an ARRAY for
     // two; the array shape is what 422'd. Both are now plain rows of the same
     // `/api/track` body.
-    const client = sdk();
+    const client = await sdk();
     await client.trackTreatmentInteraction(interaction());
     await client.trackTreatmentInteraction(interaction({ userId: 'user_2', interactionType: 'cta_clicked' }));
     await client.flushEvents();
@@ -149,7 +150,7 @@ describe('the placement_interaction event the SDK puts on the /api/track wire', 
   it('every field the SDK sends is one the contract keeps', async () => {
     // A field the schema strips is a field ingest never sees — the silent half
     // of drift, where the request succeeds and the data is incomplete.
-    const client = sdk();
+    const client = await sdk();
     await client.trackTreatmentInteraction(interaction({
       experimentId: 'exp_1',
       variantKey: 'B',
@@ -170,7 +171,7 @@ describe('the placement_interaction event the SDK puts on the /api/track wire', 
   });
 
   it('carries the full record the presentation row needs', async () => {
-    const client = sdk();
+    const client = await sdk();
     client.identify('user_1', { account_id: 'acct_acme' });
     await client.trackTreatmentInteraction(interaction({
       treatmentId: 'treat_1',
@@ -216,7 +217,7 @@ describe('the placement_interaction event the SDK puts on the /api/track wire', 
   });
 
   it('carries the experiment attribution the analytics pipes filter on', async () => {
-    const client = sdk();
+    const client = await sdk();
     await client.trackTreatmentInteraction(interaction({ experimentId: 'exp_1', variantKey: 'B' }));
     const { payload, wire } = await sentInteraction(client);
     expect(payload).toMatchObject({ experiment_id: 'exp_1', variant_key: 'B' });
@@ -241,7 +242,7 @@ describe('the account identity the analytics joins key on', () => {
   const EMAIL_ACCOUNT = 'billing@acme.example';
 
   it('sends the identified account, distinct from the user id', async () => {
-    const client = sdk();
+    const client = await sdk();
     client.identify('user_1', { account_id: 'acct_acme' });
     await client.trackTreatmentInteraction(interaction());
 
@@ -260,7 +261,7 @@ describe('the account identity the analytics joins key on', () => {
     // an account column is indistinguishable from a real account, which is the
     // whole of BL-0117; `user-fallback:<user_id>` is countable, joinable, and
     // obviously fabricated.
-    const client = sdk();
+    const client = await sdk();
     client.identify('user_1');
     await client.trackTreatmentInteraction(interaction());
 
@@ -278,7 +279,7 @@ describe('the account identity the analytics joins key on', () => {
   });
 
   it('classifies an identified account as NOT a fallback', async () => {
-    const client = sdk();
+    const client = await sdk();
     client.identify('user_1', { account_id: 'acct_acme' });
     await client.trackTreatmentInteraction(interaction());
 
@@ -290,7 +291,7 @@ describe('the account identity the analytics joins key on', () => {
     // Identity keys are hashed, not sentinelled, and the contract is
     // byte-identical across rows. Hash on one only and `monetization_funnel`
     // joins a hash against a raw email — i.e. nothing.
-    const client = sdk();
+    const client = await sdk();
     client.identify('user_1', { account_id: EMAIL_ACCOUNT });
     await client.trackTreatmentInteraction(interaction());
 
@@ -313,7 +314,7 @@ describe('the account identity the analytics joins key on', () => {
     // account. Resolving at send time would re-attribute the earlier
     // interaction to whichever account happened to be current — in the payload
     // AND in the wire `account_id` column.
-    const client = sdk();
+    const client = await sdk();
     client.identify('user_1', { account_id: 'acct_first' });
     await client.trackTreatmentInteraction(interaction());
 
@@ -349,7 +350,7 @@ describe('the account identity the analytics joins key on', () => {
  */
 describe('the account identity on the /api/track wire', () => {
   it('sends the PREFIXED user fallback for an identified user with no account', async () => {
-    const client = sdk();
+    const client = await sdk();
     client.identify('user_1');
     await client.capture('feature_used', {}, { immediate: true });
     await settle();
@@ -375,7 +376,7 @@ describe('the account identity on the /api/track wire', () => {
     // prefix in the SERIALIZED body, so a JSON round-trip that mangled the
     // colon or re-encoded the marker would silently stop excluding fabricated
     // keys from account denominators.
-    const client = sdk();
+    const client = await sdk();
     client.identify('user_1');
     await client.capture('feature_used', {}, { immediate: true });
     await settle();
@@ -391,7 +392,7 @@ describe('the account identity on the /api/track wire', () => {
     // There is always an identity to derive from: an un-identified visitor
     // still has the anonymous id the same row carries in `user_id`, so the
     // fallback stays joinable rather than becoming absence.
-    const client = sdk();
+    const client = await sdk();
     await client.capture('feature_used', {}, { immediate: true });
     await settle();
 
@@ -405,7 +406,7 @@ describe('the account identity on the /api/track wire', () => {
   });
 
   it('sends the identified account byte-identically to the identity supplied', async () => {
-    const client = sdk();
+    const client = await sdk();
     client.identify('user_1', { account_id: 'acct_acme' });
     await client.capture('feature_used', {}, { immediate: true });
     await settle();
@@ -425,7 +426,7 @@ describe('the account identity on the /api/track wire', () => {
     // `''` is not a valid account id on the wire (the schema still rejects an
     // empty string) and it is not an account either — so it falls through to
     // the labelled fallback rather than being sent as a blank account.
-    const client = sdk();
+    const client = await sdk();
     client.identify('user_1', { account_id: '   ' });
     await client.capture('feature_used', {}, { immediate: true });
     await settle();
@@ -440,7 +441,7 @@ describe('the account identity on the /api/track wire', () => {
 
 describe('there is one lane, and a failed send surfaces instead of retrying a route that does not exist', () => {
   it('never POSTs either retired interaction path', async () => {
-    const client = sdk();
+    const client = await sdk();
     await client.trackTreatmentInteraction(interaction());
     await client.trackTreatmentInteraction(interaction({ interactionType: 'dismiss' }));
     await client.flushEvents();
@@ -452,7 +453,7 @@ describe('there is one lane, and a failed send surfaces instead of retrying a ro
 
   it('counts a refused /api/track batch as failed and throws nothing into the app', async () => {
     trackRespondOk = false;
-    const client = sdk();
+    const client = await sdk();
     await client.trackTreatmentInteraction(interaction());
     await client.flushEvents();
 
@@ -461,7 +462,7 @@ describe('there is one lane, and a failed send surfaces instead of retrying a ro
   });
 
   it('counts a successful flush as sent', async () => {
-    const client = sdk();
+    const client = await sdk();
     await client.trackTreatmentInteraction(interaction());
     await client.flushEvents();
     expect(client.getTelemetryCounters().sent).toBeGreaterThan(0);

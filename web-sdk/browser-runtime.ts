@@ -37,7 +37,8 @@ import {
   configArtifactForRuntime,
   type ConfigArtifact,
 } from './config-artifact';
-import { normalizeEnvironmentId } from './environment';
+import { localPlaybookProviders, type PortableProviderOptions } from './local-playbook-providers';
+import { classifyEnvironmentId } from './environment';
 
 /* ------------------------------------------------------------------ */
 /*  Options                                                            */
@@ -89,7 +90,7 @@ export type BrowserRuntimeOptions = BrowserRuntimeOptionsBase & {
 export class BrowserRuntime extends LocalRuntime {
   private readonly _hydratePromise: Promise<void> | null;
 
-  constructor(options: BrowserRuntimeOptions) {
+  constructor(options: BrowserRuntimeOptions | PortableProviderOptions<BrowserRuntimeOptions>) {
     const rawConfig = options.playbook;
     if (rawConfig === undefined) {
       throw new Error('RevTurbine: `BrowserRuntime.playbook` is required.');
@@ -104,7 +105,7 @@ export class BrowserRuntime extends LocalRuntime {
       'BrowserRuntime.playbook',
       {
         tenantId: options.tenantId,
-        environmentId: normalizeEnvironmentId(environmentId),
+        ...classifyEnvironmentId(environmentId),
       },
     );
     if (!playbook) {
@@ -120,6 +121,7 @@ export class BrowserRuntime extends LocalRuntime {
 
     super({
       ...runtimeOptions,
+      providers: localPlaybookProviders(rawConfig, playbook, options),
       playbook,
       storage,
       impressionStore,

@@ -183,6 +183,8 @@ Every placement payload includes a `cta_path` object that tells the app what to 
 | `dismiss` | — | Closing the placement. Only for explicit dismiss buttons — standard close (X) is app UI, not a CTA Path. |
 | `snooze` | — | Closing the placement and re-queuing for later. Timing configured in RT backend (v1). |
 
+**`open_checkout` and Stripe identity.** The checkout the app opens must name the RevTurbine user and account on every Stripe object it creates: `metadata.revturbine_user_id` and `metadata.revturbine_account_id` on the Customer (backfilled on existing customers), and on the Checkout Session `client_reference_id = <user id>`, `metadata` with both keys, and `subscription_data.metadata` (subscriptions) or `payment_intent_data.metadata` (one-time payments) with both keys. Without teams, `revturbine_account_id` is the user id. The SDK user context (browser and server) must carry that same id as `account_id`, set explicitly: a context without one reports `user-fallback:<user id>`, which never joins the account Stripe names. See the public guide's [What to put on Stripe](https://revturbine.com/docs/guides/billing/#what-to-put-on-stripe).
+
 The developer writes a single handler that switches on `cta_path.type` — all values come from the payload, nothing is developer-specified:
 
 ```javascript

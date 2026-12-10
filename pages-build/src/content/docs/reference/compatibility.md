@@ -5,9 +5,11 @@ description: SDK version compatibility, supported browsers, runtimes, and featur
 
 ## SDK Versions
 
-| SDK Version | Schema Version | API Version | Status |
-|---|---|---|---|
-| `0.17.x` | `0.1.x` | `v1` | Current |
+The npm, PyPI and crates.io packages are released together under one version
+number, and each release reads the Playbook schema it ships with. The HTTP API
+version is `v1`. The
+[changelog](https://github.com/revt-eng/revturbine-sdk/blob/main/CHANGELOG.md)
+records the release each change arrived in.
 
 ## Browser Support
 

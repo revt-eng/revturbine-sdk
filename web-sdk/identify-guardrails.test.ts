@@ -320,6 +320,22 @@ describe('setUserContext() drops server-assigned keys at its runtime boundary (B
   const heldContext = (sdk: RevTurbineCustomerSdk): Record<string, unknown> =>
     Reflect.get(sdk, 'userContext') as Record<string, unknown>;
 
+  it('drops an app-supplied storage scope at init and preserves its plan and custom traits', () => {
+    const user = { id: 'color-test-user', plan_handle: 'starter', custom: { credits: 17 }, environment_id: 'sandbox' };
+    const sdk = makeLocalSdk({ user });
+    expect(heldContext(sdk)).not.toHaveProperty('environment_id');
+    expect(sdk.getUserContext()).toMatchObject({ plan_handle: 'starter', custom: { credits: 17 } });
+  });
+
+  it('keeps credential-derived environment scope out of browser snapshots', () => {
+    const sdk = makeLocalSdk();
+    sdk.setUserContext({ id: 'user_1', plan_handle: 'starter', environment_id: 'sandbox' } as never);
+    expect(heldContext(sdk)).not.toHaveProperty('environment_id');
+    expect(sdk.getUserContext()).not.toHaveProperty('environment_id');
+    expect(sdk.getUserContext().plan_handle).toBe('starter');
+    expect(warnings().join('\n')).toContain('environment_id');
+  });
+
   it('drops seat_type_handle / activity_score from a plain-JS caller and reports them', () => {
     const sdk = makeLocalSdk();
     sdk.setUserContext({
@@ -350,13 +366,14 @@ describe('setUserContext() drops server-assigned keys at its runtime boundary (B
     const store = new InMemoryStorage();
     store.setItem(
       'revturbine:tenant_identity:local-runtime',
-      JSON.stringify({ userContext: { id: 'user_1', plan_handle: 'starter', seat_type_handle: 'admin', activity_score: 3 } }),
+      JSON.stringify({ userContext: { id: 'user_1', plan_handle: 'starter', seat_type_handle: 'admin', activity_score: 3, environment_id: 'old-scope' } }),
     );
     // The blob is restored only for the user it was persisted for (ST-1416).
     const sdk = makeLocalSdk({ persistentStorage: store, user: { id: 'user_1' } });
     const held = heldContext(sdk);
     expect(held.plan_handle).toBe('starter');
     expect(held).not.toHaveProperty('seat_type_handle');
+    expect(held).not.toHaveProperty('environment_id');
     expect(held).not.toHaveProperty('activity_score');
   });
 
