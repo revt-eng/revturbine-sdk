@@ -430,22 +430,22 @@ describe('AC-8: a connected startup seed keeps the hosted defaults in a browser'
     sdk.dispose();
   });
 
-  it('withholds the seed while delivery is pending and evaluates only the admitted Playbook', async () => {
+  it('evaluates the seed while delivery is pending and hands over to the admitted Playbook', async () => {
     delivered = hostedPlaybook;
     configStatus = 200;
     let release: () => void = () => undefined;
     configGate = new Promise<void>((resolve) => { release = resolve; });
     const sdk = keyOnlyInit();
 
-    // Delivery is requested but the seed cannot prove the key's authority.
+    // The seed supplies evaluation while only delivery can establish key authority.
     await vi.waitFor(() => expect(deliveryCalls().length).toBeGreaterThan(0));
     expect(deliveryCalls().every((c) => c.url.startsWith(DEFAULT_HOSTED_ENDPOINT))).toBe(true);
     expect(Reflect.get(sdk, 'playbookLoadInFlight')).not.toBeNull();
-    expect(sdk.getPlaybook()).toBeUndefined();
+    expect(sdk.getPlaybook()?.playbook_version_id).toBe('pbv_seed');
     sdk.setPlaybookWaitBoundMs(1);
     const placementId = await sdk.registerSurfaceSlot({ id: 'slot_home', name: 'slot_home', surfaceTemplateIds: ['banner_placement'] });
     expect(await sdk.getPlacementDecision({ placementId, userId: USER })).toMatchObject({
-      visible: false, reasonCodes: ['config_unavailable'],
+      visible: true, content: expect.objectContaining({ header: 'Seed' }),
     });
 
     release();

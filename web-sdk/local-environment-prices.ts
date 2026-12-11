@@ -1,5 +1,6 @@
-import { checkEnvironmentPriceLinks, EnvironmentPriceLinksSchema, ProductKeyEnvironmentIdSchema, type PlaybookEnvironmentConfig } from '@revt-eng/schema';
+import { checkEnvironmentPriceLinks, EnvironmentPriceLinksSchema, ProductKeyEnvironmentIdSchema, type PlaybookEnvironmentConfig, type RevTurbineConfig } from '@revt-eng/schema';
 import { z } from 'zod';
+import type { PlacementUiPath } from './placements/types';
 
 const settingsSchema = z.record(z.string(), EnvironmentPriceLinksSchema.partial());
 const variations = ['plan_variations', 'addon_variations'] as const;
@@ -41,6 +42,62 @@ function stripPrices(object: unknown): void { // sdk-ok: boundary-parse
       });
     } else stripPrices(value);
   }
+}
+
+function collectHostedPriceIds(value: unknown, ids: Set<string>, priceField = false): void { // sdk-ok: boundary-parse
+  if (typeof value === 'string' && priceField && value) ids.add(value);
+  else if (Array.isArray(value)) {
+    for (const child of value) collectHostedPriceIds(child, ids, priceField);
+  } else if (record(value)) {
+    for (const [key, child] of Object.entries(value)) {
+      collectHostedPriceIds(child, ids, priceField || providerField.test(key));
+    }
+  }
+}
+
+function containsHostedPrice(value: unknown, ids: Set<string>): boolean { // sdk-ok: boundary-parse
+  if (typeof value === 'string') {
+    return /price_[A-Za-z0-9_]+/.test(value) || [...ids].some(id => value.includes(id));
+  }
+  if (Array.isArray(value)) return value.some(child => containsHostedPrice(child, ids));
+  return record(value) && Object.entries(value).some(([key, child]) =>
+    containsHostedPrice(key, ids) || containsHostedPrice(child, ids));
+}
+
+function stripHostedPrices(value: unknown, ids: Set<string>, opaque = false): void { // sdk-ok: boundary-parse
+  if (Array.isArray(value)) {
+    for (let index = value.length - 1; index >= 0; index--) {
+      const child: unknown = value[index]; // sdk-ok: boundary-parse — a nested value in opaque CTA config
+      if (opaque && typeof child === 'string' && containsHostedPrice(child, ids)) value.splice(index, 1);
+      else stripHostedPrices(child, ids, opaque);
+    }
+  } else if (record(value)) {
+    for (const [key, child] of Object.entries(value)) {
+      if (opaque && containsHostedPrice(key, ids)) delete value[key];
+      else if (providerField.test(key)) {
+        if (opaque) delete value[key];
+        else value[key] = null;
+      }
+      // An opaque rule cannot be safely rewritten without understanding its semantics.
+      else if (key === 'extension_rules' && Array.isArray(child)) {
+        value[key] = child.filter(rule => !containsHostedPrice(rule, ids));
+      } else if (opaque && typeof child === 'string' && containsHostedPrice(child, ids)) delete value[key];
+      else stripHostedPrices(child, ids, opaque || key === 'config' || key === 'params' || key === 'fields');
+    }
+  }
+}
+
+/**
+ * Copy a startup Playbook or checkout path without hosted provider price bindings.
+ * Portable environment links must already have been projected by the caller.
+ * Catalog amounts and nonprice policy remain available while hosted delivery is pending.
+ */
+export function withoutHostedPriceBindings<T extends RevTurbineConfig | PlacementUiPath>(input: T): T {
+  const view = structuredClone(input);
+  const ids = new Set<string>();
+  collectHostedPriceIds(view, ids);
+  stripHostedPrices(view, ids);
+  return view;
 }
 
 /** Prepare a caller-owned portable file. Its links are never provider attestations. */

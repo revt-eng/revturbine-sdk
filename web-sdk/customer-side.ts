@@ -1,3 +1,4 @@
+import { withoutHostedPriceBindings } from './local-environment-prices';
 import type { CtaResolverContext, PlacementUiPath, CtaFallback } from './placements/types';
 import { warnUnboundPrices, selectedCheckoutUnavailable, type RevTurbineCheckoutSelection, type RevTurbineCheckoutUnavailableError } from './checkout-availability';
 export { RevTurbineCheckoutUnavailableError } from './checkout-availability';
@@ -1654,11 +1655,11 @@ export interface RevTurbineInitOptions {
    * - `local_only`: no server calls, runtime data initialized locally.
    *
    * With {@link localRuntime} `.playbook` and no `runtimeMode`, the SDK
-   * defaults to `local_only`. With an explicit connected mode the Playbook is
-   * a startup seed instead: the init keeps the `publicKey` and `endpoint` you
-   * passed (a key-only init uses {@link DEFAULT_HOSTED_ENDPOINT} and learns its
-   * tenant from the key), the seed answers decisions until the hosted Playbook
-   * is delivered, and it stays in force if delivery fails.
+   * defaults to `local_only`. With hosted delivery the bundle answers
+   * entitlement and placement decisions during startup and transient outages.
+   * Supply the intended copy, including for draft requests. Hosted delivery
+   * establishes the tenant, environment and Stripe price bindings, and replaces
+   * the bundle. An explicit admission refusal withdraws the fallback.
    */
   runtimeMode?: RevTurbineRuntimeMode;
   /** Optional endpoint overrides used in `custom_endpoints` mode. */
@@ -1670,9 +1671,8 @@ export interface RevTurbineInitOptions {
    */
   configProvider?: RevTurbineConfigProviderInput;
   /**
-   * Local runtime configuration. In `local_only` mode it is the whole runtime;
-   * in a connected {@link runtimeMode} its `playbook` is a startup seed that
-   * the hosted Playbook replaces once delivered.
+   * Supplies the Playbook for local evaluation in `local_only` mode.
+   * For bundled Playbook behavior with hosted delivery, see {@link runtimeMode}.
    */
   localRuntime?: RevTurbineLocalRuntimeOptions;
   /**
@@ -3305,6 +3305,17 @@ export interface RevTurbinePlaybookDeliveryInfo {
   sha256: string;
 }
 
+// A connection failure has no bearing on whether a customer-provided policy is usable.
+class PlaybookTransportError extends Error {}
+
+async function requestHostedPlaybook(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (cause) {
+    throw new PlaybookTransportError(errorMessage(cause));
+  }
+}
+
 interface RuntimePlaybookProvider {
   draftInfo?: RevTurbinePlaybookDeliveryInfo;
   getPlaybook(): RevTurbineConfig | undefined;
@@ -3354,6 +3365,8 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
   private draftRevalidation?: { etag: string; config: RevTurbineConfig; info: RevTurbinePlaybookDeliveryInfo; tenant: string };
   private verifiedDigest?: string;
   private attemptManifest?: BundleManifest;
+  // A customer-supplied evaluation fallback is never an authenticated cache entry.
+  private startupSeed?: RevTurbineConfig;
   private cached?: RevTurbineConfig;
   private unreadablePayload = false;
   private etag?: string;
@@ -3377,14 +3390,14 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
     draft = false,
     private readonly credentialKind: 'public' | 'server' = 'public',
   ) {
-    // A startup seed cannot prove the credential's environment.
-    void initialConfig;
+    if (initialConfig) this.startupSeed = withoutHostedPriceBindings(initialConfig);
     this.deliveryEnvironment = new DeliveryEnvironment(targetDefaults, draft);
     credentialDestination(endpoint);
   }
 
   getPlaybook(): RevTurbineConfig | undefined {
-    return this.deliveryEnvironment.failure || this.cancellation.signal.aborted ? undefined : this.cached;
+    if (this.deliveryEnvironment.failure || this.cancellation.signal.aborted) return undefined;
+    return this.cached ?? this.startupSeed;
   }
 
   dispose(): void {
@@ -3471,13 +3484,13 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
   }
 
   private async refreshOnce(): Promise<RevTurbineConfig | undefined> {
-    this.cdnFailure = undefined;
     this.attemptManifest = undefined;
     this.continuationTenantPath = undefined;
     if (this.deliveryEnvironment.failure) return undefined;
     try {
       if (this.deliveryEnvironment.draft) {
         this.cached = await this.fetchDraftConfig();
+        if (this.cached) this.startupSeed = undefined;
         this.failure = undefined;
         return this.cached;
       }
@@ -3485,14 +3498,26 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
       if (this.cancellation.signal.aborted) return undefined;
       if (cdnConfig) {
         this.cached = cdnConfig;
+        this.startupSeed = undefined;
         this.unreadablePayload = false;
         this.failure = undefined;
         return this.cached;
       }
-      if (this.trustedManifestKeys.length > 0) this.deliveryEnvironment.refuse('environment_manifest_trust_failed');
+      if (this.trustedManifestKeys.length > 0) {
+        if (this.startupSeed && this.cdnFailure?.status && this.cdnFailure.status >= 500) {
+          this.failure = this.cdnFailure;
+          return undefined;
+        }
+        this.deliveryEnvironment.refuse('environment_manifest_trust_failed');
+      }
       return await this.fetchLegacyConfig();
     } catch (error) {
       if (this.deliveryEnvironment.draft) {
+        if (this.startupSeed && error instanceof PlaybookTransportError) {
+          this.failure = playbookStepFailure('config', undefined, error.message);
+          return undefined;
+        }
+        this.startupSeed = undefined;
         const refusal = error instanceof RevTurbineEnvironmentError ? error : new RevTurbineEnvironmentError('draft_delivery_unavailable', this.deliveryEnvironment.requested);
         this.deliveryEnvironment.failure = refusal;
         this.draftRevalidation = undefined;
@@ -3502,6 +3527,7 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
         return undefined;
       }
       if (error instanceof RevTurbineEnvironmentError) {
+        this.startupSeed = undefined;
         this.cached = undefined;
         this.etag = undefined;
         this.failure = playbookStepFailure('config', undefined, error.message);
@@ -3517,11 +3543,11 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
     const scope = this.deliveryEnvironment;
     const environment = scope.requested;
     if (!environment || environment === 'production') return scope.refuse('draft_not_allowed_in_production');
-    const initial = (path: string, etag?: string) => fetch(scope.playbookSelector(credentialDestination(this.endpoint + path)), {
+    const initial = (path: string, etag?: string) => requestHostedPlaybook(scope.playbookSelector(credentialDestination(this.endpoint + path)), {
       signal: this.cancellation.signal, ...scope.requestOptions(), credentials: 'omit',
       headers: { accept: 'application/json', authorization: `Bearer ${this.token}`, ...(etag ? { 'if-none-match': etag } : {}) },
     });
-    const continuation = (url: URL) => fetch(url.toString(), {
+    const continuation = (url: URL) => requestHostedPlaybook(url.toString(), {
       signal: this.cancellation.signal, ...scope.requestOptions(), credentials: 'omit',
       headers: this.credentialKind === 'server'
         ? { accept: 'application/json', authorization: `Bearer ${this.token}` } : { accept: 'application/json' },
@@ -3532,7 +3558,10 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
     if (this.cancellation.signal.aborted) return undefined;
     if (bootstrap) await scope.checkResponse(bootstrap);
     if (!bootstrap || bootstrap.status === 404 || bootstrap.status >= 500) {
-      if (this.trustedManifestKeys.length) scope.refuse('environment_manifest_trust_failed');
+      if (this.trustedManifestKeys.length) {
+        if (this.startupSeed && (!bootstrap || bootstrap.status >= 500)) throw new PlaybookTransportError('Signed draft delivery is unavailable.');
+        scope.refuse('environment_manifest_trust_failed');
+      }
       const previous = this.draftRevalidation;
       response = await initial('/api/sdk/config', previous?.etag);
       if (response.status === 304) {
@@ -3560,6 +3589,7 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
       if (raw === undefined) {
         const res = await continuation(mutable);
         await scope.checkResponse(res);
+        if (res.status >= 500) throw new PlaybookTransportError(`Draft manifest request failed with HTTP ${res.status}.`);
         if (!res.ok) scope.refuse('draft_delivery_unavailable');
         source = draftResponseSource(res.headers, environment);
         raw = await res.json();
@@ -3578,6 +3608,7 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
       response = await continuation(immutable);
     }
     await scope.checkResponse(response);
+    if (response.status >= 500) throw new PlaybookTransportError(`Draft Playbook request failed with HTTP ${response.status}.`);
     if (!response.ok) scope.refuse('draft_delivery_unavailable');
     const bytes = new Uint8Array(await response.arrayBuffer());
     const accepted = await readDraftResponse(bytes, response.headers, environment, manifest);
@@ -3600,18 +3631,20 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
 
   /** Record a signed-delivery failure and report "no config" (BL-0012). */
   private cdnMiss(failure: RevTurbinePlaybookLoadFailure): undefined {
+    if (failure.status === 401 || failure.status === 403) this.startupSeed = undefined;
     this.cdnFailure = failure;
     return undefined;
   }
 
   private async fetchCdnConfig(): Promise<RevTurbineConfig | undefined> {
+    this.cdnFailure = undefined;
     const bootstrapUrl = this.deliveryEnvironment.playbookSelector(credentialDestination(`${this.endpoint}/api/sdk/bootstrap`));
     let stage: RevTurbinePlaybookLoadFailure['stage'] = 'bootstrap';
     let stageUrl = bootstrapUrl;
     let decodingScopedBundle = false;
     let decodingScopedResponse = false;
     try {
-      const bootstrap = await fetch(bootstrapUrl, {
+      const bootstrap = await requestHostedPlaybook(bootstrapUrl, {
         signal: this.cancellation.signal,
         ...this.deliveryEnvironment.requestOptions(),
         method: 'GET',
@@ -3655,7 +3688,7 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
       decodingScopedResponse = false;
       let manifest = await this.acceptManifest(bootstrapRaw.manifest, Date.now());
       if (!manifest) {
-        const manifestResponse = await fetch(stageUrl, {
+        const manifestResponse = await requestHostedPlaybook(stageUrl, {
           signal: this.cancellation.signal,
           method: 'GET',
           redirect: 'error',
@@ -3683,7 +3716,7 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
       stageUrl = this.validateContinuation(stageUrl, 'manifest', manifest.tenant_id, manifestEnvironment, manifest.active.sha256);
       stage = 'bundle';
       stageUrl = this.validateContinuation(this.resolveDeliveryUrl(manifest.active.url), 'bundle', manifest.tenant_id, manifestEnvironment, manifest.active.sha256);
-      const bundleResponse = await fetch(stageUrl, {
+      const bundleResponse = await requestHostedPlaybook(stageUrl, {
         signal: this.cancellation.signal,
         redirect: 'error',
         method: 'GET',
@@ -3732,6 +3765,7 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
       return accepted;
     } catch (error) {
       if (error instanceof RevTurbineEnvironmentError) throw error;
+      if (error instanceof PlaybookTransportError && this.trustedManifestKeys.length && this.startupSeed) throw error;
       if (decodingScopedResponse) {
         this.deliveryEnvironment.refuse(stage === 'manifest' ? 'environment_manifest_invalid' : 'environment_bootstrap_invalid');
       }
@@ -3844,6 +3878,7 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
    * delivery's reason appended.
    */
   private legacyMiss(failure: RevTurbinePlaybookLoadFailure): RevTurbineConfig | undefined {
+    if (failure.status === 401 || failure.status === 403 || this.unreadablePayload) this.startupSeed = undefined;
     const cdn = this.cdnFailure;
     if (cdn && (cdn.status === 401 || cdn.status === 403)) {
       this.failure = cdn;
@@ -3941,6 +3976,7 @@ class ServerLaunchedPlaybookProvider implements RuntimePlaybookProvider {
       if (this.cancellation.signal.aborted) return undefined;
       if (next) {
         if (delivered) this.admitDeliveredTenant(delivered);
+        this.startupSeed = undefined;
         this.deliveryEnvironment.admit(reported);
         this.verifiedDigest = expectedSha ?? undefined;
         this.cached = next;
@@ -4751,7 +4787,7 @@ export class RevTurbineCustomerSdk {
   private get tenantId(): string | undefined {
     return this.configProvider?.adoptedTenantId?.()
       ?? this.configuredTenantId
-      ?? (this.getConfiguredPlaybook()?.tenant_id || undefined);
+      ?? (this.configProvider?.deliveryEnvironment ? undefined : this.getConfiguredPlaybook()?.tenant_id || undefined);
   }
 
   /**
@@ -4781,7 +4817,7 @@ export class RevTurbineCustomerSdk {
 
     // BL-0365: a Playbook the app supplies was never exported, so it carries
     // no built-in `rt.*` definitions; synthesize them from the catalogue here.
-    const initialConfig = options.playbook === 'draft' ? undefined : withLocalBuiltinSegments(configArtifactForRuntime(
+    const initialConfig = withLocalBuiltinSegments(configArtifactForRuntime(
       resolveLocalPlaybook(options.localRuntime),
       'localRuntime.playbook',
       targetDefaults,
@@ -4796,7 +4832,7 @@ export class RevTurbineCustomerSdk {
       );
     }
 
-    // Connected mode refreshes a supplied startup seed as well as a cold load.
+    // Hosted delivery must authenticate its first snapshot even when a bundle was supplied.
     // LocalOnly keeps the caller-supplied snapshot static.
     const runtimeMode = options.runtimeMode ?? RuntimeMode.Server;
     // The public key in a browser; on a backend, the server key when supplied
@@ -4840,6 +4876,7 @@ export class RevTurbineCustomerSdk {
       let previousConfig: RevTurbineConfig | undefined;
       try {
         previousConfig = this.getConfiguredPlaybook();
+        const previousEnvironment = scope?.admitted;
         await this.configProvider?.refresh?.(explicit);
         if (this.disposed) return;
         if (this.configProvider?.deliveryEnvironment?.failure) {
@@ -4849,7 +4886,7 @@ export class RevTurbineCustomerSdk {
         if (this.getConfiguredPlaybook()) {
           this.playbookAdmissionRefused = false;
           this.warnUnboundEnvironmentPrices();
-          if (!previousConfig) this.autoFetchClientContext();
+          if (!previousConfig || (!previousEnvironment && scope?.admitted)) this.autoFetchClientContext();
         }
         this.warnPlaybookLoadFailure(this.configProvider?.lastLoadFailure?.());
         this.rebuildSegmentPredicateFieldIndex();
@@ -4887,10 +4924,12 @@ export class RevTurbineCustomerSdk {
   /**
    * Return a typed refusal for an exact selected unbound sandbox price.
    * Undefined is not proof of checkout availability: it also covers an absent
-   * or ambiguous selection, which leaves the application free to choose.
+   * or ambiguous selection and a hosted environment still awaiting admission.
    * @public
    */
   getCheckoutUnavailableReason(selection?: RevTurbineCheckoutSelection): RevTurbineCheckoutUnavailableError | undefined {
+    const scope = this.configProvider?.deliveryEnvironment;
+    if (scope && (!scope.admitted || scope.failure)) return undefined;
     return selectedCheckoutUnavailable(this.getConfiguredPlaybook(), selection);
   }
 
@@ -4907,6 +4946,13 @@ export class RevTurbineCustomerSdk {
     resolvers: CtaResolverRegistry = getDefaultCtaResolverRegistry(),
     fallback?: CtaFallback,
   ): boolean {
+    const scope = this.configProvider?.deliveryEnvironment;
+    if (this.localRuntime?.playbook && scope && (!scope.admitted || scope.failure) && canonicalCtaActionType(uiPath.type) === 'open_checkout') {
+      // An app-owned checkout may use its verified catalog, even for a path
+      // supplied directly by a headless caller.
+      fallback?.(withoutHostedPriceBindings(uiPath));
+      return false;
+    }
     return dispatchPlacementCta(uiPath, context, resolvers, fallback, (path, cta) => {
       let selection: RevTurbineCheckoutSelection | undefined;
       try {
@@ -10796,8 +10842,10 @@ export class RevTurbineCustomerSdk {
     } else {
       // Server mode (plan 159): fetch the launched Playbook from the control
       // plane so entitlements evaluate LOCALLY — no per-check round-trip. The
-      // config provider is TTL-gated + ETag-revalidated, so this is a cheap poll.
-      await this.refreshPlaybookSnapshot();
+      // A startup seed can answer while the hosted request is still pending.
+      const refresh = this.refreshPlaybookSnapshot();
+      const scope = this.configProvider?.deliveryEnvironment;
+      if (!scope || scope.admitted || !this.getConfiguredPlaybook()) await refresh;
     }
 
     // Proven local evaluation against the configured Playbook (both modes),
@@ -12963,10 +13011,9 @@ export function resolveBrowserPublicKey(options: BrowserKeyOptions): string | un
  *
  * A Playbook with no `runtimeMode` defaults to `local_only`, and only then are
  * the local placeholders (`tenantId`, `publicKey`, `endpoint`) applied. With an
- * explicit connected `runtimeMode` the Playbook is a startup seed: the init
- * keeps exactly the credentials and endpoint it was given, so a key-only
- * browser init uses the hosted default endpoint and learns its tenant from the
- * key, exactly like an init without a seed.
+ * explicit connected `runtimeMode`, the SDK keeps the supplied credentials and
+ * endpoint. A key-only browser init uses the hosted default endpoint and
+ * learns its tenant from authenticated delivery.
  */
 function normalizeInitOptions(options: RevTurbineInitInputOptions): RevTurbineInitWithProviderOptions {
   // Either config key counts: a Playbook supplied via the canonical `playbook`

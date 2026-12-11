@@ -134,14 +134,15 @@ describe('connected environment admission', () => {
     expect(warn.mock.calls.filter(([message]) => String(message).includes("key's tenant"))).toHaveLength(1);
   });
 
-  it('refuses a marked cold 304 and does not trust a startup seed', async () => {
+  it('refuses a marked cold 304 instead of admitting the startup seed', async () => {
     vi.stubGlobal('fetch', directRouter(() => new Response(null, { status: 304, headers: {
       'x-rt-environment-id': 'staging', 'x-bundle-sha256': 'a'.repeat(64),
     } })));
     const sdk = new RevTurbineCustomerSdk({ ...options, localRuntime: { playbook: body } });
     clients.push(sdk);
-    expect(sdk.getPlaybook()).toBeUndefined();
+    expect(sdk.getPlaybook()).toBeDefined();
     await expect(sdk.whenEnvironmentAdmitted()).rejects.toMatchObject({ code: 'environment_cold_not_modified' });
+    expect(sdk.getPlaybook()).toBeUndefined();
   });
 
   it('checks exact response bytes and refuses cross-environment content', async () => {

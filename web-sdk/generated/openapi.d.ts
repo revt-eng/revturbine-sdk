@@ -785,7 +785,7 @@ export interface components {
             origin?: components["schemas"]["Anon_093ed29338d0"];
             playbook_version?: components["schemas"]["Anon_4fc4bfa2adad_11"];
             decision_id?: components["schemas"]["Anon_4fc4bfa2adad_12"];
-            test?: components["schemas"]["Anon_fb9ddeea992e_2"];
+            test?: components["schemas"]["Anon_fb9ddeea992e_5"];
             playbook_provenance?: components["schemas"]["Anon_30c131f53652"];
         };
         /** @enum {string} */
@@ -832,7 +832,7 @@ export interface components {
             user_id: components["schemas"]["Anon_761f976a1da1_1"];
             seat_type_handle?: components["schemas"]["Anon_abb9584a79fc_1"];
             builtin_dimensions?: components["schemas"]["Anon_7720c3584d94"];
-            override?: components["schemas"]["Anon_fb9ddeea992e_5"];
+            override?: components["schemas"]["Anon_fb9ddeea992e_8"];
         };
         /** @default 1 */
         Anon_9370e83b9cfe: number;
@@ -1202,8 +1202,8 @@ export interface components {
         Anon_f090cb615c84_23: string | null;
         Anon_4fc4bfa2adad_12: components["schemas"]["Anon_f090cb615c84_24"];
         Anon_f090cb615c84_24: string | null;
-        Anon_fb9ddeea992e_2: components["schemas"]["Anon_7cb541e84f22_33"];
-        Anon_7cb541e84f22_33: boolean;
+        Anon_fb9ddeea992e_5: components["schemas"]["Anon_7cb541e84f22_38"];
+        Anon_7cb541e84f22_38: boolean;
         Anon_30c131f53652: components["schemas"]["DraftEventProvenance"];
         /** @constant */
         Anon_ddbe08341a84: "draft";
@@ -1286,8 +1286,8 @@ export interface components {
         Anon_59a9cbd75a66: components["schemas"]["Anon_ea3031eacbdb"] | null;
         Anon_10d900d3a9e4: components["schemas"]["Anon_4304284c431c"] | null;
         Anon_01efac8cdc3b: components["schemas"]["Anon_eca965e9cb3d"] | null;
-        Anon_fb9ddeea992e_5: components["schemas"]["Anon_7cb541e84f22_38"];
-        Anon_7cb541e84f22_38: boolean;
+        Anon_fb9ddeea992e_8: components["schemas"]["Anon_7cb541e84f22_43"];
+        Anon_7cb541e84f22_43: boolean;
         Plan: {
             id: components["schemas"]["Anon_fb248bf5a9f7_9"];
             created_at: components["schemas"]["Anon_be3e2585472d_2"];
@@ -1387,7 +1387,7 @@ export interface components {
             currency: components["schemas"]["Anon_1788a9a8a0b9_2"];
             pricing_model: components["schemas"]["Anon_1b09b93e2f83_5"];
             nickname: components["schemas"]["Anon_f7fb9744a6e4_12"];
-            is_mock: components["schemas"]["Anon_062d958a93c4_7"];
+            is_mock: components["schemas"]["Anon_062d958a93c4_9"];
             last_updated_from_stripe: components["schemas"]["Anon_711dc9708535_7"];
         };
         Entitlement: {
@@ -1445,13 +1445,13 @@ export interface components {
             rate_value?: components["schemas"]["Anon_9c7f41b09bde_4"];
             one_time_grant?: components["schemas"]["Anon_9c7f41b09bde_5"];
             allowance_value?: components["schemas"]["Anon_811366723713_3"];
-            rollover_enabled?: components["schemas"]["Anon_fb9ddeea992e_6"];
+            rollover_enabled?: components["schemas"]["Anon_fb9ddeea992e_9"];
             max_balance: components["schemas"]["Anon_d84a41962ed1_1"];
             seat_type_id?: components["schemas"]["Anon_96f9066c2fdc_40"];
             included_count?: components["schemas"]["Anon_5d154a3d9b9e_1"];
             at_limit_behavior?: components["schemas"]["Anon_28e076aa98f9_1"];
             stripe_metered_price_id?: components["schemas"]["Anon_96f9066c2fdc_41"];
-            enabled?: components["schemas"]["Anon_fb9ddeea992e_7"];
+            enabled?: components["schemas"]["Anon_fb9ddeea992e_10"];
             allocation?: components["schemas"]["Anon_a7c491664ac5_4"];
             max_seats?: components["schemas"]["Anon_0dc47bdde23b_1"];
             amount_cents?: components["schemas"]["Anon_18968514c96d_1"];
@@ -1488,13 +1488,13 @@ export interface components {
             rate_value?: components["schemas"]["Anon_9c7f41b09bde_4"];
             one_time_grant?: components["schemas"]["Anon_9c7f41b09bde_5"];
             allowance_value?: components["schemas"]["Anon_811366723713_3"];
-            rollover_enabled?: components["schemas"]["Anon_fb9ddeea992e_6"];
+            rollover_enabled?: components["schemas"]["Anon_fb9ddeea992e_9"];
             max_balance: components["schemas"]["Anon_d84a41962ed1_1"];
             seat_type_id?: components["schemas"]["Anon_96f9066c2fdc_40"];
             included_count?: components["schemas"]["Anon_5d154a3d9b9e_1"];
             at_limit_behavior?: components["schemas"]["Anon_28e076aa98f9_1"];
             stripe_metered_price_id?: components["schemas"]["Anon_96f9066c2fdc_41"];
-            enabled?: components["schemas"]["Anon_fb9ddeea992e_7"];
+            enabled?: components["schemas"]["Anon_fb9ddeea992e_10"];
             allocation?: components["schemas"]["Anon_a7c491664ac5_4"];
             max_seats?: components["schemas"]["Anon_0dc47bdde23b_1"];
             amount_cents?: components["schemas"]["Anon_18968514c96d_1"];
@@ -1524,7 +1524,7 @@ export interface components {
             rule_id: components["schemas"]["Anon_57796118d046_38"];
             experiment_id: components["schemas"]["Anon_57796118d046_39"];
             variant_name: components["schemas"]["Anon_872e58432369_2"];
-            is_control: components["schemas"]["Anon_062d958a93c4_8"];
+            is_control: components["schemas"]["Anon_062d958a93c4_10"];
             override_fields: components["schemas"]["Anon_5142f8473790_6"];
         };
         Placement: {
@@ -1555,9 +1555,9 @@ export interface components {
             trial_progress_percent?: components["schemas"]["Anon_b3e59c48ae6e_2"];
             days_before_end?: components["schemas"]["Anon_7e1e37293611_9"];
             qualifier?: components["schemas"]["Anon_a8be2b5da5e8_1"];
-            activation_window_start?: components["schemas"]["Anon_e077e17ea982_5"];
-            activation_window_end?: components["schemas"]["Anon_e077e17ea982_6"];
-            slot_default: components["schemas"]["Anon_062d958a93c4_9"];
+            activation_window_start?: components["schemas"]["Anon_e077e17ea982_6"];
+            activation_window_end?: components["schemas"]["Anon_e077e17ea982_7"];
+            slot_default: components["schemas"]["Anon_062d958a93c4_11"];
             metadata: components["schemas"]["Anon_f27cb44c32f6_17"];
         };
         PlacementWriteResponse: {
@@ -1588,9 +1588,9 @@ export interface components {
             trial_progress_percent?: components["schemas"]["Anon_b3e59c48ae6e_2"];
             days_before_end?: components["schemas"]["Anon_7e1e37293611_9"];
             qualifier?: components["schemas"]["Anon_a8be2b5da5e8_1"];
-            activation_window_start?: components["schemas"]["Anon_e077e17ea982_5"];
-            activation_window_end?: components["schemas"]["Anon_e077e17ea982_6"];
-            slot_default: components["schemas"]["Anon_062d958a93c4_9"];
+            activation_window_start?: components["schemas"]["Anon_e077e17ea982_6"];
+            activation_window_end?: components["schemas"]["Anon_e077e17ea982_7"];
+            slot_default: components["schemas"]["Anon_062d958a93c4_11"];
             metadata: components["schemas"]["Anon_f27cb44c32f6_17"];
             warnings?: components["schemas"]["Anon_deca7bd23776"];
         };
@@ -1659,20 +1659,20 @@ export interface components {
         /** @enum {string} */
         SurfaceSlotStatus: "live" | "idle";
         ValidationFinding: {
-            code: components["schemas"]["Anon_00404e686415_65"];
+            code: components["schemas"]["Anon_00404e686415_67"];
             severity: components["schemas"]["Anon_6c3af7f05e79"];
             targetRef: components["schemas"]["TargetRef"];
-            message: components["schemas"]["Anon_00404e686415_71"];
-            specRef?: components["schemas"]["Anon_00404e686415_72"];
-            detail?: components["schemas"]["Anon_00404e686415_73"];
-            spotlight?: components["schemas"]["Anon_7cb541e84f22_105"];
+            message: components["schemas"]["Anon_00404e686415_73"];
+            specRef?: components["schemas"]["Anon_00404e686415_74"];
+            detail?: components["schemas"]["Anon_00404e686415_75"];
+            spotlight?: components["schemas"]["Anon_7cb541e84f22_110"];
         };
         TargetRef: {
-            object_type?: components["schemas"]["Anon_00404e686415_66"];
-            object_id?: components["schemas"]["Anon_00404e686415_67"];
-            field?: components["schemas"]["Anon_00404e686415_68"];
-            studio?: components["schemas"]["Anon_00404e686415_69"];
-            href?: components["schemas"]["Anon_00404e686415_70"];
+            object_type?: components["schemas"]["Anon_00404e686415_68"];
+            object_id?: components["schemas"]["Anon_00404e686415_69"];
+            field?: components["schemas"]["Anon_00404e686415_70"];
+            studio?: components["schemas"]["Anon_00404e686415_71"];
+            href?: components["schemas"]["Anon_00404e686415_72"];
             path?: components["schemas"]["Anon_8dcb03fce87a"];
         };
         null: {
@@ -1690,7 +1690,7 @@ export interface components {
             tenant_id: components["schemas"]["Anon_fb248bf5a9f7_10"];
             user_id: components["schemas"]["Anon_761f976a1da1_7"];
             builtin_dimensions: components["schemas"]["Anon_ad3c35aa933d"];
-            resolved_at: components["schemas"]["Anon_3c179513a5d9_23"];
+            resolved_at: components["schemas"]["Anon_3c179513a5d9_21"];
         };
         Anon_fb248bf5a9f7_9: string;
         /** Format: date-time */
@@ -1719,23 +1719,23 @@ export interface components {
         Anon_7f83d3357e9c_1: components["schemas"]["Anon_f090cb615c84_32"];
         Anon_f090cb615c84_32: string | null;
         /** @default true */
-        Anon_d295959bf4db_2: components["schemas"]["Anon_7cb541e84f22_74"];
-        Anon_7cb541e84f22_74: boolean;
+        Anon_d295959bf4db_2: components["schemas"]["Anon_7cb541e84f22_79"];
+        Anon_7cb541e84f22_79: boolean;
         /** @default false */
-        Anon_4dc549443053_1: components["schemas"]["Anon_7cb541e84f22_75"];
-        Anon_7cb541e84f22_75: boolean;
+        Anon_4dc549443053_1: components["schemas"]["Anon_7cb541e84f22_80"];
+        Anon_7cb541e84f22_80: boolean;
         /** @default null */
         Anon_e4ee8e45dcea_1: components["schemas"]["Anon_b0c21ae8f968_29"];
         Anon_b0c21ae8f968_29: string | null;
         /** @default 1 */
-        Anon_ffffc3c874cb_1: components["schemas"]["Anon_ea288f4ef558_18"];
-        Anon_ea288f4ef558_18: number;
+        Anon_ffffc3c874cb_1: components["schemas"]["Anon_ea288f4ef558_19"];
+        Anon_ea288f4ef558_19: number;
         /** @default null */
         Anon_71a2fb329804_1: components["schemas"]["Anon_86192233f412_1"];
         Anon_86192233f412_1: number | null;
         Anon_fb248bf5a9f7_11: string;
-        Anon_4c26b3baab05_14: components["schemas"]["Anon_52ba84a4bbf3_3"];
-        Anon_52ba84a4bbf3_3: string;
+        Anon_4c26b3baab05_14: components["schemas"]["Anon_52ba84a4bbf3_4"];
+        Anon_52ba84a4bbf3_4: string;
         Anon_af12d548dbee_21: components["schemas"]["Anon_0eb2e3b6e08c_6"];
         /** @default 0 */
         Anon_2aa59aec1f23_3: components["schemas"]["Anon_97cc9ecfdea9_37"];
@@ -1760,12 +1760,12 @@ export interface components {
         Anon_1b09b93e2f83_3: components["schemas"]["PricingModel"];
         /** @default public */
         Anon_a5e31586a542_5: components["schemas"]["PlanVisibility"];
-        Anon_96f9066c2fdc_36: components["schemas"]["Anon_00404e686415_41"];
-        Anon_00404e686415_41: string;
+        Anon_96f9066c2fdc_36: components["schemas"]["Anon_00404e686415_43"];
+        Anon_00404e686415_43: string;
         /** @default static */
         Anon_b5714cb1e73b_1: components["schemas"]["PriceSource"];
         Anon_fb248bf5a9f7_13: string;
-        Anon_4c26b3baab05_15: components["schemas"]["Anon_52ba84a4bbf3_3"];
+        Anon_4c26b3baab05_15: components["schemas"]["Anon_52ba84a4bbf3_4"];
         Anon_af12d548dbee_22: components["schemas"]["Anon_0eb2e3b6e08c_6"];
         /** @default 0 */
         Anon_f95d5b2e4f52_6: components["schemas"]["Anon_278eaeabce08_7"];
@@ -1786,8 +1786,8 @@ export interface components {
         Anon_1b09b93e2f83_4: components["schemas"]["PricingModel"];
         /** @default public */
         Anon_a5e31586a542_7: components["schemas"]["PlanVisibility"];
-        Anon_96f9066c2fdc_37: components["schemas"]["Anon_00404e686415_42"];
-        Anon_00404e686415_42: string;
+        Anon_96f9066c2fdc_37: components["schemas"]["Anon_00404e686415_44"];
+        Anon_00404e686415_44: string;
         /** @default static */
         Anon_43943d0e9ae5_1: components["schemas"]["Anon_4fc7f7e3b3e6_1"];
         /** @enum {string} */
@@ -1804,11 +1804,11 @@ export interface components {
         Anon_f7fb9744a6e4_12: components["schemas"]["Anon_f090cb615c84_35"];
         Anon_f090cb615c84_35: string | null;
         /** @default false */
-        Anon_062d958a93c4_7: components["schemas"]["Anon_7cb541e84f22_76"];
-        Anon_7cb541e84f22_76: boolean;
+        Anon_062d958a93c4_9: components["schemas"]["Anon_7cb541e84f22_81"];
+        Anon_7cb541e84f22_81: boolean;
         Anon_711dc9708535_7: components["schemas"]["Anon_11c9ad639448_1"];
         Anon_fb248bf5a9f7_15: string;
-        Anon_4c26b3baab05_16: components["schemas"]["Anon_52ba84a4bbf3_3"];
+        Anon_4c26b3baab05_16: components["schemas"]["Anon_52ba84a4bbf3_4"];
         Anon_af12d548dbee_23: components["schemas"]["Anon_0eb2e3b6e08c_6"];
         Anon_7e1c99abdd77_3: components["schemas"]["Anon_373775e26848_8"];
         Anon_373775e26848_8: string;
@@ -1834,8 +1834,8 @@ export interface components {
         Anon_70ee2ddbc798_1: components["schemas"]["EntitlementRuleTargetKind"];
         Anon_57796118d046_36: string;
         /** @default [] */
-        Anon_f8dbfffc0ce2_10: components["schemas"]["Anon_681004346c78_13"];
-        Anon_681004346c78_13: string[];
+        Anon_f8dbfffc0ce2_10: components["schemas"]["Anon_681004346c78_14"];
+        Anon_681004346c78_14: string[];
         /** @default public */
         Anon_b26f420c5d82_1: components["schemas"]["RuleVisibility"];
         Anon_b2cdc2167b65_2: components["schemas"]["Anon_479ce264714e_1"] | null;
@@ -1849,41 +1849,41 @@ export interface components {
         Anon_25c82cf56487_2: components["schemas"]["EnforcementMode"];
         Anon_82a173df2abc_2: components["schemas"]["Anon_ff52ebcb2a4e_1"];
         Anon_ff52ebcb2a4e_1: number;
-        Anon_96f9066c2fdc_38: components["schemas"]["Anon_00404e686415_43"];
-        Anon_00404e686415_43: string;
+        Anon_96f9066c2fdc_38: components["schemas"]["Anon_00404e686415_45"];
+        Anon_00404e686415_45: string;
         Anon_7e1e37293611_8: components["schemas"]["Anon_97cc9ecfdea9_38"];
         Anon_97cc9ecfdea9_38: number;
-        Anon_96f9066c2fdc_39: components["schemas"]["Anon_00404e686415_44"];
-        Anon_00404e686415_44: string;
+        Anon_96f9066c2fdc_39: components["schemas"]["Anon_00404e686415_46"];
+        Anon_00404e686415_46: string;
         Anon_9c7f41b09bde_4: components["schemas"]["Anon_cddf8275afa1_8"];
         Anon_cddf8275afa1_8: number;
         Anon_9c7f41b09bde_5: components["schemas"]["Anon_cddf8275afa1_9"];
         Anon_cddf8275afa1_9: number;
         Anon_811366723713_3: components["schemas"]["Anon_4c1d2cc17cf8_3"];
         Anon_4c1d2cc17cf8_3: number | "unlimited";
-        Anon_fb9ddeea992e_6: components["schemas"]["Anon_7cb541e84f22_77"];
-        Anon_7cb541e84f22_77: boolean;
+        Anon_fb9ddeea992e_9: components["schemas"]["Anon_7cb541e84f22_82"];
+        Anon_7cb541e84f22_82: boolean;
         /** @default null */
         Anon_d84a41962ed1_1: components["schemas"]["Anon_853b74b4f5a9_2"];
         Anon_853b74b4f5a9_2: (number | "unlimited") | null;
-        Anon_96f9066c2fdc_40: components["schemas"]["Anon_00404e686415_45"];
-        Anon_00404e686415_45: string;
+        Anon_96f9066c2fdc_40: components["schemas"]["Anon_00404e686415_47"];
+        Anon_00404e686415_47: string;
         Anon_5d154a3d9b9e_1: components["schemas"]["Anon_e41be67a03a1_1"];
         Anon_e41be67a03a1_1: number | "unlimited";
         Anon_28e076aa98f9_1: components["schemas"]["Anon_408f15090b22_1"];
         /** @enum {string} */
         Anon_408f15090b22_1: "hard_cap" | "auto_upgrade_at_renewal";
-        Anon_96f9066c2fdc_41: components["schemas"]["Anon_00404e686415_46"];
-        Anon_00404e686415_46: string;
-        Anon_fb9ddeea992e_7: components["schemas"]["Anon_7cb541e84f22_78"];
-        Anon_7cb541e84f22_78: boolean;
+        Anon_96f9066c2fdc_41: components["schemas"]["Anon_00404e686415_48"];
+        Anon_00404e686415_48: string;
+        Anon_fb9ddeea992e_10: components["schemas"]["Anon_7cb541e84f22_83"];
+        Anon_7cb541e84f22_83: boolean;
         Anon_a7c491664ac5_4: components["schemas"]["UsageAllocation"];
         Anon_0dc47bdde23b_1: components["schemas"]["Anon_853b74b4f5a9_3"];
         Anon_853b74b4f5a9_3: (number | "unlimited") | null;
         Anon_18968514c96d_1: components["schemas"]["Anon_278eaeabce08_9"];
         Anon_278eaeabce08_9: number;
-        Anon_96f9066c2fdc_42: components["schemas"]["Anon_00404e686415_47"];
-        Anon_00404e686415_47: string;
+        Anon_96f9066c2fdc_42: components["schemas"]["Anon_00404e686415_49"];
+        Anon_00404e686415_49: string;
         Anon_94e2b717b43e: components["schemas"]["Anon_b9f8542e5a53"];
         Anon_b9f8542e5a53: components["schemas"]["EntitlementRuleWarning"][];
         Anon_47cb53910d2c: components["schemas"]["EntitlementRuleWarningCode"];
@@ -1895,15 +1895,15 @@ export interface components {
         Anon_57796118d046_39: string;
         Anon_872e58432369_2: string;
         /** @default false */
-        Anon_062d958a93c4_8: components["schemas"]["Anon_7cb541e84f22_79"];
-        Anon_7cb541e84f22_79: boolean;
+        Anon_062d958a93c4_10: components["schemas"]["Anon_7cb541e84f22_84"];
+        Anon_7cb541e84f22_84: boolean;
         /** @default {} */
         Anon_5142f8473790_6: components["schemas"]["Anon_c65c1fbd5acf_13"];
         Anon_c65c1fbd5acf_13: {
             [key: string]: unknown;
         };
         Anon_fb248bf5a9f7_17: string;
-        Anon_4c26b3baab05_17: components["schemas"]["Anon_52ba84a4bbf3_3"];
+        Anon_4c26b3baab05_17: components["schemas"]["Anon_52ba84a4bbf3_4"];
         Anon_af12d548dbee_24: components["schemas"]["Anon_0eb2e3b6e08c_6"];
         Anon_ee9224780226_5: components["schemas"]["Anon_853cc883e392_1"];
         Anon_373775e26848_9: string;
@@ -1913,18 +1913,18 @@ export interface components {
         /** @default 0 */
         Anon_f95d5b2e4f52_8: components["schemas"]["Anon_278eaeabce08_10"];
         Anon_278eaeabce08_10: number;
-        Anon_96f9066c2fdc_43: components["schemas"]["Anon_00404e686415_48"];
-        Anon_00404e686415_48: string;
-        Anon_96f9066c2fdc_44: components["schemas"]["Anon_00404e686415_49"];
-        Anon_00404e686415_49: string;
-        Anon_96f9066c2fdc_45: components["schemas"]["Anon_00404e686415_50"];
+        Anon_96f9066c2fdc_43: components["schemas"]["Anon_00404e686415_50"];
         Anon_00404e686415_50: string;
+        Anon_96f9066c2fdc_44: components["schemas"]["Anon_00404e686415_51"];
+        Anon_00404e686415_51: string;
+        Anon_96f9066c2fdc_45: components["schemas"]["Anon_00404e686415_52"];
+        Anon_00404e686415_52: string;
         Anon_82a173df2abc_3: components["schemas"]["Anon_ff52ebcb2a4e_1"];
         Anon_66461f6ab64d_1: components["schemas"]["Anon_1e39f641876a_1"];
         /** @enum {string} */
         Anon_1e39f641876a_1: "free" | "reverse";
-        Anon_96f9066c2fdc_46: components["schemas"]["Anon_00404e686415_51"];
-        Anon_00404e686415_51: string;
+        Anon_96f9066c2fdc_46: components["schemas"]["Anon_00404e686415_53"];
+        Anon_00404e686415_53: string;
         Anon_b3e59c48ae6e_2: components["schemas"]["Anon_1ef289951720_4"];
         Anon_1ef289951720_4: number;
         Anon_7e1e37293611_9: components["schemas"]["Anon_97cc9ecfdea9_39"];
@@ -1932,15 +1932,15 @@ export interface components {
         Anon_a8be2b5da5e8_1: components["schemas"]["Anon_aa6d7e4eede4_1"];
         /** @enum {string} */
         Anon_aa6d7e4eede4_1: "none_always_on" | "overage_vs_upgrade" | "time_bound" | "payment_failed" | "payment_at_risk";
-        Anon_e077e17ea982_5: components["schemas"]["Anon_02ecf48bed22_8"];
-        /** Format: date-time */
-        Anon_02ecf48bed22_8: string;
         Anon_e077e17ea982_6: components["schemas"]["Anon_02ecf48bed22_9"];
         /** Format: date-time */
         Anon_02ecf48bed22_9: string;
+        Anon_e077e17ea982_7: components["schemas"]["Anon_02ecf48bed22_10"];
+        /** Format: date-time */
+        Anon_02ecf48bed22_10: string;
         /** @default false */
-        Anon_062d958a93c4_9: components["schemas"]["Anon_7cb541e84f22_80"];
-        Anon_7cb541e84f22_80: boolean;
+        Anon_062d958a93c4_11: components["schemas"]["Anon_7cb541e84f22_85"];
+        Anon_7cb541e84f22_85: boolean;
         Anon_f27cb44c32f6_17: components["schemas"]["Anon_f2d1b3e449b4_1"];
         Anon_deca7bd23776: components["schemas"]["Anon_4683dfa2b0e7"];
         Anon_4683dfa2b0e7: components["schemas"]["PlacementWarning"][];
@@ -1955,17 +1955,17 @@ export interface components {
         Anon_f95d5b2e4f52_9: components["schemas"]["Anon_278eaeabce08_11"];
         Anon_278eaeabce08_11: number;
         /** @default [] */
-        Anon_f8dbfffc0ce2_11: components["schemas"]["Anon_681004346c78_14"];
-        Anon_681004346c78_14: string[];
-        /** @default [] */
-        Anon_f8dbfffc0ce2_12: components["schemas"]["Anon_681004346c78_15"];
+        Anon_f8dbfffc0ce2_11: components["schemas"]["Anon_681004346c78_15"];
         Anon_681004346c78_15: string[];
         /** @default [] */
-        Anon_f8dbfffc0ce2_13: components["schemas"]["Anon_681004346c78_16"];
+        Anon_f8dbfffc0ce2_12: components["schemas"]["Anon_681004346c78_16"];
         Anon_681004346c78_16: string[];
         /** @default [] */
-        Anon_f8dbfffc0ce2_14: components["schemas"]["Anon_681004346c78_17"];
+        Anon_f8dbfffc0ce2_13: components["schemas"]["Anon_681004346c78_17"];
         Anon_681004346c78_17: string[];
+        /** @default [] */
+        Anon_f8dbfffc0ce2_14: components["schemas"]["Anon_681004346c78_18"];
+        Anon_681004346c78_18: string[];
         Anon_57796118d046_42: string;
         /** @default {} */
         Anon_5142f8473790_7: components["schemas"]["Anon_c65c1fbd5acf_14"];
@@ -1982,10 +1982,10 @@ export interface components {
         Anon_c65c1fbd5acf_15: {
             [key: string]: unknown;
         };
-        Anon_96f9066c2fdc_47: components["schemas"]["Anon_00404e686415_52"];
-        Anon_00404e686415_52: string;
-        Anon_96f9066c2fdc_48: components["schemas"]["Anon_00404e686415_53"];
-        Anon_00404e686415_53: string;
+        Anon_96f9066c2fdc_47: components["schemas"]["Anon_00404e686415_54"];
+        Anon_00404e686415_54: string;
+        Anon_96f9066c2fdc_48: components["schemas"]["Anon_00404e686415_55"];
+        Anon_00404e686415_55: string;
         /** @default null */
         Anon_45e0e0d4a0da_4: components["schemas"]["Anon_c648138a0918_17"];
         Anon_c648138a0918_17: number | null;
@@ -2001,13 +2001,13 @@ export interface components {
         Anon_beae1a1b3acf_1: components["schemas"]["Anon_761abd3347d0_1"];
         /** @enum {string} */
         Anon_761abd3347d0_1: "next_tier_up" | "best_value" | "custom";
-        Anon_96f9066c2fdc_49: components["schemas"]["Anon_00404e686415_54"];
-        Anon_00404e686415_54: string;
+        Anon_96f9066c2fdc_49: components["schemas"]["Anon_00404e686415_56"];
+        Anon_00404e686415_56: string;
         Anon_872e58432369_4: string;
         Anon_67e8169f51c4: components["schemas"]["ComponentType"];
         /** @default [] */
-        Anon_f8dbfffc0ce2_15: components["schemas"]["Anon_681004346c78_18"];
-        Anon_681004346c78_18: string[];
+        Anon_f8dbfffc0ce2_15: components["schemas"]["Anon_681004346c78_19"];
+        Anon_681004346c78_19: string[];
         /** @default fixed */
         Anon_28f393a0fbc4: components["schemas"]["Anon_e6e93d3e6556"];
         /** @enum {string} */
@@ -2030,7 +2030,7 @@ export interface components {
         Anon_b32f11b2ff5e_2: components["schemas"]["Anon_97cc9ecfdea9_40"];
         Anon_97cc9ecfdea9_40: number;
         Anon_fb248bf5a9f7_21: string;
-        Anon_4c26b3baab05_20: components["schemas"]["Anon_52ba84a4bbf3_3"];
+        Anon_4c26b3baab05_20: components["schemas"]["Anon_52ba84a4bbf3_4"];
         Anon_af12d548dbee_27: components["schemas"]["Anon_0eb2e3b6e08c_6"];
         Anon_b5b008cadebe_1: components["schemas"]["ComponentType"] | components["schemas"]["DefaultTemplateIds"];
         /** @default [] */
@@ -2044,15 +2044,15 @@ export interface components {
         Anon_373775e26848_11: string;
         Anon_ee9224780226_7: components["schemas"]["Anon_853cc883e392_1"];
         Anon_fb248bf5a9f7_22: string;
-        Anon_4c26b3baab05_21: components["schemas"]["Anon_52ba84a4bbf3_3"];
+        Anon_4c26b3baab05_21: components["schemas"]["Anon_52ba84a4bbf3_4"];
         Anon_af12d548dbee_28: components["schemas"]["Anon_0eb2e3b6e08c_6"];
         /** @default {} */
         Anon_5142f8473790_11: components["schemas"]["Anon_c65c1fbd5acf_18"];
         Anon_c65c1fbd5acf_18: {
             [key: string]: unknown;
         };
-        Anon_96f9066c2fdc_52: components["schemas"]["Anon_00404e686415_59"];
-        Anon_00404e686415_59: string;
+        Anon_96f9066c2fdc_52: components["schemas"]["Anon_00404e686415_61"];
+        Anon_00404e686415_61: string;
         Anon_e3bd16668ab2: components["schemas"]["Anon_6387ddceba47"];
         Anon_6387ddceba47: {
             segment_value_id: string;
@@ -2066,7 +2066,7 @@ export interface components {
         Anon_b32f11b2ff5e_4: components["schemas"]["Anon_97cc9ecfdea9_46"];
         Anon_97cc9ecfdea9_46: number;
         Anon_fb248bf5a9f7_23: string;
-        Anon_4c26b3baab05_22: components["schemas"]["Anon_52ba84a4bbf3_3"];
+        Anon_4c26b3baab05_22: components["schemas"]["Anon_52ba84a4bbf3_4"];
         Anon_af12d548dbee_29: components["schemas"]["Anon_0eb2e3b6e08c_6"];
         Anon_f3fff0f64dfe_1: components["schemas"]["CtaActionType"];
         Anon_4fc4bfa2adad_16: components["schemas"]["Anon_f090cb615c84_38"];
@@ -2079,19 +2079,19 @@ export interface components {
             [key: string]: unknown;
         };
         Anon_f27cb44c32f6_18: components["schemas"]["Anon_f2d1b3e449b4_1"];
-        Anon_00404e686415_65: string;
+        Anon_00404e686415_67: string;
         /** @enum {string} */
         Anon_6c3af7f05e79: "error_draft" | "error_launch" | "warning" | "ai_check";
-        Anon_00404e686415_66: string;
-        Anon_00404e686415_67: string;
         Anon_00404e686415_68: string;
         Anon_00404e686415_69: string;
         Anon_00404e686415_70: string;
-        Anon_8dcb03fce87a: (string | number)[];
         Anon_00404e686415_71: string;
         Anon_00404e686415_72: string;
+        Anon_8dcb03fce87a: (string | number)[];
         Anon_00404e686415_73: string;
-        Anon_7cb541e84f22_105: boolean;
+        Anon_00404e686415_74: string;
+        Anon_00404e686415_75: string;
+        Anon_7cb541e84f22_110: boolean;
         Anon_274ba4ca49d5_28: number;
         Anon_761f976a1da1_7: string;
         Anon_a328336b75d6: {
@@ -2156,7 +2156,7 @@ export interface components {
         Anon_0375edee48c3: "activity_level" | "subscription_state" | "trial_type" | "buyer_role" | "email_type" | "billing_health" | "region" | "device_type";
         Anon_ad3c35aa933d: components["schemas"]["Anon_a328336b75d6"];
         /** Format: date-time */
-        Anon_3c179513a5d9_23: string;
+        Anon_3c179513a5d9_21: string;
         /** @default usd */
         CurrencyOutput: components["schemas"]["Anon_063c0cce3710_2"];
         EntitlementRuleTargetOutput: {

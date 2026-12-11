@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { RevTurbineProvider } from './RevTurbineProvider';
 import { useRevTurbine } from './useRevTurbine';
+import { useCan } from './useCan';
 import { RevTurbineEnvironmentError } from '../customer-side';
 
 let root: Root | undefined;
@@ -69,5 +70,53 @@ it('cancels pending identity admission when the provider unmounts', async () => 
   root = undefined;
   await act(async () => { resolveUser({ id: 'after_unmount' }); });
   expect(fetcher).not.toHaveBeenCalled();
+  expect(onError).not.toHaveBeenCalled();
+});
+
+it('publishes bundled entitlement evaluation through React after the first hosted attempt returns 503', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  let release!: (response: Response) => void;
+  const pending = new Promise<Response>(resolve => { release = resolve; });
+  vi.stubGlobal('fetch', vi.fn(async () => pending));
+  let observed: ReturnType<typeof useRevTurbine> | undefined;
+  let entitlement: ReturnType<typeof useCan> | undefined;
+  const onError = vi.fn();
+  function Probe() {
+    observed = useRevTurbine();
+    entitlement = useCan('exports');
+    return <div>{entitlement.isLoading ? 'loading' : entitlement.can ? 'export ready' : 'export denied'}</div>;
+  }
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () => {
+    root?.render(<RevTurbineProvider options={{
+      user: { id: 'connected_user', entitlements: { exports: true } }, publicKey: 'pub_test',
+      endpoint: 'https://edge.example.com', runtimeMode: 'revturbine_server',
+      analytics: false, anonymousTelemetry: false,
+      contextPolicy: { inferUser: false, inferPage: false, routerAutoTrack: false },
+      localRuntime: { playbook: {
+        artifact_type: 'playbook', format_version: '1.0.0', tenant_id: 'bundled_tenant', environment_id: 'production',
+        playbook_handle: 'default', playbook_version_id: 'bundled',
+        plans: [], entitlements: [{ unique_handle: 'exports', name: 'Exports', type: 'feature' }],
+        entitlement_rules: [], segments: [], content_ui_paths: [], placements: [],
+      } },
+    }} onError={onError}><Probe /></RevTurbineProvider>);
+  });
+  expect(observed?.isReady).toBe(false);
+  expect(observed?.sdk).toBeNull();
+  expect(entitlement?.isLoading).toBe(true);
+  await act(async () => { release(new Response(null, { status: 503 })); });
+  await vi.waitFor(async () => {
+    await act(async () => { await Promise.resolve(); });
+    expect(observed?.isReady).toBe(true);
+    expect(entitlement?.can).toBe(true);
+    expect(entitlement?.isLoading).toBe(false);
+  });
+  expect(entitlement?.result).toMatchObject({ allowed: true, reason: 'entitlement_mirrored' });
+  expect(container.textContent).toBe('export ready');
+  expect(observed?.sdk?.getPlaybook()?.playbook_version_id).toBe('bundled');
+  expect(observed?.sdk?.getPlaybookDeliveryInfo()).toBeUndefined();
   expect(onError).not.toHaveBeenCalled();
 });
