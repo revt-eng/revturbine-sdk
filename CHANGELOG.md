@@ -47,6 +47,18 @@ also require a changelog entry.
 
 ---
 
+## 0.19.2
+
+### Fixed
+
+- Restore the bundled Playbook fallback for JavaScript/TypeScript hosted
+  clients. While first delivery is pending or temporarily unavailable,
+  placements, mirrored entitlements, plan rules and credit costs evaluate
+  against the supplied bundle. For draft requests, the app supplies the
+  intended draft copy. Authenticated delivery replaces the bundle and supplies
+  environment identity and Stripe price bindings.
+  See [Hosted startup and outages](pages-build/src/content/docs/guides/runtime-modes.mdx#hosted-startup-and-outages).
+
 ## 0.19.1
 
 Release RL-4.
@@ -99,8 +111,14 @@ Release RL-4.
 
 ### Changed
 
-- **What changed:** connected startup seeds and unbound persisted/hydrated
-  answers cannot establish environment authority. Connected decision caches
+- **What changed:** Connected startup seeds cannot establish environment
+  authority. Published 0.19.1 also inadvertently stopped using bundled seeds
+  for evaluation: placements remain hidden and checks deny with
+  `config_unavailable` until the first authenticated hosted Playbook loads,
+  including checks with `user.entitlements`. See [0.19.2](#0192)
+  for the fix.
+  Unbound persisted and hydrated answers also cannot establish environment
+  authority. Connected decision caches
   now stay within one provider instance and clear on a new Playbook snapshot;
   legacy persisted keys are left untouched for local-only/custom providers.
   Scoped delivery verifies raw scope, tenant and exact bytes; configured
@@ -727,8 +745,9 @@ interaction data and have no behaviour change.
      explicit `local_only`, or a Playbook with no `runtimeMode`, which still
      defaults to it). With an explicit connected mode the SDK keeps the options
      you passed: a key-only init uses the hosted default endpoint and learns its
-     tenant from the key; the seed answers until delivery lands and stays if
-     delivery fails (`getPlaybookLoadFailure()`).
+     tenant from the key. From 0.15.0 through 0.19.0 the seed answered until
+     delivery landed and stayed active if delivery failed. See [0.19.1](#0191)
+     for the startup regression and [0.19.2](#0192) for its restoration.
    - **Landed in / Fail-closed in:** `0.15.0` / `0.15.0`. Before it, the connected
      seed was only reliable when `tenantId`, `publicKey` and `endpoint` were all
      passed.

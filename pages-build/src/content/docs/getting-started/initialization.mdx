@@ -259,17 +259,12 @@ export async function canExport(user: RevTurbineInitUser): Promise<boolean> {
 }
 ```
 
-Keep an identified session scoped to that user and operation. Share immutable
-Playbook snapshots, not sessions, between callers. A connected instance treats
-`localRuntime.playbook` as a startup seed and refreshes it from hosted delivery;
-`LocalOnly` continues using the supplied snapshot without fetching.
-
-The same holds in the browser: with `publicKey`, an explicit connected
-`runtimeMode` (`RuntimeMode.Server`) and a bundled Playbook, pass no `tenantId`
-and no `endpoint`. The SDK uses the hosted default endpoint, learns the tenant
-from the key, answers from the seed until delivery lands, and keeps the seed if
-delivery fails. Only a Playbook with **no** `runtimeMode` defaults to `local_only`
-and its placeholders.
+Keep an identified session scoped to that user and operation. You can share
+immutable Playbook snapshots between callers. A connected browser can omit
+`tenantId` and `endpoint` and use its `publicKey` with the default hosted
+endpoint. A running SDK can evaluate a supplied bundle while hosted delivery
+is pending. The asynchronous initializer waits for the first eligible delivery
+attempt. See [Hosted startup and outages](/guides/runtime-modes/#hosted-startup-and-outages).
 
 RevTurbine reporting is **on by default** (opt-out): it is functional, used to
 attribute placements to conversions and planned for caps and cooldowns, so you

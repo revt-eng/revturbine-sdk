@@ -114,11 +114,9 @@ allowed browser origin is not a substitute for a server key.
 Evaluation still runs locally over `UserContext` and `Playbook`. The application
 owns requests and any shared snapshot; never mutate a shared user-bound SDK
 instance to serve different users. The `LocalOnly` pattern above evaluates the
-snapshot supplied by the application. For an explicitly connected instance, a
-supplied `localRuntime.playbook` is a startup seed that hosted loading refreshes.
-
-A failed load is visible through `getPlaybookLoadFailure()`. Without a readable
-Playbook, entitlement checks fail closed with `config_unavailable`.
+snapshot supplied by the application. A connected JavaScript/TypeScript instance
+uses authenticated hosted delivery and can evaluate a supplied bundle during
+a startup outage. See [Hosted startup and outages](/guides/runtime-modes/#hosted-startup-and-outages).
 
 ### What a server reports
 

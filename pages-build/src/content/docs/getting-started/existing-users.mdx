@@ -148,13 +148,9 @@ context. Your server key never reaches the browser. See [Client sessions](/guide
 
 ## Where decisions run
 
-Decisions never depend on our servers: in both modes the SDK evaluates your
-Playbook locally, inside your app and on your backend where you verify. In
-connected mode the SDK fetches your launched Playbook at startup and refreshes
-it in the background; until the first one has loaded, a check answers "no
-access" (`reason: 'config_unavailable'`) rather than guessing. To decide from
-the first render, also ship a Playbook with your app as a startup seed
-(`localRuntime: { playbook }`). See [Runtime Modes](/guides/runtime-modes/#where-decisions-run-and-what-is-cached).
+The SDK evaluates your Playbook locally. In connected mode, you can supply a
+bundled Playbook for placements and entitlement checks during startup or a
+delivery outage. See [Hosted startup and outages](/guides/runtime-modes/#hosted-startup-and-outages).
 
 <Aside type="tip" title="Permissions are a separate check">
 RevTurbine answers "does this **account** get this feature?" Your app still

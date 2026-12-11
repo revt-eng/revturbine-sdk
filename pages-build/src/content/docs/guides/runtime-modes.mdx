@@ -20,7 +20,7 @@ What it gives you:
 - **Analytics.** Conversion and usage analytics, so you can see what's working. Growth adds deeper analytics and self-driving growth recommendations.
 - **Signals your app doesn't hold.** Billing status from Stripe, trial state, per-customer exceptions and end-user behavior follow the user. Caps and cooldowns hold across devices, and an exception applies wherever that user shows up.
 
-What doesn't change: the RevTurbine SDK runs inside your app, and on your backend where you verify. It evaluates entitlements and placements locally, as a pure function of your Playbook and the current user context. Connected mode changes where the Playbook and user state come from, not where decisions run. We add no latency, and our availability never affects your product.
+What doesn't change: the RevTurbine SDK runs inside your app, and on your backend where you verify. It evaluates entitlements and placements locally, as a pure function of your Playbook and the current user context. Connected mode changes where the Playbook and user state come from, not where decisions run. Startup availability depends on the Playbook available to your app; see [Hosted startup and outages](#hosted-startup-and-outages).
 
 In code: `runtimeMode: RuntimeMode.Server` (`revturbine_server`), with the browser's `publicKey` or a trusted backend's `apiKey`. Both load hosted Playbooks and evaluate locally. Backend sessions belong to one user and operation; keep server keys out of browser bundles. See [Initialize the SDK](/getting-started/initialization/) and [Server-Side Integration](/getting-started/server-side/#hosted-delivery-on-a-backend).
 
@@ -54,7 +54,7 @@ Use a Playbook checked into your app for local mode, or let the SDK retrieve the
 
 In every mode the SDK evaluates entitlements and placements inside your app, from the Playbook it holds. No check and no placement decision makes a network call.
 
-By default, in `revturbine_server` mode the SDK fetches the launched Playbook at init, keeps it in memory, and re-checks for a new release at most once a minute. An ordinary transient refresh failure can retain the last-known-good Playbook in its admitted scope. Unknown or conflicting environment authority is refused and removes active content. Before admission, an entitlement check denies with `config_unavailable` rather than using an unverified seed.
+By default, in `revturbine_server` mode the SDK fetches the launched Playbook at init, keeps it in memory, and re-checks for a new release at most once a minute. An ordinary transient refresh failure can retain the last-known-good Playbook in its admitted scope. Unknown or conflicting environment authority is refused and removes active content. A bundled Playbook can support startup evaluation as described in [Hosted startup and outages](#hosted-startup-and-outages).
 
 `environmentId` selects the connected Playbook and event scope. A public or server key valid for production defaults to production and can select a named environment in its tenant. A sandbox-restricted key defaults to its sandbox. The asynchronous initializer rejects environment refusals with `RevTurbineEnvironmentError`. React keeps children mounted, reports the original error in `initStatus.cause`, and invokes the optional `onError` callback.
 
@@ -171,24 +171,62 @@ const branding = session.sdk.getBranding();
 
 Use your actual plan handle and CTA action types. Branding is optional and merges over defaults. With React, pass the same options to [RevTurbineProvider](/getting-started/react/) and let it initialize the SDK. See [User Context](/user-context/), [CTA actions](/guides/placements/#cta-actions) and [Theming](/guides/theming/) for the individual options.
 
-### A bundled Playbook as a startup seed in connected mode
+<span id="a-bundled-playbook-as-a-startup-seed-in-connected-mode"></span>
 
-`localRuntime.playbook` has two roles, decided by `runtimeMode`:
+### Hosted startup and outages
 
-- **No `runtimeMode`, or `local_only`:** the Playbook is the whole runtime. The SDK fills a placeholder `tenantId`, `publicKey` and `endpoint`, and makes no hosted calls.
-- **A connected `runtimeMode` (`RuntimeMode.Server` or `RuntimeMode.CustomEndpoints`):** a bundled Playbook cannot prove the delivery key's environment. The SDK keeps your connection options, but waits for authenticated hosted content before answering Playbook-backed decisions. A seed does not remain active after an initial delivery failure. A key-only browser init still learns its tenant from the authenticated delivery; `getPlaybookLoadFailure()` reports why content could not be admitted.
+In the JavaScript SDK, a customer-supplied `localRuntime.playbook` supplies
+startup decisions in `RuntimeMode.Server` and `RuntimeMode.CustomEndpoints`.
+Bundled startup evaluation regressed in the previous patch and was fixed in SDK 0.19.2.
+
+With the fix, a running SDK instance evaluates the bundle while the first
+hosted request is pending or fails temporarily, including HTTP 503:
+
+- `can()` combines the supplied `user.entitlements` with the bundle’s plan
+  rules, limits and credit costs. An allowed balance can still deny an action
+  whose cost exceeds the remaining credits.
+- `getPlaybook()` returns the bundled snapshot with provider price IDs removed.
+  Placements can show their offers. An `open_checkout` click takes the app’s
+  fallback path until hosted delivery verifies the prices for the environment.
+- The first authenticated hosted Playbook replaces the bundle. Only hosted
+  delivery establishes the key’s tenant and environment and enables behavioral
+  event delivery. An environment or credential refusal withdraws the seed.
+  A cold instance with neither snapshot returns `config_unavailable` even
+  for an app-mirrored entitlement.
+
+For `playbook: 'draft'`, supply the copy you want the app to use during an
+outage. The SDK trusts that choice. Hosted draft metadata becomes available
+only after delivery verifies the draft.
+
+For immediate access to the bundle while the network request is in flight,
+use the synchronous instance:
 
 ```ts
-import { initRevTurbine, RuntimeMode } from '@revturbine/sdk';
-import playbook from './revturbine.playbook.json'; // bundled snapshot
+import { RevTurbineCustomerSdk, RuntimeMode } from '@revturbine/sdk';
+import playbook from './revturbine.playbook.json';
 
-const session = await initRevTurbine({
-  publicKey: 'rtk_…', // no tenantId, no endpoint
-  runtimeMode: RuntimeMode.Server, // connected: the Playbook is a seed
+const sdk = new RevTurbineCustomerSdk({
+  publicKey: 'rtk_…',
+  runtimeMode: RuntimeMode.Server,
   localRuntime: { playbook },
   user: { id: 'user_123' },
 });
+
+const result = await sdk.can('data_export');
 ```
+
+The asynchronous initializer and React provider wait for the first eligible
+delivery attempt to settle. After a temporary failure they can serve the bundle.
+`getPlaybookLoadFailure()` reports what failed.
+
+Apps should check `reason` before showing an upgrade prompt or
+revoking access. On `config_unavailable`, consult your server’s entitlement
+and balance checks, or defer the action if you cannot verify paid access. An
+app that distributes its own Playbook can also evaluate it in an explicit
+`RuntimeMode.LocalOnly` instance and manage updates itself.
+
+Omitting `runtimeMode` when supplying `localRuntime.playbook` also selects
+local mode. Use an explicit connected mode to opt into hosted refresh.
 
 ### Analytics consent and the rest of the SDK
 
