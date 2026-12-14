@@ -47,6 +47,14 @@ also require a changelog entry.
 
 ---
 
+## Unreleased
+
+- The React SDK adds `InlineSlot`, `OverlaySlot` and `moment()`. Migrate manual
+  message-slot polling and trigger calls to one app-root overlay and explicit
+  safe moments. Ordinary `track()` calls continue to send analytics.
+- Register a Studio custom action with `custom:<handle>`. An explicitly closed
+  toast records a dismissal. An expired toast does not start a cooldown.
+
 ## 0.19.2
 
 ### Fixed

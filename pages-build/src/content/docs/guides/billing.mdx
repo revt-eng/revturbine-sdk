@@ -85,7 +85,7 @@ find:
 
 RevTurbine looks for these three pieces of evidence for each payer:
 
-1. **Customer metadata.** `revturbine_account_id` and `revturbine_user_id`.
+1. **Stripe object metadata.** `revturbine_account_id` and `revturbine_user_id` on the Customer, subscription, invoice subscription snapshot or completed Checkout Session.
    Set both. The account id names the account directly; a user id found alone
    resolves through your users to their account.
 2. **An existing link** between the Stripe customer and an account.
@@ -98,13 +98,13 @@ linked. **When they point to two different accounts, the payer is left
 unlinked** until you correct the data. Keep the keys, the Checkout metadata and
 your customer records consistent.
 
+Use the same account ID you sent at signup. In the production billing Funnel, the first verified Stripe link triggers a review of retained history on that connected account. For example, if an account began free, started a paid subscription on January 7 and was identified in Stripe on February 9, the Funnel credits the qualifying conversion to January 7. A trial-only account can acquire its Stripe link and stay unpaid. Sending the same link again leaves the conversion count unchanged.
+
 A `revturbine_user_id` on its own finds an account only when RevTurbine already
 knows that user's account. When it doesn't, the payer is held in a provisional
 account until it can be linked. Setting both keys avoids that.
 
-Matching a payer by email is not available: no SDK call writes a user's email
-to RevTurbine from your server yet, so there is nothing to match against. Do not
-rely on `identify()` with an `email` to link a payer.
+When explicit evidence is absent, an exact customer email can supply a lower-confidence match if your backend has supplied a matching user email that resolves to one account. A browser `identify()` call cannot establish that link. Stripe metadata identifying the same account can later confirm it.
 
 The first is explicit and the only one under your control from the start, so
 **use the `revturbine_*` keys as the primary path** and set them everywhere you
@@ -278,6 +278,31 @@ one exists, so set the metadata before the first purchase rather than after.
   billing-health issues, which drive the `payment_failed` retention qualifier
   server-side (and clear again on `invoice.payment_succeeded`).
 - Account/person (v2) events → connected-account status shown in Settings.
+
+## Credit an offer confirmed in the Stripe billing portal
+
+Ask RevTurbine to enable portal offer attribution for your workspace before testing this flow.
+
+When an existing subscriber accepts an offer to change plans, your app creates
+the Stripe portal session. To attribute the change, record which offer they
+accepted before sending them to Stripe.
+
+1. On your backend, identify the signed-in user and account, look up the
+   subscription they own, and verify the price offered. Use your RevTurbine
+   server key to call `POST /api/sdk/portal-change-intents` with
+   `user_id`, `account_id`, `subscription_id`, `price_id`, and the
+   offer's `output_id`, `decision_id` and `placement_id`.
+2. Keep the returned `intent_id` and `expires_at` in the authenticated
+   session on your server. Send the subscriber to Stripe with a completion
+   redirect for that change.
+3. On the authenticated return, use the same server key and billing environment
+   to call `POST /api/sdk/portal-change-intents/{id}/confirm` with
+   `user_id` and `account_id`. Confirmation returns HTTP 204.
+
+RevTurbine credits the offer once, with **inferred** confidence, when it also
+observes the corresponding change to that subscription and price in Stripe.
+An abandoned session earns no credit. For a sandbox check, complete one change
+and abandon a second one, then check offer attribution for both.
 
 ## Verify in test mode
 

@@ -7,7 +7,7 @@ sidebar:
 
 RevTurbine reports what it did — a placement was shown, a CTA was clicked — and **RevTurbine reporting is on by default**. It is treated as functional: it is how a placement is attributed to the conversion it led to, and it is planned to carry caps and cooldowns. You turn it off explicitly, with `analytics: false` or `telemetry.consent` (see [Consent](#consent)). The one reporting feature that is opt-in is DOM capture: the SDK reports what the user was doing *around* a placement (annotated clicks) only when you opt in with `domCapture`. Placement lifecycle is tracked automatically, and everything is privacy-safe by default.
 
-Every event carries a sortable, unique `event_id`, is PII-redacted before it leaves the browser, and is batched and delivered best-effort (a failed send never throws into your app, and a retry resends the identical row so it can't duplicate).
+Every event carries a sortable, unique `event_id`, is PII-redacted before it leaves the browser, and is batched and delivered best-effort (a failed send never throws into your app, and a retry resends the identical row for eventual deduplication).
 
 ## Automatic tracking
 
@@ -20,6 +20,157 @@ Placement components and headless controllers instrument the placement lifecycle
 | `placement_rendered` / `placement_exposed` | The visual root rendered / entered the viewport (when you attach `exposureRef`) |
 
 `placement_interaction` is the one placement interaction event; there are no separate dismiss/snooze/convert events. Since `0.15.0` it is also the **only** way an interaction (impression included) is reported: it carries the full record — user and account, placement, treatment, `interaction_type` and `interaction_at`, surface slot and template, payload, message block, experiment and variant, rule, the exposure stamp (`trigger_source`, `entitlement_handle`, `playbook_version`), decision and segments — and RevTurbine derives the presentation row from it. There is no separate interactions request.
+
+## Report a confirmed account signup from your backend
+
+Send `account_created` after your application commits a **new account**. Store the event with the account creation transaction so a worker can retry it. Signing in, joining an existing account and starting the SDK are separate actions. Use the same opaque account ID that your SDK supplies in its user context, and the ID of the signed-in user who created the account.
+
+For a trusted backend, use your application's **server key**. Store it in `REVTURBINE_SERVER_KEY` on the server. RevTurbine derives the tenant from that key. A personal client token for a workspace member also works for event ingestion. The example sends a production event from a backend without a browser origin header.
+
+```sh
+curl --silent --show-error --fail-with-body \
+  --request POST 'https://revturbine.com/app/api/track' \
+  --header "Authorization: Bearer ${REVTURBINE_SERVER_KEY:?set an application server key}" \
+  --header 'Content-Type: application/json' \
+  --header 'Idempotency-Key: signup-write-5401' \
+  --data-binary @- <<'JSON'
+{
+  "events": [{
+    "environment_id": "production",
+    "user_id": "user_42",
+    "account_id": "account_17",
+    "event_name": "account_created",
+    "event_ts": "2026-12-11T14:08:19.321Z",
+    "request_id": "signup-write-5401",
+    "event_id": "019ba7ab-9e59-732b-8cb9-74fc872da52b",
+    "properties": "{\"account_id\":\"account_17\",\"created_at\":\"2026-12-11T14:08:19.321Z\",\"source\":\"self_serve_signup\",\"evidence\":{\"kind\":\"app_fact\",\"ref\":\"signup-write-5401\"},\"acquisition_source\":\"referral\"}"
+  }]
+}
+JSON
+```
+
+Replace the example IDs and timestamp with those from the committed signup. `properties` is a JSON-encoded **string**. Its `account_id` matches the outer account ID, `created_at` is the actual creation time, `source` describes how the account was created, and `evidence.ref` identifies the durable application write. Include `acquisition_source` when you know it.
+
+Read the JSON receipt. For this single event, successful admission returns HTTP `202` with `accepted: 1`, `quarantined: 0`, and `rejected: []`. Save the response’s `request_id` for support. Admission queues the event for processing. A `202` can also report a quarantined or rejected event; inspect those fields before marking delivery successful.
+
+When a platform event fails payload validation, look in `quarantine_issues` for its original zero-based batch index, event name, reason and detail. Use the detail to correct that event. Other valid events in the batch can still be accepted.
+
+Raw platform names require their platform payload. For example, `feature_gated` takes a `reason` string and a `pathname` string or null. `trial_expired` takes `billing_ref`, `plan_handle` and `trial_rule_handle` strings. `payment_failed` takes `billing_ref` and `reason` strings. If you are reporting an application interaction under a name that coincides with a platform event, the SDK’s generic tracking method prefixes it with `clickstream_`. A direct HTTP sender can send that same prefixed name.
+
+On a timeout or a retryable server error, resend the original event. Reuse the same `Idempotency-Key` for the same batch and keep each event’s `request_id`, `event_id`, timestamp, name and environment unchanged. A different batch needs a new idempotency key. Each distinct account creation needs its own event-level request ID. Storage eventually collapses identical deliveries by tenant, environment, timestamp, event name and event-level request ID. The event ID alone does not guarantee exactly-once delivery.
+
+### Record a free signup
+
+After the first account creation commits, your backend can record both Registered and Free in one request. Send the account's stable creation event ID and timestamp using the server key for that environment. No Stripe customer or connection is required.
+
+```sh
+curl --fail-with-body 'https://revturbine.com/app/api/sdk/signup-facts' \
+  --header "Authorization: Bearer ${REVTURBINE_SERVER_KEY:?set an application server key}" \
+  --header 'Content-Type: application/json' \
+  --data '{"account_id":"account_17","user_id":"user_42","event_id":"creation_17","event_name":"account_created","origin_at":"2026-01-11T14:08:19.321Z","initial_commercial_state":"free"}'
+```
+
+Declare `free` when your application knows at creation that the account has zero recurring revenue, has never paid and has no open trial. Omit the field for every other start. A successful write or exact retry returns 204. A 409 means the stored account or event has different facts. If you already send the general track event, use the same creation identifiers across both surfaces.
+
+### Next.js App Router example
+
+A Next.js request can reach your signup handler several times before the first account exists. Middleware can forward request context for your logs. Your application’s successful database insert supplies the creation evidence.
+
+For example, forward an application-generated trace ID to a signup route. The trace is optional and changes on each HTTP attempt. Keep account identity, user identity and creation evidence in the authenticated handler.
+
+```ts
+// proxy.ts (Next.js 16)
+import { NextRequest, NextResponse } from 'next/server';
+
+export const config = { matcher: '/api/signup' };
+
+export function proxy(request: NextRequest) {
+  const headers = new Headers(request.headers);
+  headers.set('x-signup-trace', crypto.randomUUID());
+  return NextResponse.next({ request: { headers } });
+}
+```
+
+In the route below, `requireUser`, `createAccountOnce` and the outbox are application-owned. `createAccountOnce` uses your database’s uniqueness rule and returns the persisted creation time and write ID. The transaction stores the event only when it creates the account. The signup response can then succeed while a worker delivers the event separately.
+
+```ts
+// app/api/signup/route.ts
+import { db, requireUser } from '@/lib/accounts';
+
+export async function POST(request: Request) {
+  const user = await requireUser(request);
+  const trace = request.headers.get('x-signup-trace');
+  const result = await db.transaction(async tx => {
+    const { account, created, writeId } = await tx.createAccountOnce(user.id);
+    if (created) {
+      const createdAt = account.createdAt.toISOString();
+      await tx.outbox.insert({
+        id: writeId, trace,
+        event: {
+          user_id: user.id, account_id: account.id, event_id: writeId,
+          event_name: 'account_created', origin_at: createdAt,
+          ...(account.startedFree ? { initial_commercial_state: 'free' } : {}),
+        },
+      });
+    }
+    return { accountId: account.id, created };
+  });
+  return Response.json({ accountId: result.accountId }, { status: result.created ? 201 : 200 });
+}
+```
+
+The worker sends the creation fact unchanged using the server key. In this example, your application sets `startedFree` when it creates an account with the free conditions above. Here `row` is one committed outbox row. Mark it delivered on `delivered`, schedule a bounded retry with backoff on `retry` (respect `Retry-After` when provided), and retain `review` rows for investigation. Use the same row ID for every attempt.
+
+```js
+async function deliverSignup(row, token) {
+  let response;
+  try {
+    response = await fetch('https://revturbine.com/app/api/sdk/signup-facts', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(row.event),
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch {
+    return { status: 'retry' };
+  }
+  if (response.status === 429 || response.status >= 500) {
+    return { status: 'retry', retryAfter: response.headers.get('retry-after') };
+  }
+  return { status: response.status === 204 ? 'delivered' : 'review' };
+}
+```
+
+### Reconcile signup coverage for a cohort rate
+
+Individual events support observed signup counts. For a cohort conversion rate, RevTurbine also needs to know how many accounts signed up during the entry period. After the period closes, submit its complete roster from your application database to `POST /api/sdk/signup-collections` using your application's **server key**. This separate request works from any backend. Keep the signup event IDs alongside your account creation records.
+
+For example, suppose the application recorded exactly one first account signup in January. A UTC reporting window starts at midnight on January 1 and ends just before midnight on February 1. Send February 1 at midnight as the exclusive end. For another reporting timezone or day boundary, use the corresponding UTC instants.
+
+```sh
+curl --silent --show-error --fail-with-body \
+  'https://revturbine.com/app/api/sdk/signup-collections' \
+  --header "Authorization: Bearer ${REVTURBINE_SERVER_KEY:?set an application server key}" \
+  --header 'Content-Type: application/json' \
+  --data-binary @- <<'JSON'
+{
+  "window_start": "2026-01-01T00:00:00.000Z",
+  "window_end": "2026-02-01T00:00:00.000Z",
+  "source_as_of": "2026-02-02T12:00:00.000Z",
+  "population": "all_first_signed_in_account_signups",
+  "expected_accounts": 1,
+  "entries": [{
+    "account_id": "account_17",
+    "user_id": "user_42",
+    "event_id": "019ba7ab-9e59-732b-8cb9-74fc872da52b",
+    "event_name": "account_created",
+    "origin_at": "2026-01-11T14:08:19.321Z"
+  }]
+}
+JSON
+```
+
+Use the original event's IDs and timestamp for each account's first signed-in signup. A period with zero signups takes `expected_accounts: 0` and an empty `entries` array. Send an empty roster only when your own records establish that zero. A `204` acknowledges receipt. The Funnel checks the roster against ingested events and qualifies each rate using billing coverage, elapsed follow-up and your workspace’s minimum sample. If your source changes, send the corrected roster with a later `source_as_of`.
 
 ## Billing facts and application events
 
