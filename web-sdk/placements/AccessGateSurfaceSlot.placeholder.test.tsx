@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { AccessGateSurfaceSlot } from './AccessGateSurfaceSlot';
+import { useRevTurbine } from '../react/useRevTurbine';
 import { RevTurbineProvider } from '../react/RevTurbineProvider';
 import type { RevTurbineInitInputOptions } from '../customer-side';
 
@@ -111,6 +112,32 @@ describe('D-59 — gate slot with no gate for its entitlement', () => {
     );
     await waitForDom(() => expect(container?.textContent).toContain('Unlock exports'));
     expect(container?.querySelector('[data-rt-access-denied]')).toBeNull();
+  });
+
+  it('keeps a dismissed Gate closed through passive updates and reopens on a new access attempt', async () => {
+    const placement = gateFor('exports_pro', 'Unlock exports');
+    placement.payloads[0].surfaces[0].template_id = 'modal_overlay';
+    const config = options([placement]);
+    function Shell() {
+      const { sdk } = useRevTurbine();
+      const [attempt, setAttempt] = React.useState(1);
+      return <>
+        <button onClick={() => sdk?.update({ custom: { refreshed: true } })}>Refresh context</button>
+        <button onClick={() => setAttempt(value => value + 1)}>Try again</button>
+        <AccessGateSurfaceSlot key={attempt} id="exports_gate" can="exports_pro" deniedFallback={<span>CUSTOM DENIED</span>}>
+          <span>PAID FEATURE</span>
+        </AccessGateSurfaceSlot>
+      </>;
+    }
+    await mount(<RevTurbineProvider options={config}><Shell /></RevTurbineProvider>);
+    await waitForDom(() => expect(container?.querySelector('button[aria-label="Close"]')).not.toBeNull());
+    await act(async () => container!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click());
+    expect(container?.textContent).not.toMatch(/CUSTOM DENIED|Unlock exports|PAID FEATURE/);
+    await act(async () => container!.querySelectorAll('button')[0].click());
+    expect(container?.textContent).not.toMatch(/CUSTOM DENIED|Unlock exports|PAID FEATURE/);
+    await act(async () => container!.querySelectorAll('button')[1].click());
+    await waitForDom(() => expect(container?.textContent).toContain('Unlock exports'));
+    expect(container?.textContent).not.toContain('PAID FEATURE');
   });
 
   it('an app-supplied deniedFallback replaces the placeholder', async () => {

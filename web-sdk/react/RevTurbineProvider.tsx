@@ -1,5 +1,6 @@
 'use client';
 
+import { ActionGateHost } from '../placements/ActionGateHost';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   initRevTurbine,
@@ -566,6 +567,7 @@ export function RevTurbineProvider<
   const body = (
     <>
       {children}
+      {sdk && <ActionGateHost sdk={sdk} />}
       {!initStatus.ok && !isProductionBuild() ? (
         <InitFailureDiagnostic status={initStatus} />
       ) : null}

@@ -855,9 +855,12 @@ describe('SdkSession', () => {
       expect(sdk.checkEntitlement).toHaveBeenCalledWith('feature_x', undefined);
     });
 
-    it('update() delegates to SDK update()', () => {
-      session.update({ plan: { handle: 'pro', name: 'Pro' } } as any);
-      expect(sdk.update).toHaveBeenCalledWith({ plan: { handle: 'pro', name: 'Pro' } });
+    it('update() forwards the context patch and optional moment setting', () => {
+      const patch = { plan_handle: 'pro' };
+      session.update(patch);
+      expect(sdk.update).toHaveBeenNthCalledWith(1, patch, undefined);
+      session.update(patch, { moment: false });
+      expect(sdk.update).toHaveBeenNthCalledWith(2, patch, { moment: false });
     });
   });
 

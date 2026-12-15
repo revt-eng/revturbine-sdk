@@ -143,6 +143,8 @@ export interface PlacementSlotProps<C extends ResolvedContent = ResolvedContent>
   onSecondaryCtaClick?: () => void;
   /** Callback when user dismisses the placement. */
   onDismiss: () => void;
+  /** Automatic expiry, separate from an explicit user dismissal. */
+  onExpire?: () => void;
   /**
    * Optional callback when the user chooses "Remind me later" (defer). When
    * provided, dismissible slots render a defer control beside dismiss; the

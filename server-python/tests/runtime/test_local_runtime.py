@@ -245,13 +245,13 @@ class TestGetPlacementBySlot:
         # registeredPlacements.get(slotId) wins).
         assert runtime._slot_record_for_config({"slot_id": "slot_banner"}) is pre
 
-    def test_get_placement_registers_and_evaluates(self) -> None:
+    def test_get_placement_evaluates_without_registering_slot(self) -> None:
         runtime = _make_runtime(playbook=SLOT_CONFIG, custom_resolver=_stub_resolver_visible)
         decision = runtime.get_placement({"slot_id": "slot_banner"})
         assert decision is not None
         assert decision["visible"] is True
         assert decision["placement_id"] == "slot_banner"
-        assert "slot_banner" in runtime._registered_placements
+        assert "slot_banner" not in runtime._registered_placements
 
     def test_get_placement_none_when_no_slot(self) -> None:
         runtime = _make_runtime(playbook=SLOT_CONFIG, custom_resolver=_stub_resolver_visible)

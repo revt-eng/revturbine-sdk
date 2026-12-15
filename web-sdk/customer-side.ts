@@ -27,6 +27,7 @@ import { classifyEnvironmentId, normalizeEnvironmentId } from './environment';
 import { readDraftResponse, draftContinuation, draftResponseSource, confirmDraftSource } from './draft-delivery';
 import { DeliveryEnvironment, RevTurbineEnvironmentError, credentialDestination, environmentResponseCode } from './delivery-environment';
 export { RevTurbineEnvironmentError } from './delivery-environment';
+import { categorizeActionError } from './action-error-category';
 import { devWarn as warnInDevelopmentBuild, isDevelopmentBuild } from './build-mode';
 import { redactPii, redactIdentityField, redactEnvelope } from './pii-redact';
 import { fallbackAccountId } from './account-identity';
@@ -798,6 +799,8 @@ import type { RevTurbineEntitlementContext } from '@revt-eng/core';
 export interface RevTurbinePlacementRequestConfig {
   /** Slot identifier used for slot-based decisions. */
   slotId?: string;
+  /** Named safe moment just sent by the host. */
+  moment?: string;
   /** Component type declared by the slot integration point. */
   componentType?: RevTurbineComponentType;
   /** @deprecated Use `componentType`. */
@@ -2367,7 +2370,7 @@ export interface RevTurbinePlacementRuleEvaluation {
   reasonCodes: string[];
   capPolicies: Array<{
     count: number;
-    period: 'session' | 'day' | 'week' | 'month' | 'lifetime';
+    period: PlacementCapPolicy['rules'][number]['period'];
     cooldownMs?: number;
   }>;
 }
@@ -2531,6 +2534,7 @@ export interface RevTurbineSemanticEvent {
  * These correspond to the placement categories defined in the product requirements
  * (trial lifecycle, usage/limits, feature gating, retention, expansion).
  */
+/** @deprecated Report presentation opportunities with moment(). */
 export type RevTurbineTriggerEvent = TriggerEventType;
 
 /** Payload for trial-related trigger events. */
@@ -2611,6 +2615,7 @@ const SDK_WARNING_EVENT_TYPE = 'sdk_validation_warning';
 const DECISION_CACHE_STORAGE_PREFIX = 'revturbine:decision-cache';
 const OUTPUT_PLACEMENT_INDEX_STORAGE_PREFIX = 'revturbine:output-placement-index';
 const INTERACTION_STATE_STORAGE_PREFIX = 'revturbine:interaction-state';
+const QUALIFIER_EPISODES_STORAGE_PREFIX = 'revturbine:qualifier-episodes';
 const PRESENTATION_CAPS_STORAGE_PREFIX = 'revturbine:presentation-caps';
 /** Overall presentation cap rule history (D-59), per tenant + user. */
 const PRESENTATION_CAP_RULES_STORAGE_PREFIX = 'revturbine:presentation-cap-rules';
@@ -4318,6 +4323,7 @@ export class RevTurbineCustomerSdk {
   private trialStatusWrittenAt = 0;
   /** Tick of the last change to `userContext.trial`; `0` = never supplied. */
   private contextTrialWrittenAt = 0;
+  private readonly qualifierEpisodes = new Map<string, { active: boolean; counts: Record<string, number>; startedAt?: number }>();
   private readonly presentationCapsByKey = new Map<string, PresentationCapState>();
   private presentationCapHistory: { key: string; history: PresentationCapHistory } | null = null;
   private presentationCapSettingsMemo: { config: RevTurbineConfig | undefined; settings: PresentationCapSettings | null } | null = null;
@@ -4648,6 +4654,7 @@ export class RevTurbineCustomerSdk {
     this.hydrateInteractionState();
     this.hydrateOutputPlacementIndex();
     this.hydratePresentationCaps();
+    this.hydrateQualifierEpisodes();
     this.hydrateLocalRuntimeState(restoreUserContext);
     // Hydrate impression history so retired-placement cache is warm before resolutions.
     void this.impressionHistory.hydrate();
@@ -4709,10 +4716,12 @@ export class RevTurbineCustomerSdk {
     this.interactionState.clear();
     this.outputPlacementIndex.clear();
     this.presentationCapsByKey.clear();
+    this.qualifierEpisodes.clear();
     this.hydrateDecisionCache();
     this.hydrateInteractionState();
     this.hydrateOutputPlacementIndex();
     this.hydratePresentationCaps();
+    this.hydrateQualifierEpisodes();
   }
 
   /**
@@ -5262,13 +5271,13 @@ export class RevTurbineCustomerSdk {
    * callers fail closed with a distinct reason, mirroring TASK-3's
    * checkEntitlement contract.
    */
-  private getOrBuildPlacementResolver(): NonNullable<RevTurbineLocalRuntimeResolvers['getPlacementDecision']> | undefined {
+  private getOrBuildPlacementResolver(current?: PlacementOutput, retainedOnly = false): NonNullable<RevTurbineLocalRuntimeResolvers['getPlacementDecision']> | undefined {
     if (this.localRuntime?.resolvers?.getPlacementDecision) {
       return this.localRuntime.resolvers.getPlacementDecision;
     }
     const playbook = this.getConfiguredPlaybook();
     if (!playbook) return undefined;
-    if (this.cachedPlacementResolver && this.cachedPlacementResolverConfig === playbook) {
+    if (!current && !retainedOnly && this.cachedPlacementResolver && this.cachedPlacementResolverConfig === playbook) {
       return this.cachedPlacementResolver;
     }
     const placements = this.localRuntime?.placements
@@ -5276,15 +5285,23 @@ export class RevTurbineCustomerSdk {
         ? { placements: playbook.placements }
         : undefined);
     if (!placements) return undefined;
-    this.cachedPlacementResolver = createStaticPlacementResolver({
+    const resolver = createStaticPlacementResolver({
       placements,
       playbook,
       impressionHistory: this.impressionHistory,
+      onQualifierState: (rule: string, active: boolean) => this.observeQualifier(rule, active),
       // D-59: caps run before the pick, so a capped winner yields to the next candidate.
-      candidateGate: (output, { slotId }) => this.candidateCapGate(output, slotId),
+      candidateGate: (output, { slotId }) => {
+        if (current && output.rule_id === current.rule_id && output.output_id === current.output_id) return { allowed: true };
+        if (retainedOnly) return { allowed: false, reason: 'other_presentation' };
+        return this.candidateCapGate(output, slotId);
+      },
     });
-    this.cachedPlacementResolverConfig = playbook;
-    return this.cachedPlacementResolver;
+    if (!current && !retainedOnly) {
+      this.cachedPlacementResolverConfig = playbook;
+      this.cachedPlacementResolver = resolver;
+    }
+    return resolver;
   }
 
   /**
@@ -6093,6 +6110,7 @@ export class RevTurbineCustomerSdk {
     const decision = await this.getPlacementDecision({
       placementId: record.id,
       userId: this.getUserContext().user_id,
+      ...(config.moment ? { moment: config.moment } : {}),
     });
     if (!decision.visible) return null;
     return decision.output ?? null;
@@ -6480,6 +6498,12 @@ export class RevTurbineCustomerSdk {
     output: PlacementOutput,
     slotId: string | undefined,
   ): { allowed: true } | { allowed: false; reason: string } {
+    const userId = this.getUserContext().user_id;
+    if (userId && output.rule_id) {
+      const key = this.interactionStateKey({ placementId: output.rule_id, userId });
+      const state = coreSuppression(this.interactionState.get(key), Date.now(), output.category);
+      if (state.suppressed) return { allowed: false, reason: state.reason ?? 'suppressed_by_dismiss_cooldown' };
+    }
     if (!this.placementBehavior.enableClientCapsEnforcement) return { allowed: true };
     const perPayload = this.applyPlacementCapsIfNeeded(output, { tick: false });
     if (!perPayload.allowed) return { allowed: false, reason: perPayload.reason ?? 'cap_exceeded' };
@@ -6496,6 +6520,17 @@ export class RevTurbineCustomerSdk {
       };
     }
     return { allowed: true };
+  }
+
+  /** @internal Charge a newly displayed slot winner, after resolving the current render race. */
+  admitSlotPresentation(decision: RevTurbinePlacementDecision, slotId: string): boolean {
+    const output = decision.output;
+    if (!decision.visible || !output) return false;
+    if (!this.candidateCapGate(output, slotId).allowed) return false;
+    this.applyPlacementCapsIfNeeded(output);
+    this.recordPresentationCapRules(output, slotId);
+    this.indexDecisionOutput(decision);
+    return true;
   }
 
   private recordPresentationCapRules(output: PlacementOutput, slotId: string | undefined): void {
@@ -6566,6 +6601,52 @@ export class RevTurbineCustomerSdk {
   private slotIdForRecord(record: RevTurbinePlacementRecord): string | undefined {
     const metadata = isRecord(record.metadata) ? record.metadata : {};
     return record.placementScopeKey ?? firstStringValue(metadata.surface_slot_id) ?? undefined;
+  }
+
+  private hydrateQualifierEpisodes(): void {
+    const key = this.userScopedStorageKey(QUALIFIER_EPISODES_STORAGE_PREFIX);
+    if (!key) return;
+    try {
+      const raw = JSON.parse(this.persistentStore.getItem(key) ?? '{}');
+      if (!isRecord(raw)) return;
+      for (const [rule, episode] of Object.entries(raw)) {
+        if (!isRecord(episode) || typeof episode.active !== 'boolean' || !isRecord(episode.counts)) continue;
+        const counts: Record<string, number> = Object.create(null);
+        for (const [payload, count] of Object.entries(episode.counts)) {
+          if (typeof count === 'number' && Number.isSafeInteger(count) && count >= 0) counts[payload] = count;
+        }
+        this.qualifierEpisodes.set(rule, { active: episode.active, counts,
+          ...(typeof episode.startedAt === 'number' && Number.isFinite(episode.startedAt) ? { startedAt: episode.startedAt } : {}) });
+      }
+    } catch { /* Storage can be missing or unavailable. */ }
+  }
+
+  private persistQualifierEpisodes(): void {
+    const key = this.userScopedStorageKey(QUALIFIER_EPISODES_STORAGE_PREFIX);
+    if (!key) return;
+    try { this.persistentStore.setItem(key, JSON.stringify(Object.fromEntries(this.qualifierEpisodes))); }
+    catch { /* Keep the in-memory counts when storage is unavailable. */ }
+  }
+
+  private observeQualifier(rule: string, active: boolean): void {
+    const previous = this.qualifierEpisodes.get(rule);
+    if (!this.identifiedUserId) return;
+    if (previous?.active === active) {
+      if (active && previous.startedAt !== undefined) this.impressionHistory.rearmDismissal(rule, previous.startedAt);
+      return;
+    }
+    const startedAt = active && previous ? Date.now() : previous?.startedAt;
+    if (active && startedAt !== undefined) {
+      this.impressionHistory.rearmDismissal(rule, startedAt);
+      const key = this.interactionStateKey({ placementId: rule, userId: this.identifiedUserId });
+      const state = this.interactionState.get(key);
+      if (state?.lastInteractionType === 'dismiss') {
+        delete state.suppressedUntil;
+        this.persistInteractionState();
+      }
+    }
+    this.qualifierEpisodes.set(rule, { active, startedAt, counts: active ? Object.create(null) : previous?.counts ?? Object.create(null) });
+    this.persistQualifierEpisodes();
   }
 
   private hydratePresentationCaps(): void {
@@ -8196,6 +8277,11 @@ export class RevTurbineCustomerSdk {
    * headless controllers get it too — `EntitlementGate.onChange` consumers are
    * not all React.
    */
+  private readonly qualifierListeners = new Set<() => void>();
+  private qualifierTimer?: ReturnType<typeof setInterval>;
+  private readonly actionGateListeners = new Set<(handle: string, status: 'denied' | 'limited') => void>();
+  private readonly markedMomentProperties = new WeakSet<SdkEventProperties>();
+  private readonly momentListeners = new Set<(name?: string) => void>();
   private readonly userContextListeners = new Set<() => void>();
   private static readonly RESOLUTION_DIAGNOSTIC_SESSION_CAP = 20;
 
@@ -8765,7 +8851,12 @@ export class RevTurbineCustomerSdk {
     // ({@link emitPlatformEvent}, {@link trackControlPlaneEvent}) go through
     // {@link captureRaw} instead and keep their names raw.
     // @revturbine-graph event:customer:*
-    await this.captureRaw(namespacePlatformCollision(normalizeEventType(eventName)), properties, options);
+    let payload = properties;
+    if ('moment' in properties && 'moment_source' in properties && !this.markedMomentProperties.has(properties)) {
+      payload = { ...properties };
+      delete payload.moment_source;
+    }
+    await this.captureRaw(namespacePlatformCollision(normalizeEventType(eventName)), payload, options);
   }
 
   /**
@@ -8971,6 +9062,10 @@ export class RevTurbineCustomerSdk {
     const admission = this.configProvider?.deliveryEnvironment;
     if (!admission || admission.admitted && !admission.failure) void this.flushEvents();
     this.disposed = true;
+    this.momentListeners.clear();
+    this.actionGateListeners.clear();
+    this.qualifierListeners.clear();
+    clearInterval(this.qualifierTimer);
     this.configProvider?.dispose?.();
     this.clientContextGeneration += 1;
     this.settlePendingUser?.();
@@ -9746,8 +9841,9 @@ export class RevTurbineCustomerSdk {
     input: RevTurbinePlacementDecisionInput,
   ): RevTurbinePlacementDecision {
     if (!decision.visible) return decision;
-    const key = this.interactionStateKey({ placementId: input.placementId, userId: input.userId });
-    const suppression = coreSuppression(this.interactionState.get(key), Date.now(), decision.output?.category);
+    const key = this.interactionStateKey({ placementId: decision.output?.rule_id || input.placementId, userId: input.userId });
+    const legacyKey = this.interactionStateKey({ placementId: input.placementId, userId: input.userId });
+    const suppression = coreSuppression(this.interactionState.get(key) ?? this.interactionState.get(legacyKey), Date.now(), decision.output?.category);
     if (!suppression.suppressed) return decision;
     return {
       ...decision,
@@ -9781,12 +9877,17 @@ export class RevTurbineCustomerSdk {
 
     const key = this.placementCapKey(output);
     const existing = this.presentationCapsByKey.get(key);
-    const result = checkPlacementCaps(output, key, existing, Date.now());
+    const episode = this.qualifierEpisodes.get(output.rule_id);
+    const episodeCount = episode?.counts[output.output_id] ?? 0;
+    const history = { seenAt: [], ...existing, episodeCount };
+    const result = checkPlacementCaps(output, key, history, Date.now());
 
-    if (result.updatedState && tick) {
+    if (result.updatedState && tick && result.allowed) {
       this.presentationCapsByKey.set(key, result.updatedState);
-      if (result.allowed) {
-        this.persistPresentationCaps();
+      this.persistPresentationCaps();
+      if (episode && typeof result.updatedState.episodeCount === 'number' && result.updatedState.episodeCount !== episodeCount) {
+        episode.counts[output.output_id] = result.updatedState.episodeCount;
+        this.persistQualifierEpisodes();
       }
     }
 
@@ -9850,6 +9951,7 @@ export class RevTurbineCustomerSdk {
     cacheKey: string,
     legacyCtx: JsonObject | undefined,
     providerCtx: ResolvedProviderContext | undefined,
+    inspect = false,
   ): Promise<RevTurbinePlacementDecision> {
     const ctx = {
       ...legacyCtx,
@@ -9857,12 +9959,17 @@ export class RevTurbineCustomerSdk {
     } as JsonObject;
     const resolved = this.applyPriceTokens(await resolver(input, placement, ctx), providerCtx);
     const interacting = this.gateDecisionByInteraction(resolved, input);
+    if (inspect) return interacting;
     // Interaction suppression is temporary; do not cache it as a resolver
     // result or consume presentation budget for a hidden decision.
     if (resolved.visible && !interacting.visible) return interacting;
     const decision = this.gateDecisionByCaps(interacting);
     if (decision.visible && decision.output) {
       this.recordPresentationCapRules(decision.output, this.slotIdForRecord(placement));
+    }
+    if (input.moment) {
+      this.indexDecisionOutput(decision);
+      return decision;
     }
     this.localDecisionsByPlacementId.set(input.placementId, decision);
     this.writeDecisionCache(cacheKey, decision, input.ttlMs);
@@ -9878,7 +9985,7 @@ export class RevTurbineCustomerSdk {
    *
    * @public
    */
-  async getPlacementDecision(input: RevTurbinePlacementDecisionInput): Promise<RevTurbinePlacementDecision> {
+  async getPlacementDecision(input: RevTurbinePlacementDecisionInput, inspection?: { current?: PlacementOutput; retainedOnly?: boolean }): Promise<RevTurbinePlacementDecision> {
     const placement = this.placements.get(input.placementId);
     const rid = requestId();
 
@@ -9931,7 +10038,7 @@ export class RevTurbineCustomerSdk {
     // A hydrated answer cannot race ahead of compatibility admission.
     if (this.getPlaybookLoadState() === 'loading') await this.whenPlaybookSettled();
     const key = this.decisionCacheKey(input, runtimeContextFingerprint);
-    const cached = this.readDecisionCache(key);
+    const cached = inspection || input.moment ? undefined : this.readDecisionCache(key);
     if (cached && !cached.reasonCodes.includes('placement_retired')
       && !cached.reasonCodes.includes('retired_by_conversion')) {
       // Plan 43 TASK-14: re-evaluate caps on cache hits with `tick: false`
@@ -9948,12 +10055,12 @@ export class RevTurbineCustomerSdk {
     }
 
     {
-      const resolver = this.getOrBuildPlacementResolver();
+      const resolver = this.getOrBuildPlacementResolver(inspection?.current, inspection?.retainedOnly);
       if (resolver) {
-        return this.resolveDecisionLocally(resolver, input, placement, key, legacyCtx, providerCtx);
+        return this.resolveDecisionLocally(resolver, input, placement, key, legacyCtx, providerCtx, !!inspection);
       }
 
-      const localDecision = this.localDecisionsByPlacementId.get(input.placementId);
+      const localDecision = inspection || input.moment ? undefined : this.localDecisionsByPlacementId.get(input.placementId);
       if (localDecision && !this.configProvider?.deliveryEnvironment
         && !this.playbookAdmissionRefused && !this.configProvider?.hasUnreadablePayload?.()) {
         const resolved = { ...localDecision, decisionSource: 'fallback' as const };
@@ -9976,9 +10083,9 @@ export class RevTurbineCustomerSdk {
     // empty) skips the wait and fails closed immediately, as before.
     if (this.getPlaybookLoadState() === 'loading') {
       await this.whenPlaybookSettled();
-      const settledResolver = this.getOrBuildPlacementResolver();
+      const settledResolver = this.getOrBuildPlacementResolver(inspection?.current, inspection?.retainedOnly);
       if (settledResolver) {
-        return this.resolveDecisionLocally(settledResolver, input, placement, key, legacyCtx, providerCtx);
+        return this.resolveDecisionLocally(settledResolver, input, placement, key, legacyCtx, providerCtx, !!inspection);
       }
     }
 
@@ -10085,8 +10192,9 @@ export class RevTurbineCustomerSdk {
    */
   private authoredSuppressionWindows(
     payloadId?: string,
+    ruleHandle?: string,
   ): { cooldownMs?: number; remindMs?: number } {
-    if (!payloadId) return {};
+    if (!payloadId && !ruleHandle) return {};
     const config = this.getConfiguredPlaybook();
     if (!config) return {};
 
@@ -10094,26 +10202,21 @@ export class RevTurbineCustomerSdk {
     // uses `id`, the top-level `placement_payloads[]` uses `payload_id` — while
     // both carry `caps` and `remind_later_minutes`. Matching only `id` would
     // silently skip every payload authored in the second lane.
-    const payloads = [
-      ...(config.placements ?? []).flatMap((placement) => placement.payloads ?? []),
-      ...(config.placement_payloads ?? []),
-    ];
-    const payload = payloads.find((item) => {
-      const identity = 'id' in item ? item.id : item.payload_id;
-      return String(identity ?? '') === payloadId;
-    });
-    if (!payload) return {};
+    const parent = (config.placements ?? []).find(placement => placement.id === ruleHandle
+      || placement.payloads?.some(payload => payload.id === payloadId));
+    const defaultWindow = parent?.moment?.type === 'named' ? { cooldownMs: 0 } : {};
+    const payload = parent?.payloads?.find(item => item.id === payloadId)
+      ?? (config.placement_payloads ?? []).find(item => item.payload_id === payloadId);
+    if (!payload) return defaultWindow;
 
     const cooldownDays = Number(payload.caps?.cooldown_days);
     const remindMinutes = Number(payload.remind_later_minutes);
 
     return {
-      // `0` is an authored value (no cooldown), not "unset"; an absent or
-      // non-numeric `cooldown_days` stays unset and takes the 7-day default.
       ...(payload.caps?.cooldown_days !== undefined && payload.caps?.cooldown_days !== null
         && Number.isFinite(cooldownDays) && cooldownDays >= 0
         ? { cooldownMs: cooldownDays * 24 * 60 * 60 * 1000 }
-        : {}),
+        : defaultWindow),
       ...(Number.isFinite(remindMinutes) && remindMinutes > 0
         ? { remindMs: remindMinutes * 60 * 1000 }
         : {}),
@@ -10133,7 +10236,7 @@ export class RevTurbineCustomerSdk {
     // asked for. The interaction QUEUE still carries `treatmentId` for
     // attribution — this is only the local suppression key.
     const key = this.interactionStateKey({
-      placementId: input.placementId,
+      placementId: input.ruleHandle || input.placementId,
       userId: input.userId,
     });
     const now = Date.now();
@@ -10154,7 +10257,7 @@ export class RevTurbineCustomerSdk {
     // caller-supplied value, then the AUTHORED config, then the SDK default.
     // The authored rung is new — it was written, exported and imported, and
     // never read (plan 167 follow-up #1).
-    const authored = this.authoredSuppressionWindows(input.payloadId);
+    const authored = this.authoredSuppressionWindows(input.payloadId, input.ruleHandle);
 
     if (input.interactionType === 'dismiss') {
       // An authored or explicit `0` means NO cooldown (ST-1696 C3a): it is a
@@ -10369,13 +10472,13 @@ export class RevTurbineCustomerSdk {
     // - cta_clicked (bare click) → no cooldown (ST-1696 C3b).
     // - cta_completed (confirmed conversion) → analytics only.
     // - suppress → hidden for a configurable duration.
-    const placementId = normalized.placementId;
+    const placementId = normalized.ruleHandle || normalized.placementId;
     const treatmentId = normalized.treatmentId;
     const meta = normalized.metadata ?? {};
     const explicitCooldownMs = typeof meta.cooldown_ms === 'number' && Number.isFinite(meta.cooldown_ms) && meta.cooldown_ms >= 0
       ? meta.cooldown_ms
       : undefined;
-    const resolvedCooldownMs = explicitCooldownMs ?? this.authoredSuppressionWindows(normalized.payloadId).cooldownMs;
+    const resolvedCooldownMs = explicitCooldownMs ?? this.authoredSuppressionWindows(normalized.payloadId, normalized.ruleHandle).cooldownMs;
 
     // @revturbine-graph derived_item:revturbine-sdk-internal:impression_history
     if (normalized.interactionType === 'dismiss') {
@@ -10392,6 +10495,12 @@ export class RevTurbineCustomerSdk {
         meta,
         Number.isFinite(durationMs) && durationMs > 0 ? durationMs : undefined,
       );
+    }
+
+    const rule = normalized.ruleHandle ?? indexed?.ruleHandle;
+    if (rule && (normalized.interactionType === 'cta_clicked' || normalized.interactionType === 'dismiss')) {
+      const suffix = normalized.interactionType === 'dismiss' ? 'dismissed' : 'cta_clicked';
+      this.emitMoment(`${rule}_${suffix}`, undefined, 'revturbine');
     }
 
     // The ONE report of this interaction: the full record rides the clickstream
@@ -12345,6 +12454,7 @@ export class RevTurbineCustomerSdk {
    * ```
    *
    * @public
+   * @deprecated Use moment() for safe presentation opportunities, or track() for analytics.
    */
   async emitTrigger(
     trigger: RevTurbineTriggerEvent,
@@ -12570,6 +12680,7 @@ export class RevTurbineCustomerSdk {
     // next session — with no identified user the persist calls below are no-ops.
     this.outputPlacementIndex.clear();
     this.presentationCapsByKey.clear();
+    this.qualifierEpisodes.clear();
     this.persistDecisionCache();
     this.persistInteractionState();
     this.persistLocalRuntimeState();
@@ -12605,6 +12716,12 @@ export class RevTurbineCustomerSdk {
     return this.checkEntitlement(handle, context);
   }
 
+  /** @internal Subscribe a mounted UI adapter to action gates that need a presentation. */
+  onActionGate(listener: (handle: string, status: 'denied' | 'limited') => void): () => void {
+    this.actionGateListeners.add(listener);
+    return () => { this.actionGateListeners.delete(listener); };
+  }
+
   /**
    * Gate an action behind an entitlement — the advertised `gate(action, fn)` verb.
    * Checks the entitlement for `action`; if allowed, runs `fn` and returns its
@@ -12621,6 +12738,7 @@ export class RevTurbineCustomerSdk {
     action: string,
     fn: () => T | Promise<T>,
     context?: RevTurbineEntitlementContext,
+    emitAction?: (name: string, data: SdkEventProperties, lane: 'track' | 'moment') => void,
   ): Promise<RevTurbineGateResult<T>> {
     // Active gate sequence (plan 144 TASK-10/14): a user-invoked gate emits
     // `gate_attempted`, then `gate_allowed` or `gate_denied` — distinct from the
@@ -12628,6 +12746,12 @@ export class RevTurbineCustomerSdk {
     // delegates here rather than forking this sequence. Best-effort.
     void this.emitPlatformEvent('gate_attempted', { entitlement_handle: action }, { immediate: false });
     const entitlement = await this.checkEntitlement(action, context);
+    if (!entitlement.allowed || entitlement.status === 'limited') {
+      for (const listener of this.actionGateListeners) {
+        try { listener(action, entitlement.allowed ? 'limited' : 'denied'); }
+        catch { warnInDevelopmentBuild('Unable to present the action gate.'); }
+      }
+    }
     if (entitlement.allowed) {
       // BL-0062 (gap G3): name the rule that granted, not merely that
       // something did. `checkEntitlement` now returns it — scaffold's §2.6.5
@@ -12637,8 +12761,19 @@ export class RevTurbineCustomerSdk {
         { entitlement_handle: action, rule_handle: entitlement.rule_handle ?? null },
         { immediate: false },
       );
-      const result = await fn();
-      return { ran: true, result, entitlement };
+      const emit = emitAction ?? ((name: string, data: SdkEventProperties, lane: 'track' | 'moment') => {
+        if (lane === 'moment') this.moment(name, data);
+        else void this.track(name, data).catch(() => {});
+      });
+      emit(`${action}_started`, {}, 'track');
+      try {
+        const result = await fn();
+        emit(`${action}_completed`, {}, 'moment');
+        return { ran: true, result, entitlement };
+      } catch (error) {
+        emit(`${action}_failed`, { error_category: categorizeActionError(error) }, 'track');
+        throw error;
+      }
     }
     void this.emitPlatformEvent(
       'gate_denied',
@@ -12674,6 +12809,66 @@ export class RevTurbineCustomerSdk {
     return this.trackEvent(name, data);
   }
 
+  /** Subscribe to the shared one-minute cadence for time-sensitive qualifiers. */
+  onQualifierTick(listener: () => void): () => void {
+    this.qualifierListeners.add(listener);
+    if (!this.qualifierTimer) {
+      this.qualifierTimer = setInterval(() => {
+        for (const refresh of [...this.qualifierListeners]) {
+          try { refresh(); } catch { warnInDevelopmentBuild('A slot could not refresh its qualifiers.'); }
+        }
+      }, 60_000);
+    }
+    return () => {
+      this.qualifierListeners.delete(listener);
+      if (!this.qualifierListeners.size) {
+        clearInterval(this.qualifierTimer);
+        this.qualifierTimer = undefined;
+      }
+    };
+  }
+
+  /** Subscribe a mounted inline or overlay slot to safe presentation moments. */
+  onMoment(listener: (name?: string) => void): () => void {
+    this.momentListeners.add(listener);
+    return () => { this.momentListeners.delete(listener); };
+  }
+
+  private notifyMomentListeners(momentName?: string): void {
+    for (const listener of [...this.momentListeners]) {
+      try {
+        listener(momentName);
+      } catch {
+        warnInDevelopmentBuild('A slot could not evaluate the moment.');
+      }
+    }
+  }
+
+  /**
+   * Tell mounted slots that now is safe to present and record one marked track
+   * event. With no mounted slots the event is still sent for moment discovery.
+   * @public
+   */
+  moment(name?: string, properties?: SdkEventProperties): void {
+    this.emitMoment(name, properties, 'app');
+  }
+
+  private emitMoment(name: string | undefined, properties: SdkEventProperties | undefined, source: 'app' | 'revturbine'): void {
+    if (this.disposed) return;
+    const momentName = name ? namespacePlatformCollision(normalizeEventType(name)) : undefined;
+    const playbook = isDevelopmentBuild() && momentName ? this.getConfiguredPlaybook() : undefined;
+    if (playbook?.placements && !playbook.placements.some(placement => placement.moment?.type === 'named'
+      && placement.moment.names.includes(momentName ?? ''))) {
+      warnInDevelopmentBuild('No placement in the current Playbook uses this named moment.');
+    }
+    if (!this.momentListeners.size) warnInDevelopmentBuild('A moment was sent with no mounted inline or overlay slot.');
+    this.notifyMomentListeners(momentName);
+    const marker = momentName || 'rt_moment';
+    const marked = { ...properties, moment: marker, moment_source: source };
+    this.markedMomentProperties.add(marked);
+    void this.track(marker, marked).catch(() => {});
+  }
+
   /**
    * Patch the session-bound user context — the advertised `update(patch)` verb.
    * Accepts every session-scoped {@link RevTurbineUserContext} field except the
@@ -12698,7 +12893,7 @@ export class RevTurbineCustomerSdk {
    *
    * @public
    */
-  update<T extends RevTurbineUpdateInput>(patch: Exact<RevTurbineUpdateInput, T>): void {
+  update<T extends RevTurbineUpdateInput>(patch: Exact<RevTurbineUpdateInput, T>, options?: { moment?: boolean }): void {
     const { usage, ...context } = (patch ?? {}) as RevTurbineUpdateInput;
     // Non-usage session fields (plan / email / custom / entitlements /
     // personalization / trial / billing signals / tiers / …) merge through the
@@ -12730,6 +12925,7 @@ export class RevTurbineCustomerSdk {
     // Usage keeps the dedicated balances path so the original `update({ usage })`
     // contract — absolute Record<string, number> + threshold crossings — is preserved.
     if (usage) this.updateUsage(usage);
+    if (options?.moment) this.moment();
   }
 
   /**
@@ -12749,6 +12945,7 @@ export class RevTurbineCustomerSdk {
       tags: change.tags,
     });
 
+    this.notifyMomentListeners();
     // @revturbine-graph source:revturbine-sdk-internal:web-sdk/customer-side.ts#routerPageView
     void this.capture('page_view', {
       source: 'router_auto_track',

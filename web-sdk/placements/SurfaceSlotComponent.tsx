@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import type {
   RevTurbineContextMode,
   RevTurbinePlacementDecisionOverrides,
   RevTurbineSurfaceSlotConfig,
   RevTurbineComponentType,
 } from '../customer-side';
+import { devWarn } from '../build-mode';
+import { BUILT_IN_TEMPLATE_COMPONENT_TYPES } from '@revt-eng/schema';
 import { useSurfaceSlot } from './useSurfaceSlot';
 import type { PersonalizationContext, CtaFallback } from './types';
 import type { PlacementTypeRegistry } from './registry';
@@ -85,6 +87,10 @@ export function SurfaceSlotComponent({
   fallback = null,
   ...options
 }: SurfaceSlotComponentProps) {
+  const overlayTemplate = surfaceTemplateIds?.find(id => ['toast', 'modal'].includes(BUILT_IN_TEMPLATE_COMPONENT_TYPES[id]));
+  useEffect(() => {
+    if (overlayTemplate) devWarn('Move toast and modal templates from Slot to the app-root OverlaySlot.');
+  }, [overlayTemplate]);
   const surfaceSlot = useMemo<RevTurbineSurfaceSlotConfig>(
     () => ({
       id,

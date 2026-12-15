@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CtaActions } from '../CtaActions';
 import type { PlacementSlotProps } from '../types';
 import { useRevTurbineTheme } from '../../theme/ThemeContext';
@@ -44,6 +44,7 @@ export function ToastSlot({
   onCtaClickIndex,
   onCtaClick,
   onDismiss,
+  onExpire,
   onRemindLater,
   visible,
   className,
@@ -62,7 +63,8 @@ export function ToastSlot({
   }
 
   const position = (content.position as string) || 'bottom-right';
-  const duration = typeof content.duration === 'number' ? content.duration : 5;
+  const duration = typeof content.duration === 'number' && Number.isFinite(content.duration) && content.duration >= 0
+    ? content.duration : 5;
 
   const handleDismiss = useCallback(() => {
     setShown(false);
@@ -75,13 +77,16 @@ export function ToastSlot({
     onRemindLater?.();
   }, [onRemindLater]);
 
+  const expiry = useRef(onExpire);
+  expiry.current = onExpire;
   useEffect(() => {
     if (!shown || duration <= 0) return;
     const timer = setTimeout(() => {
-      handleDismiss();
+      setShown(false);
+      expiry.current?.();
     }, duration * 1000);
     return () => clearTimeout(timer);
-  }, [shown, duration, handleDismiss]);
+  }, [shown, duration]);
 
   const themedStyles = useMemo(() => {
     const { colors, typography, shape, shadows } = theme;

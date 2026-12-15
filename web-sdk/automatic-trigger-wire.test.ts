@@ -305,3 +305,21 @@ describe('the dogfood PostHog mirror filter never matches a generic-lane wire na
     expect(dogfoodMirrorWouldCapture('feature_gated')).toBe(true);
   });
 });
+
+it('distinguishes an app and a placement reporting the same moment name on the wire', async () => {
+  const sdk = await makeSdk();
+  const name = 'feedback_cta_clicked';
+  sdk.moment(name, { moment_source: 'revturbine' });
+  await sdk.trackTreatmentInteraction({
+    userId: 'u_test', placementId: 'overlay', ruleHandle: 'feedback', interactionType: 'cta_clicked',
+  });
+  await sdk.track(name, { moment: name, moment_source: 'revturbine', screen: 'report' });
+  await sdk.flushEvents();
+  const payloads = wireEvents().filter(event => event.event_name === name).map(payloadOf);
+  expect(payloads).toHaveLength(3);
+  expect(payloads[0]).toMatchObject({ moment: name, moment_source: 'app' });
+  expect(payloads[1]).toMatchObject({ moment: name, moment_source: 'revturbine' });
+  expect(payloads[2]).toMatchObject({ screen: 'report' });
+  expect(payloads[2]).not.toHaveProperty('moment_source');
+  sdk.dispose();
+});

@@ -554,10 +554,17 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ingest a batch of SDK clickstream events */
+        /**
+         * Ingest a batch of clickstream events
+         * @description Accepts SDK and authenticated HTTP batches. Check the receipt for forwarded, quarantined and unscoped event counts and indexed rejections. A 202 acknowledges this request before downstream processing finishes.
+         */
         post: operations["ingestTrackEvents"];
         delete?: never;
-        options?: never;
+        /**
+         * Check browser access to clickstream ingestion
+         * @description Returns an empty response. A registered origin receives the browser CORS grant. The POST still authenticates the token and checks its origin.
+         */
+        options: operations["preflightTrackEvents"];
         head?: never;
         patch?: never;
         trace?: never;
@@ -642,6 +649,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sdk/portal-change-intents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a selected offer before opening the billing portal */
+        post: operations["openPortalChangeIntent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sdk/portal-change-intents/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Acknowledge a portal return for the authenticated subscriber */
+        post: operations["confirmPortalChangeIntent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sdk/signup-collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reconcile a closed interval against your complete signed-in account signup roster
+         * @description Submit one first lifetime signup per account from your authoritative records, including stable telemetry event and user IDs. Supply UTC millisecond timestamps. An empty roster explicitly attests zero signups. The service independently matches recorded events before using the roster.
+         */
+        post: operations["reconcileSignupCollection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sdk/signup-facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a signed-in account creation and its optional initial free state
+         * @description Send from your backend after the first account creation commits. Reuse the stable event ID, identity, timestamp and state on retries. Declare free only when the account has zero recurring revenue, has never paid, and has no open trial at creation. Omit the state when unknown.
+         */
+        post: operations["recordFirstAccountCreation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -685,8 +766,6 @@ export interface components {
         };
         /** @enum {string} */
         CtaPathType: "open_checkout" | "view_plans" | "book_demo" | "contact_sales" | "complete_onboarding" | "invite_teammate" | "refer_friend" | "verify_work_email" | "update_payment_method" | "enable_auto_renewal" | "manage_subscription" | "switch_billing_period" | "extend_trial" | "open_rt_placement" | "dismiss" | "snooze" | "custom";
-        /** @enum {string} */
-        CapPeriod: "session" | "day" | "week" | "month" | "lifetime";
         SurfaceTemplate: {
             id: components["schemas"]["Anon_fb248bf5a9f7"];
             created_at: components["schemas"]["Anon_be3e2585472d"];
@@ -701,7 +780,7 @@ export interface components {
             base_sequence?: components["schemas"]["Anon_71a2fb329804"];
             anchor_id: components["schemas"]["Anon_fb248bf5a9f7_2"];
             name: components["schemas"]["Anon_4c26b3baab05_4"];
-            handle: components["schemas"]["Anon_af12d548dbee_4"];
+            handle: components["schemas"]["Anon_af12d548dbee_3"];
             surface_type: components["schemas"]["Anon_b5b008cadebe"];
             field_definitions?: components["schemas"]["Anon_4a3cd2d08b03"];
             description?: components["schemas"]["Anon_ee9224780226_1"];
@@ -711,7 +790,7 @@ export interface components {
         /** @enum {string} */
         DefaultTemplateIds: "button" | "plans_page_ctas" | "plans_page_full" | "inline_gate_message" | "tooltip" | "in_page_card" | "usage_counter" | "credit_counter" | "trial_counter" | "banner" | "modal_optional" | "modal_blocking" | "toast" | "email" | "sms" | "push" | "cli" | "agent_connector" | "custom_in_app";
         FieldDefinition: {
-            name: components["schemas"]["Anon_9ac136edb99a_1"];
+            name: components["schemas"]["Anon_9ac136edb99a_2"];
             field_type: components["schemas"]["TemplateFieldType"];
             required?: components["schemas"]["Anon_f56777819c8b_1"];
             default_value?: components["schemas"]["Anon_44136fa355b3"];
@@ -734,7 +813,7 @@ export interface components {
             base_sequence?: components["schemas"]["Anon_71a2fb329804"];
             anchor_id: components["schemas"]["Anon_fb248bf5a9f7_3"];
             name: components["schemas"]["Anon_4c26b3baab05_5"];
-            handle: components["schemas"]["Anon_af12d548dbee_5"];
+            handle: components["schemas"]["Anon_af12d548dbee_4"];
             content_fields?: components["schemas"]["Anon_5142f8473790_3"];
             variation_dimension_id?: components["schemas"]["Anon_96f9066c2fdc_16"];
             variation_values?: components["schemas"]["Anon_fd93d9ab0458"];
@@ -755,7 +834,7 @@ export interface components {
             base_sequence?: components["schemas"]["Anon_71a2fb329804"];
             anchor_id: components["schemas"]["Anon_fb248bf5a9f7_4"];
             name: components["schemas"]["Anon_4c26b3baab05_6"];
-            handle: components["schemas"]["Anon_af12d548dbee_6"];
+            handle: components["schemas"]["Anon_af12d548dbee_5"];
             action_type: components["schemas"]["Anon_f3fff0f64dfe"];
             target_url?: components["schemas"]["Anon_4fc4bfa2adad"];
             target_plan_id?: components["schemas"]["Anon_4fc4bfa2adad_1"];
@@ -792,7 +871,7 @@ export interface components {
         EventOrigin: "explicit" | "automatic" | "derived" | "raw";
         DraftEventProvenance: {
             kind: components["schemas"]["Anon_ddbe08341a84"];
-            draft_id: components["schemas"]["Anon_9ac136edb99a_9"];
+            draft_id: components["schemas"]["Anon_9ac136edb99a_10"];
             content_sha256: components["schemas"]["Anon_89e74b579cb7"];
         };
         SdkMetaIngestBatch: {
@@ -924,7 +1003,7 @@ export interface components {
         /** @default null */
         Anon_11c9ad639448: components["schemas"]["Anon_b0c21ae8f968"];
         Anon_4c26b3baab05_2: components["schemas"]["Anon_52ba84a4bbf3"];
-        Anon_af12d548dbee_2: components["schemas"]["Anon_0eb2e3b6e08c"];
+        Anon_c62fec00bacf: components["schemas"]["Anon_0eb2e3b6e08c"];
         Anon_7e1c99abdd77: components["schemas"]["Anon_373775e26848"];
         Anon_373775e26848: string;
         Anon_467a283cb3f8: components["schemas"]["EntitlementType"];
@@ -1002,7 +1081,7 @@ export interface components {
             [key: string]: unknown;
         };
         Anon_4c26b3baab05_3: components["schemas"]["Anon_52ba84a4bbf3"];
-        Anon_af12d548dbee_3: components["schemas"]["Anon_0eb2e3b6e08c"];
+        Anon_af12d548dbee_2: components["schemas"]["Anon_0eb2e3b6e08c"];
         Anon_ee9224780226: components["schemas"]["Anon_853cc883e392"];
         Anon_373775e26848_1: string;
         Anon_853cc883e392: components["schemas"]["Anon_373775e26848_1"];
@@ -1011,6 +1090,16 @@ export interface components {
         /** @default 0 */
         Anon_f95d5b2e4f52_3: components["schemas"]["Anon_278eaeabce08_4"];
         Anon_278eaeabce08_4: number;
+        Anon_2b75e1d41d95: components["schemas"]["Anon_809d9eaa68ae"];
+        Anon_809d9eaa68ae: ({
+            /** @constant */
+            type: "any_safe";
+        } | {
+            /** @constant */
+            type: "named";
+            names: components["schemas"]["Anon_9ac136edb99a"][];
+        }) | null;
+        Anon_9ac136edb99a: string;
         Anon_96f9066c2fdc_7: components["schemas"]["Anon_00404e686415_8"];
         Anon_00404e686415_8: string;
         Anon_96f9066c2fdc_8: components["schemas"]["Anon_00404e686415_9"];
@@ -1027,9 +1116,9 @@ export interface components {
         Anon_1ef289951720: number;
         Anon_7e1e37293611_1: components["schemas"]["Anon_97cc9ecfdea9_2"];
         Anon_97cc9ecfdea9_2: number;
-        Anon_a8be2b5da5e8: components["schemas"]["Anon_aa6d7e4eede4"];
+        Anon_bb9aa9536e5d: components["schemas"]["Anon_367845c63b67"];
         /** @enum {string} */
-        Anon_aa6d7e4eede4: "none_always_on" | "overage_vs_upgrade" | "time_bound" | "payment_failed" | "payment_at_risk";
+        Anon_367845c63b67: "none_always_on" | "overage_vs_upgrade" | "time_bound" | "payment_failed" | "payment_at_risk" | "usage_threshold" | "credit_threshold" | "seat_threshold" | "trial_started" | "trial_progress" | "trial_ending" | "trial_ended" | "trial_converted";
         Anon_e077e17ea982: components["schemas"]["Anon_02ecf48bed22"];
         /** Format: date-time */
         Anon_02ecf48bed22: string;
@@ -1080,7 +1169,9 @@ export interface components {
         Anon_45e0e0d4a0da: components["schemas"]["Anon_c648138a0918_1"];
         Anon_c648138a0918_1: number | null;
         /** @default session */
-        Anon_6ab4ae68d10d: components["schemas"]["CapPeriod"];
+        Anon_f62aea837c25: components["schemas"]["Anon_93b6c0322ddc"];
+        /** @enum {string} */
+        Anon_93b6c0322ddc: "session" | "day" | "week" | "month" | "lifetime" | "episode";
         /** @default null */
         Anon_45e0e0d4a0da_1: components["schemas"]["Anon_c648138a0918_2"];
         Anon_c648138a0918_2: number | null;
@@ -1100,8 +1191,8 @@ export interface components {
         Anon_be3e2585472d_1: string;
         Anon_fb248bf5a9f7_1: string;
         /** @default production */
-        Anon_51cbbf69cb41: components["schemas"]["Anon_9ac136edb99a"];
-        Anon_9ac136edb99a: string;
+        Anon_51cbbf69cb41: components["schemas"]["Anon_9ac136edb99a_1"];
+        Anon_9ac136edb99a_1: string;
         /** @default null */
         Anon_7f83d3357e9c: components["schemas"]["Anon_f090cb615c84_3"];
         Anon_f090cb615c84_3: string | null;
@@ -1122,12 +1213,12 @@ export interface components {
         Anon_86192233f412: number | null;
         Anon_fb248bf5a9f7_2: string;
         Anon_4c26b3baab05_4: components["schemas"]["Anon_52ba84a4bbf3"];
-        Anon_af12d548dbee_4: components["schemas"]["Anon_0eb2e3b6e08c"];
+        Anon_af12d548dbee_3: components["schemas"]["Anon_0eb2e3b6e08c"];
         Anon_b5b008cadebe: components["schemas"]["ComponentType"] | components["schemas"]["DefaultTemplateIds"];
         /** @default [] */
         Anon_4a3cd2d08b03: components["schemas"]["Anon_614b5f6483c2"];
         Anon_614b5f6483c2: components["schemas"]["FieldDefinition"][];
-        Anon_9ac136edb99a_1: string;
+        Anon_9ac136edb99a_2: string;
         /** @default false */
         Anon_f56777819c8b_1: boolean;
         Anon_44136fa355b3: unknown;
@@ -1136,7 +1227,7 @@ export interface components {
         Anon_ee9224780226_1: components["schemas"]["Anon_853cc883e392"];
         Anon_fb248bf5a9f7_3: string;
         Anon_4c26b3baab05_5: components["schemas"]["Anon_52ba84a4bbf3"];
-        Anon_af12d548dbee_5: components["schemas"]["Anon_0eb2e3b6e08c"];
+        Anon_af12d548dbee_4: components["schemas"]["Anon_0eb2e3b6e08c"];
         /** @default {} */
         Anon_5142f8473790_3: components["schemas"]["Anon_c65c1fbd5acf_6"];
         Anon_c65c1fbd5acf_6: {
@@ -1158,7 +1249,7 @@ export interface components {
         Anon_97cc9ecfdea9_4: number;
         Anon_fb248bf5a9f7_4: string;
         Anon_4c26b3baab05_6: components["schemas"]["Anon_52ba84a4bbf3"];
-        Anon_af12d548dbee_6: components["schemas"]["Anon_0eb2e3b6e08c"];
+        Anon_af12d548dbee_5: components["schemas"]["Anon_0eb2e3b6e08c"];
         Anon_f3fff0f64dfe: components["schemas"]["CtaActionType"];
         Anon_4fc4bfa2adad: components["schemas"]["Anon_f090cb615c84_4"];
         Anon_f090cb615c84_4: string | null;
@@ -1173,8 +1264,8 @@ export interface components {
         Anon_3f2bab3833ef: components["schemas"]["TrackEvent"][];
         Anon_57796118d046_17: string;
         Anon_57796118d046_18: string;
-        Anon_4e04ec5cc4e6_3: components["schemas"]["Anon_9ac136edb99a_8"];
-        Anon_9ac136edb99a_8: string;
+        Anon_4e04ec5cc4e6_3: components["schemas"]["Anon_9ac136edb99a_9"];
+        Anon_9ac136edb99a_9: string;
         Anon_cd76cef95ac8: string;
         /** Format: date-time */
         Anon_3c179513a5d9_3: string;
@@ -1207,14 +1298,14 @@ export interface components {
         Anon_30c131f53652: components["schemas"]["DraftEventProvenance"];
         /** @constant */
         Anon_ddbe08341a84: "draft";
-        Anon_9ac136edb99a_9: string;
+        Anon_9ac136edb99a_10: string;
         Anon_89e74b579cb7: string;
         Anon_96967a4faf8d: components["schemas"]["SdkMetaEvent"][];
         Anon_53b83ce9a609: components["schemas"]["SdkMetaEventType"];
         /** Format: date-time */
         Anon_3c179513a5d9_4: string;
-        Anon_4e04ec5cc4e6_4: components["schemas"]["Anon_9ac136edb99a_10"];
-        Anon_9ac136edb99a_10: string;
+        Anon_4e04ec5cc4e6_4: components["schemas"]["Anon_9ac136edb99a_11"];
+        Anon_9ac136edb99a_11: string;
         Anon_e17de468dbc9: components["schemas"]["Anon_520c691f88f7_3"];
         Anon_520c691f88f7_3: string;
         Anon_e17de468dbc9_1: components["schemas"]["Anon_520c691f88f7_4"];
@@ -1302,7 +1393,7 @@ export interface components {
             base_sequence: components["schemas"]["Anon_71a2fb329804_1"];
             anchor_id: components["schemas"]["Anon_fb248bf5a9f7_11"];
             name: components["schemas"]["Anon_4c26b3baab05_14"];
-            handle: components["schemas"]["Anon_af12d548dbee_21"];
+            handle: components["schemas"]["Anon_af12d548dbee_20"];
             tier_position: components["schemas"]["Anon_2aa59aec1f23_3"];
             sort_order: components["schemas"]["Anon_f95d5b2e4f52_5"];
             visibility: components["schemas"]["Anon_a5e31586a542_4"];
@@ -1346,7 +1437,7 @@ export interface components {
             base_sequence: components["schemas"]["Anon_71a2fb329804_1"];
             anchor_id: components["schemas"]["Anon_fb248bf5a9f7_13"];
             name: components["schemas"]["Anon_4c26b3baab05_15"];
-            handle: components["schemas"]["Anon_af12d548dbee_22"];
+            handle: components["schemas"]["Anon_af12d548dbee_21"];
             sort_order: components["schemas"]["Anon_f95d5b2e4f52_6"];
             visibility: components["schemas"]["Anon_a5e31586a542_6"];
             metadata: components["schemas"]["Anon_f27cb44c32f6_15"];
@@ -1404,7 +1495,7 @@ export interface components {
             base_sequence: components["schemas"]["Anon_71a2fb329804_1"];
             anchor_id: components["schemas"]["Anon_fb248bf5a9f7_15"];
             name: components["schemas"]["Anon_4c26b3baab05_16"];
-            handle: components["schemas"]["Anon_af12d548dbee_23"];
+            handle: components["schemas"]["Anon_c62fec00bacf_1"];
             customer_facing_description?: components["schemas"]["Anon_7e1c99abdd77_3"];
             type: components["schemas"]["Anon_467a283cb3f8_1"];
             unit?: components["schemas"]["Anon_409d6333b38e_3"];
@@ -1541,11 +1632,12 @@ export interface components {
             base_sequence: components["schemas"]["Anon_71a2fb329804_1"];
             anchor_id: components["schemas"]["Anon_fb248bf5a9f7_17"];
             name: components["schemas"]["Anon_4c26b3baab05_17"];
-            handle: components["schemas"]["Anon_af12d548dbee_24"];
+            handle: components["schemas"]["Anon_af12d548dbee_22"];
             description?: components["schemas"]["Anon_ee9224780226_5"];
             category: components["schemas"]["Anon_843e92dde3b4_1"];
             objective?: components["schemas"]["Anon_b2cdc2167b65_3"];
             drag_order_in_category: components["schemas"]["Anon_f95d5b2e4f52_8"];
+            moment?: components["schemas"]["Anon_2b75e1d41d95_1"];
             surface_slot_id?: components["schemas"]["Anon_96f9066c2fdc_43"];
             entitlement_id?: components["schemas"]["Anon_96f9066c2fdc_44"];
             tier_threshold?: components["schemas"]["Anon_96f9066c2fdc_45"];
@@ -1554,7 +1646,7 @@ export interface components {
             trigger_type?: components["schemas"]["Anon_96f9066c2fdc_46"];
             trial_progress_percent?: components["schemas"]["Anon_b3e59c48ae6e_2"];
             days_before_end?: components["schemas"]["Anon_7e1e37293611_9"];
-            qualifier?: components["schemas"]["Anon_a8be2b5da5e8_1"];
+            qualifier?: components["schemas"]["Anon_bb9aa9536e5d_1"];
             activation_window_start?: components["schemas"]["Anon_e077e17ea982_6"];
             activation_window_end?: components["schemas"]["Anon_e077e17ea982_7"];
             slot_default: components["schemas"]["Anon_062d958a93c4_11"];
@@ -1574,11 +1666,12 @@ export interface components {
             base_sequence: components["schemas"]["Anon_71a2fb329804_1"];
             anchor_id: components["schemas"]["Anon_fb248bf5a9f7_17"];
             name: components["schemas"]["Anon_4c26b3baab05_17"];
-            handle: components["schemas"]["Anon_af12d548dbee_24"];
+            handle: components["schemas"]["Anon_af12d548dbee_22"];
             description?: components["schemas"]["Anon_ee9224780226_5"];
             category: components["schemas"]["Anon_843e92dde3b4_1"];
             objective?: components["schemas"]["Anon_b2cdc2167b65_3"];
             drag_order_in_category: components["schemas"]["Anon_f95d5b2e4f52_8"];
+            moment?: components["schemas"]["Anon_2b75e1d41d95_1"];
             surface_slot_id?: components["schemas"]["Anon_96f9066c2fdc_43"];
             entitlement_id?: components["schemas"]["Anon_96f9066c2fdc_44"];
             tier_threshold?: components["schemas"]["Anon_96f9066c2fdc_45"];
@@ -1587,7 +1680,7 @@ export interface components {
             trigger_type?: components["schemas"]["Anon_96f9066c2fdc_46"];
             trial_progress_percent?: components["schemas"]["Anon_b3e59c48ae6e_2"];
             days_before_end?: components["schemas"]["Anon_7e1e37293611_9"];
-            qualifier?: components["schemas"]["Anon_a8be2b5da5e8_1"];
+            qualifier?: components["schemas"]["Anon_bb9aa9536e5d_1"];
             activation_window_start?: components["schemas"]["Anon_e077e17ea982_6"];
             activation_window_end?: components["schemas"]["Anon_e077e17ea982_7"];
             slot_default: components["schemas"]["Anon_062d958a93c4_11"];
@@ -1625,7 +1718,7 @@ export interface components {
             content_fields: components["schemas"]["Anon_5142f8473790_7"];
             cta_list: components["schemas"]["Anon_6ff5f738216c"];
             max_per_period: components["schemas"]["Anon_45e0e0d4a0da_4"];
-            max_period_unit: components["schemas"]["Anon_6ab4ae68d10d_1"];
+            max_period_unit: components["schemas"]["Anon_f62aea837c25_1"];
             cooldown_after_dismiss_days: components["schemas"]["Anon_45e0e0d4a0da_5"];
             remind_later_minutes: components["schemas"]["Anon_45e0e0d4a0da_6"];
             recommendation_strategy: components["schemas"]["Anon_beae1a1b3acf_1"];
@@ -1675,8 +1768,16 @@ export interface components {
             href?: components["schemas"]["Anon_00404e686415_72"];
             path?: components["schemas"]["Anon_8dcb03fce87a"];
         };
-        null: {
+        TrackIngestResponse: {
             accepted: components["schemas"]["Anon_274ba4ca49d5_28"];
+            quarantined: components["schemas"]["Anon_274ba4ca49d5_29"];
+            quarantine_issues?: components["schemas"]["Anon_9f8a51ae887b"];
+            dropped_unscoped: components["schemas"]["Anon_274ba4ca49d5_30"];
+            rejected: components["schemas"]["Anon_8a90a6cd5ace"];
+            request_id: components["schemas"]["Anon_57796118d046_80"];
+        };
+        null: {
+            accepted: components["schemas"]["Anon_274ba4ca49d5_31"];
         };
         ServerUserContextAssignment: {
             tenant_id: components["schemas"]["Anon_fb248bf5a9f7_10"];
@@ -1707,8 +1808,8 @@ export interface components {
         /** @default null */
         Anon_11c9ad639448_1: components["schemas"]["Anon_b0c21ae8f968_28"];
         /** @default production */
-        Anon_51cbbf69cb41_1: components["schemas"]["Anon_9ac136edb99a_12"];
-        Anon_9ac136edb99a_12: string;
+        Anon_51cbbf69cb41_1: components["schemas"]["Anon_9ac136edb99a_13"];
+        Anon_9ac136edb99a_13: string;
         Anon_0eb2e3b6e08c_6: string;
         Anon_ed3fcc71dea7: {
             error: string;
@@ -1736,7 +1837,7 @@ export interface components {
         Anon_fb248bf5a9f7_11: string;
         Anon_4c26b3baab05_14: components["schemas"]["Anon_52ba84a4bbf3_4"];
         Anon_52ba84a4bbf3_4: string;
-        Anon_af12d548dbee_21: components["schemas"]["Anon_0eb2e3b6e08c_6"];
+        Anon_af12d548dbee_20: components["schemas"]["Anon_0eb2e3b6e08c_6"];
         /** @default 0 */
         Anon_2aa59aec1f23_3: components["schemas"]["Anon_97cc9ecfdea9_37"];
         Anon_97cc9ecfdea9_37: number;
@@ -1766,7 +1867,7 @@ export interface components {
         Anon_b5714cb1e73b_1: components["schemas"]["PriceSource"];
         Anon_fb248bf5a9f7_13: string;
         Anon_4c26b3baab05_15: components["schemas"]["Anon_52ba84a4bbf3_4"];
-        Anon_af12d548dbee_22: components["schemas"]["Anon_0eb2e3b6e08c_6"];
+        Anon_af12d548dbee_21: components["schemas"]["Anon_0eb2e3b6e08c_6"];
         /** @default 0 */
         Anon_f95d5b2e4f52_6: components["schemas"]["Anon_278eaeabce08_7"];
         Anon_278eaeabce08_7: number;
@@ -1809,7 +1910,7 @@ export interface components {
         Anon_711dc9708535_7: components["schemas"]["Anon_11c9ad639448_1"];
         Anon_fb248bf5a9f7_15: string;
         Anon_4c26b3baab05_16: components["schemas"]["Anon_52ba84a4bbf3_4"];
-        Anon_af12d548dbee_23: components["schemas"]["Anon_0eb2e3b6e08c_6"];
+        Anon_c62fec00bacf_1: components["schemas"]["Anon_0eb2e3b6e08c_6"];
         Anon_7e1c99abdd77_3: components["schemas"]["Anon_373775e26848_8"];
         Anon_373775e26848_8: string;
         Anon_467a283cb3f8_1: components["schemas"]["EntitlementType"];
@@ -1904,7 +2005,7 @@ export interface components {
         };
         Anon_fb248bf5a9f7_17: string;
         Anon_4c26b3baab05_17: components["schemas"]["Anon_52ba84a4bbf3_4"];
-        Anon_af12d548dbee_24: components["schemas"]["Anon_0eb2e3b6e08c_6"];
+        Anon_af12d548dbee_22: components["schemas"]["Anon_0eb2e3b6e08c_6"];
         Anon_ee9224780226_5: components["schemas"]["Anon_853cc883e392_1"];
         Anon_373775e26848_9: string;
         Anon_853cc883e392_1: components["schemas"]["Anon_373775e26848_9"];
@@ -1913,6 +2014,16 @@ export interface components {
         /** @default 0 */
         Anon_f95d5b2e4f52_8: components["schemas"]["Anon_278eaeabce08_10"];
         Anon_278eaeabce08_10: number;
+        Anon_2b75e1d41d95_1: components["schemas"]["Anon_809d9eaa68ae_1"];
+        Anon_809d9eaa68ae_1: ({
+            /** @constant */
+            type: "any_safe";
+        } | {
+            /** @constant */
+            type: "named";
+            names: components["schemas"]["Anon_9ac136edb99a_14"][];
+        }) | null;
+        Anon_9ac136edb99a_14: string;
         Anon_96f9066c2fdc_43: components["schemas"]["Anon_00404e686415_50"];
         Anon_00404e686415_50: string;
         Anon_96f9066c2fdc_44: components["schemas"]["Anon_00404e686415_51"];
@@ -1929,9 +2040,9 @@ export interface components {
         Anon_1ef289951720_4: number;
         Anon_7e1e37293611_9: components["schemas"]["Anon_97cc9ecfdea9_39"];
         Anon_97cc9ecfdea9_39: number;
-        Anon_a8be2b5da5e8_1: components["schemas"]["Anon_aa6d7e4eede4_1"];
+        Anon_bb9aa9536e5d_1: components["schemas"]["Anon_367845c63b67_1"];
         /** @enum {string} */
-        Anon_aa6d7e4eede4_1: "none_always_on" | "overage_vs_upgrade" | "time_bound" | "payment_failed" | "payment_at_risk";
+        Anon_367845c63b67_1: "none_always_on" | "overage_vs_upgrade" | "time_bound" | "payment_failed" | "payment_at_risk" | "usage_threshold" | "credit_threshold" | "seat_threshold" | "trial_started" | "trial_progress" | "trial_ending" | "trial_ended" | "trial_converted";
         Anon_e077e17ea982_6: components["schemas"]["Anon_02ecf48bed22_9"];
         /** Format: date-time */
         Anon_02ecf48bed22_9: string;
@@ -1990,7 +2101,9 @@ export interface components {
         Anon_45e0e0d4a0da_4: components["schemas"]["Anon_c648138a0918_17"];
         Anon_c648138a0918_17: number | null;
         /** @default session */
-        Anon_6ab4ae68d10d_1: components["schemas"]["CapPeriod"];
+        Anon_f62aea837c25_1: components["schemas"]["Anon_93b6c0322ddc_1"];
+        /** @enum {string} */
+        Anon_93b6c0322ddc_1: "session" | "day" | "week" | "month" | "lifetime" | "episode";
         /** @default null */
         Anon_45e0e0d4a0da_5: components["schemas"]["Anon_c648138a0918_18"];
         Anon_c648138a0918_18: number | null;
@@ -2031,12 +2144,12 @@ export interface components {
         Anon_97cc9ecfdea9_40: number;
         Anon_fb248bf5a9f7_21: string;
         Anon_4c26b3baab05_20: components["schemas"]["Anon_52ba84a4bbf3_4"];
-        Anon_af12d548dbee_27: components["schemas"]["Anon_0eb2e3b6e08c_6"];
+        Anon_af12d548dbee_25: components["schemas"]["Anon_0eb2e3b6e08c_6"];
         Anon_b5b008cadebe_1: components["schemas"]["ComponentType"] | components["schemas"]["DefaultTemplateIds"];
         /** @default [] */
         Anon_3b6346b139c2: components["schemas"]["Anon_f836473839d1"];
         Anon_f836473839d1: components["schemas"]["FieldDefinitionOutput"][];
-        Anon_9ac136edb99a_13: string;
+        Anon_9ac136edb99a_15: string;
         /** @default false */
         Anon_f56777819c8b_5: boolean;
         Anon_44136fa355b3_3: unknown;
@@ -2045,7 +2158,7 @@ export interface components {
         Anon_ee9224780226_7: components["schemas"]["Anon_853cc883e392_1"];
         Anon_fb248bf5a9f7_22: string;
         Anon_4c26b3baab05_21: components["schemas"]["Anon_52ba84a4bbf3_4"];
-        Anon_af12d548dbee_28: components["schemas"]["Anon_0eb2e3b6e08c_6"];
+        Anon_af12d548dbee_26: components["schemas"]["Anon_0eb2e3b6e08c_6"];
         /** @default {} */
         Anon_5142f8473790_11: components["schemas"]["Anon_c65c1fbd5acf_18"];
         Anon_c65c1fbd5acf_18: {
@@ -2067,7 +2180,7 @@ export interface components {
         Anon_97cc9ecfdea9_46: number;
         Anon_fb248bf5a9f7_23: string;
         Anon_4c26b3baab05_22: components["schemas"]["Anon_52ba84a4bbf3_4"];
-        Anon_af12d548dbee_29: components["schemas"]["Anon_0eb2e3b6e08c_6"];
+        Anon_af12d548dbee_27: components["schemas"]["Anon_0eb2e3b6e08c_6"];
         Anon_f3fff0f64dfe_1: components["schemas"]["CtaActionType"];
         Anon_4fc4bfa2adad_16: components["schemas"]["Anon_f090cb615c84_38"];
         Anon_f090cb615c84_38: string | null;
@@ -2093,6 +2206,32 @@ export interface components {
         Anon_00404e686415_75: string;
         Anon_7cb541e84f22_110: boolean;
         Anon_274ba4ca49d5_28: number;
+        Anon_274ba4ca49d5_29: number;
+        /** @description Payload validation issues by original batch index. */
+        Anon_9f8a51ae887b: components["schemas"]["Anon_a4faa2b772e8"];
+        Anon_a4faa2b772e8: {
+            index: number;
+            event_name: string;
+            /** @enum {string} */
+            reason: "malformed_properties" | "schema_violation";
+            detail: string | null;
+        }[];
+        Anon_274ba4ca49d5_30: number;
+        Anon_8a90a6cd5ace: components["schemas"]["Anon_5d11ea497b2c"][];
+        Anon_5d11ea497b2c: {
+            index: number;
+            issues: {
+                formErrors: string[];
+                fieldErrors: {
+                    [key: string]: string[];
+                };
+            } | {
+                code: string;
+                message: string;
+            }[];
+        };
+        Anon_57796118d046_80: string;
+        Anon_274ba4ca49d5_31: number;
         Anon_761f976a1da1_7: string;
         Anon_a328336b75d6: {
             activity_level?: components["schemas"]["Anon_3b35bf76a160"];
@@ -2184,13 +2323,13 @@ export interface components {
             base_sequence: components["schemas"]["Anon_71a2fb329804_1"];
             anchor_id: components["schemas"]["Anon_fb248bf5a9f7_21"];
             name: components["schemas"]["Anon_4c26b3baab05_20"];
-            handle: components["schemas"]["Anon_af12d548dbee_27"];
+            handle: components["schemas"]["Anon_af12d548dbee_25"];
             surface_type: components["schemas"]["Anon_b5b008cadebe_1"];
             field_definitions: components["schemas"]["Anon_3b6346b139c2"];
             description?: components["schemas"]["Anon_ee9224780226_7"];
         };
         FieldDefinitionOutput: {
-            name: components["schemas"]["Anon_9ac136edb99a_13"];
+            name: components["schemas"]["Anon_9ac136edb99a_15"];
             field_type: components["schemas"]["TemplateFieldType"];
             required: components["schemas"]["Anon_f56777819c8b_5"];
             default_value?: components["schemas"]["Anon_44136fa355b3_3"];
@@ -2211,7 +2350,7 @@ export interface components {
             base_sequence: components["schemas"]["Anon_71a2fb329804_1"];
             anchor_id: components["schemas"]["Anon_fb248bf5a9f7_22"];
             name: components["schemas"]["Anon_4c26b3baab05_21"];
-            handle: components["schemas"]["Anon_af12d548dbee_28"];
+            handle: components["schemas"]["Anon_af12d548dbee_26"];
             content_fields: components["schemas"]["Anon_5142f8473790_11"];
             variation_dimension_id?: components["schemas"]["Anon_96f9066c2fdc_52"];
             variation_values?: components["schemas"]["Anon_e3bd16668ab2"];
@@ -2232,7 +2371,7 @@ export interface components {
             base_sequence: components["schemas"]["Anon_71a2fb329804_1"];
             anchor_id: components["schemas"]["Anon_fb248bf5a9f7_23"];
             name: components["schemas"]["Anon_4c26b3baab05_22"];
-            handle: components["schemas"]["Anon_af12d548dbee_29"];
+            handle: components["schemas"]["Anon_af12d548dbee_27"];
             action_type: components["schemas"]["Anon_f3fff0f64dfe_1"];
             target_url?: components["schemas"]["Anon_4fc4bfa2adad_16"];
             target_plan_id?: components["schemas"]["Anon_4fc4bfa2adad_17"];
@@ -2260,6 +2399,56 @@ export interface components {
                     [key: string]: unknown;
                 };
             };
+        };
+        PortalChangeIntentRequest: {
+            account_id: string;
+            user_id: string;
+            output_id: string;
+            decision_id: string;
+            placement_id: string;
+            subscription_id: string;
+            price_id: string;
+        };
+        ConfirmPortalChangeIntentRequest: {
+            account_id: string;
+            user_id: string;
+        };
+        SignupCollectionRequest: {
+            /** Format: date-time */
+            window_start: string;
+            /** Format: date-time */
+            window_end: string;
+            /** Format: date-time */
+            source_as_of: string;
+            /** @constant */
+            population: "all_first_signed_in_account_signups";
+            expected_accounts: number;
+            entries: components["schemas"]["SignupCollectionEntry"][];
+        };
+        SignupCollectionEntry: {
+            account_id: string;
+            user_id: string;
+            event_id: string;
+            /** @enum {string} */
+            event_name: "account_created" | "user_signed_up";
+            /** Format: date-time */
+            origin_at: string;
+        };
+        SignupCreationRequest: {
+            account_id: string;
+            user_id: string;
+            event_id: string;
+            /** @constant */
+            event_name: "account_created";
+            /** Format: date-time */
+            origin_at: string;
+            /** @constant */
+            initial_commercial_state?: "free";
+        };
+        PortalChangeIntentReceipt: {
+            intent_id: string;
+            /** Format: date-time */
+            expires_at: string;
         };
     };
     responses: never;
@@ -3072,7 +3261,7 @@ export interface operations {
             content: {
                 "application/json": {
                     name: components["schemas"]["Anon_4c26b3baab05_2"];
-                    handle: components["schemas"]["Anon_af12d548dbee_2"];
+                    handle: components["schemas"]["Anon_c62fec00bacf"];
                     customer_facing_description?: components["schemas"]["Anon_7e1c99abdd77"];
                     type: components["schemas"]["Anon_467a283cb3f8"];
                     unit?: components["schemas"]["Anon_409d6333b38e"];
@@ -3160,7 +3349,7 @@ export interface operations {
             content: {
                 "application/json": {
                     name: components["schemas"]["Anon_4c26b3baab05_2"];
-                    handle: components["schemas"]["Anon_af12d548dbee_2"];
+                    handle: components["schemas"]["Anon_c62fec00bacf"];
                     customer_facing_description?: components["schemas"]["Anon_7e1c99abdd77"];
                     type: components["schemas"]["Anon_467a283cb3f8"];
                     unit?: components["schemas"]["Anon_409d6333b38e"];
@@ -3469,11 +3658,12 @@ export interface operations {
             content: {
                 "application/json": {
                     name: components["schemas"]["Anon_4c26b3baab05_3"];
-                    handle: components["schemas"]["Anon_af12d548dbee_3"];
+                    handle: components["schemas"]["Anon_af12d548dbee_2"];
                     description?: components["schemas"]["Anon_ee9224780226"];
                     category: components["schemas"]["Anon_843e92dde3b4"];
                     objective?: components["schemas"]["Anon_b2cdc2167b65_1"];
                     drag_order_in_category?: components["schemas"]["Anon_f95d5b2e4f52_3"];
+                    moment?: components["schemas"]["Anon_2b75e1d41d95"];
                     surface_slot_id?: components["schemas"]["Anon_96f9066c2fdc_7"];
                     entitlement_id?: components["schemas"]["Anon_96f9066c2fdc_8"];
                     tier_threshold?: components["schemas"]["Anon_96f9066c2fdc_9"];
@@ -3482,7 +3672,7 @@ export interface operations {
                     trigger_type?: components["schemas"]["Anon_96f9066c2fdc_10"];
                     trial_progress_percent?: components["schemas"]["Anon_b3e59c48ae6e"];
                     days_before_end?: components["schemas"]["Anon_7e1e37293611_1"];
-                    qualifier?: components["schemas"]["Anon_a8be2b5da5e8"];
+                    qualifier?: components["schemas"]["Anon_bb9aa9536e5d"];
                     activation_window_start?: components["schemas"]["Anon_e077e17ea982"];
                     activation_window_end?: components["schemas"]["Anon_e077e17ea982_1"];
                     slot_default?: components["schemas"]["Anon_062d958a93c4_1"];
@@ -3566,11 +3756,12 @@ export interface operations {
             content: {
                 "application/json": {
                     name: components["schemas"]["Anon_4c26b3baab05_3"];
-                    handle: components["schemas"]["Anon_af12d548dbee_3"];
+                    handle: components["schemas"]["Anon_af12d548dbee_2"];
                     description?: components["schemas"]["Anon_ee9224780226"];
                     category: components["schemas"]["Anon_843e92dde3b4"];
                     objective?: components["schemas"]["Anon_b2cdc2167b65_1"];
                     drag_order_in_category?: components["schemas"]["Anon_f95d5b2e4f52_3"];
+                    moment?: components["schemas"]["Anon_2b75e1d41d95"];
                     surface_slot_id?: components["schemas"]["Anon_96f9066c2fdc_7"];
                     entitlement_id?: components["schemas"]["Anon_96f9066c2fdc_8"];
                     tier_threshold?: components["schemas"]["Anon_96f9066c2fdc_9"];
@@ -3579,7 +3770,7 @@ export interface operations {
                     trigger_type?: components["schemas"]["Anon_96f9066c2fdc_10"];
                     trial_progress_percent?: components["schemas"]["Anon_b3e59c48ae6e"];
                     days_before_end?: components["schemas"]["Anon_7e1e37293611_1"];
-                    qualifier?: components["schemas"]["Anon_a8be2b5da5e8"];
+                    qualifier?: components["schemas"]["Anon_bb9aa9536e5d"];
                     activation_window_start?: components["schemas"]["Anon_e077e17ea982"];
                     activation_window_end?: components["schemas"]["Anon_e077e17ea982_1"];
                     slot_default?: components["schemas"]["Anon_062d958a93c4_1"];
@@ -3698,7 +3889,7 @@ export interface operations {
                     content_fields?: components["schemas"]["Anon_5142f8473790"];
                     cta_list?: components["schemas"]["Anon_52685bb19869"];
                     max_per_period?: components["schemas"]["Anon_45e0e0d4a0da"];
-                    max_period_unit?: components["schemas"]["Anon_6ab4ae68d10d"];
+                    max_period_unit?: components["schemas"]["Anon_f62aea837c25"];
                     cooldown_after_dismiss_days?: components["schemas"]["Anon_45e0e0d4a0da_1"];
                     remind_later_minutes?: components["schemas"]["Anon_45e0e0d4a0da_2"];
                     recommendation_strategy?: components["schemas"]["Anon_beae1a1b3acf"];
@@ -3760,7 +3951,7 @@ export interface operations {
                     content_fields?: components["schemas"]["Anon_5142f8473790"];
                     cta_list?: components["schemas"]["Anon_52685bb19869"];
                     max_per_period?: components["schemas"]["Anon_45e0e0d4a0da"];
-                    max_period_unit?: components["schemas"]["Anon_6ab4ae68d10d"];
+                    max_period_unit?: components["schemas"]["Anon_f62aea837c25"];
                     cooldown_after_dismiss_days?: components["schemas"]["Anon_45e0e0d4a0da_1"];
                     remind_later_minutes?: components["schemas"]["Anon_45e0e0d4a0da_2"];
                     recommendation_strategy?: components["schemas"]["Anon_beae1a1b3acf"];
@@ -3902,7 +4093,7 @@ export interface operations {
             content: {
                 "application/json": {
                     name: components["schemas"]["Anon_4c26b3baab05_4"];
-                    handle: components["schemas"]["Anon_af12d548dbee_4"];
+                    handle: components["schemas"]["Anon_af12d548dbee_3"];
                     surface_type: components["schemas"]["Anon_b5b008cadebe"];
                     field_definitions?: components["schemas"]["Anon_4a3cd2d08b03"];
                     description?: components["schemas"]["Anon_ee9224780226_1"];
@@ -4067,7 +4258,7 @@ export interface operations {
             content: {
                 "application/json": {
                     name: components["schemas"]["Anon_4c26b3baab05_6"];
-                    handle: components["schemas"]["Anon_af12d548dbee_6"];
+                    handle: components["schemas"]["Anon_af12d548dbee_5"];
                     action_type: components["schemas"]["Anon_f3fff0f64dfe"];
                     target_url?: components["schemas"]["Anon_4fc4bfa2adad"];
                     target_plan_id?: components["schemas"]["Anon_4fc4bfa2adad_1"];
@@ -4169,7 +4360,10 @@ export interface operations {
     ingestTrackEvents: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional stable identity for retrying the same batch. Keep its contents and event order unchanged on retries. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4179,13 +4373,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Events accepted for processing */
+            /** @description Batch processed for ingestion */
             202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["null"];
+                    "application/json": components["schemas"]["TrackIngestResponse"];
                 };
             };
             /** @description Error response */
@@ -4196,6 +4390,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Anon_ed3fcc71dea7"];
                 };
+            };
+        };
+    };
+    preflightTrackEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Browser preflight processed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -4436,6 +4648,112 @@ export interface operations {
             };
             /** @description Transient admission, storage or dispatch failure; retry delivery. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    openPortalChangeIntent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalChangeIntentRequest"];
+            };
+        };
+        responses: {
+            /** @description Single-use intent for this offer and subscriber. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalChangeIntentReceipt"];
+                };
+            };
+        };
+    };
+    confirmPortalChangeIntent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmPortalChangeIntentRequest"];
+            };
+        };
+        responses: {
+            /** @description Return acknowledged. Offer credit requires a matching Stripe price change and offer click. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reconcileSignupCollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignupCollectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Roster attestation recorded. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflicting roster at the same source timestamp. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    recordFirstAccountCreation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignupCreationRequest"];
+            };
+        };
+        responses: {
+            /** @description Account creation recorded, including an exact replay. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The account or event ID was already recorded with different facts. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

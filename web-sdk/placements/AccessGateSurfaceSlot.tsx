@@ -12,6 +12,7 @@ import type {
 } from '../customer-side';
 import { useSurfaceSlot } from './useSurfaceSlot';
 import { useEntitlement } from '../react/useEntitlement';
+import { registerGateModal } from './gate-modal-presence';
 import { useRevTurbine } from '../react/useRevTurbine';
 import { useUsageSnapshot } from '../react/useUsageSnapshot';
 import { GATED_SURFACE_TEMPLATE_IDS } from './surface-slot-constants';
@@ -73,11 +74,10 @@ export type AccessGateSurfaceSlotProps = {
   deniedFallback?: React.ReactNode;
 
   /**
-   * Rendered instead of `children` when the entitlement is `limited` — access is
+   * Rendered alongside `children` when the entitlement is `limited` and no authored warning matches. Access is
    * still granted, the usage/credit balance is just running low. Use it for a soft
    * "running low" state (e.g. the feature plus a warning). When omitted, `limited`
-   * renders `children` normally, since a `limited` user is still entitled; pass
-   * `null` to render nothing.
+   * renders `children` normally, since a `limited` user is still entitled.
    */
   limitedFallback?: React.ReactNode;
 
@@ -280,21 +280,6 @@ export function AccessGateSurfaceSlot({
     [id, name, surfaceTemplateIds, metadata, entitlementHandle, entitlementStatus],
   );
 
-  const {
-    element: gatedElement,
-    visible: gatedVisible,
-    isLoading: gatedLoading,
-    decision: gatedDecision,
-    hiddenReason: gatedHiddenReason,
-  } = useSurfaceSlot({
-    ...options,
-    autoLoad: denied,
-    excludeDismissCtas: true,
-    fallback: deniedFallback !== undefined
-      ? deniedFallback : <AccessDeniedPlaceholder entitlementHandle={entitlementHandle} />,
-    surfaceSlot,
-  });
-
   // Deny until resolved — render nothing until a real answer exists.
   //
   // This used to key on `entitlementLoading` alone, which is false during
@@ -319,25 +304,53 @@ export function AccessGateSurfaceSlot({
   // (`can: false`) when a check throws.
   const entitlementUnresolved =
     !!entitlementHandle && entitlementResult === null && entitlementError === null;
-  if (entitlementUnresolved || (entitlementLoading && entitlementHandle)) return null;
-  // Fail-closed while the user is pending (ST-1696, decision D-3): render
-  // nothing even when `deniedFallback` is supplied, so the upsell never flashes
-  // at a user who is entitled once the promise resolves.
-  if (userPending) return null;
+  const show = !entitlementUnresolved && !(entitlementLoading && entitlementHandle) && !userPending;
+  return <>
+    {show && !denied ? children : null}
+    {(denied || limited) && <GateOpportunity
+      key={JSON.stringify([id, entitlementHandle, gateSdk?.getUserContext().user_id, entitlementStatus])}
+      show={show} denied={denied} entitlementHandle={entitlementHandle}
+      deniedFallback={deniedFallback} limitedFallback={limitedFallback}
+      slotOptions={{ ...options, surfaceSlot, excludeDismissCtas: true,
+        fallback: deniedFallback !== undefined ? deniedFallback : <AccessDeniedPlaceholder entitlementHandle={entitlementHandle} /> }}
+    />}
+  </>;
+}
 
-  // Granted (allowed, or limited with the evaluator's allowed verdict).
-  if (!denied) {
-    // Limited: still granted, but running low — show the soft-warn slot if given.
-    if (limited && limitedFallback !== undefined) return <>{limitedFallback}</>;
-    return <>{children}</>;
-  }
+type GateOpportunityProps = Pick<AccessGateSurfaceSlotProps, 'deniedFallback' | 'limitedFallback'> & {
+  show: boolean;
+  denied: boolean;
+  entitlementHandle?: string;
+  slotOptions: Parameters<typeof useSurfaceSlot>[0];
+};
 
-  // Denied — render gated placement or fallback.
-  if (gatedVisible && gatedElement) return <>{gatedElement}</>;
+type GatePresentationKind = 'inline' | 'modal';
+
+/** Closing an authored Gate ends this display. Passive rechecks still enforce the
+ * entitlement, but cannot mount another placement until a fresh access attempt. */
+function GateOpportunity(props: GateOpportunityProps) {
+  const [closed, setClosed] = React.useState<GatePresentationKind | null>(null);
+  if (closed === null) return <GatePresentation {...props} close={setClosed} />;
+  if (!props.show || closed === 'modal') return null;
+  return <>{props.denied ? props.deniedFallback : props.limitedFallback}</>;
+}
+
+function GatePresentation({ show, denied, entitlementHandle, deniedFallback, limitedFallback, slotOptions, close }:
+  GateOpportunityProps & { close: (kind: GatePresentationKind) => void }) {
+  const { sdk } = useRevTurbine();
+  const slot = useSurfaceSlot({
+    ...slotOptions,
+    onDismissed: () => close(slot.decision?.output?.surface.type === 'modal' ? 'modal' : 'inline'),
+  });
+  const showsModal = show && slot.visible && slot.decision?.output?.surface.type === 'modal';
+  React.useEffect(() => {
+    if (sdk && showsModal) return registerGateModal(sdk);
+  }, [sdk, showsModal]);
+  if (!show) return null;
+  if (slot.visible && slot.element) return <>{slot.element}</>;
+  if (!denied) return <>{limitedFallback}</>;
   if (deniedFallback !== undefined) return <>{deniedFallback}</>;
-  // D-59: no Access Gate placement answered for this entitlement — show the
-  // default denied state once the gate decision has settled, never a blank.
-  if (!gatedLoading && gatedDecision && gatedHiddenReason === 'no_match') {
+  if (!slot.isLoading && slot.decision && slot.hiddenReason === 'no_match') {
     return <AccessDeniedPlaceholder entitlementHandle={entitlementHandle} />;
   }
   return null;

@@ -1,37 +1,10 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
-import { useTrack, type TrackOptions } from './useTrack';
+import { useScopedEvent, useTrack, type TrackOptions } from './useTrack';
 
-/**
- * A non-sensitive, normalized error bucket for a failed action (plan 144
- * TASK-14). Deliberately coarse — it never carries the raw error message, which
- * could contain user input or PII.
- */
-export type ActionErrorCategory =
-  | 'aborted'
-  | 'timeout'
-  | 'network'
-  | 'validation'
-  | 'permission'
-  | 'unknown';
-
-/**
- * Bucket an unknown thrown value into a {@link ActionErrorCategory} without
- * surfacing its message (plan 144 TASK-14 — non-sensitive categories only).
- */
-export function categorizeActionError(err: unknown): ActionErrorCategory { // sdk-ok: boundary-parse
-  if (err instanceof Error) {
-    const name = err.name.toLowerCase();
-    const msg = err.message.toLowerCase();
-    if (name === 'aborterror' || msg.includes('abort')) return 'aborted';
-    if (name === 'timeouterror' || msg.includes('timeout') || msg.includes('timed out')) return 'timeout';
-    if (msg.includes('network') || msg.includes('failed to fetch') || msg.includes('fetch')) return 'network';
-    if (name === 'validationerror' || msg.includes('invalid') || msg.includes('validation')) return 'validation';
-    if (msg.includes('permission') || msg.includes('forbidden') || msg.includes('unauthorized')) return 'permission';
-  }
-  return 'unknown';
-}
+import { categorizeActionError, type ActionErrorCategory } from '../action-error-category';
+export { categorizeActionError, type ActionErrorCategory } from '../action-error-category';
 
 /** State + runner returned by {@link useTrackedAction}. */
 export interface TrackedAction<A extends unknown[], R> {
@@ -57,20 +30,21 @@ export function useTrackedAction<A extends unknown[], R>(
   options?: TrackOptions,
 ): TrackedAction<A, R> {
   const track = useTrack();
+  const moment = useScopedEvent('moment');
   const [isRunning, setIsRunning] = useState(false);
   const [error, setError] = useState<ActionErrorCategory | null>(null);
-  const latest = useRef({ name, fn, options, track });
-  latest.current = { name, fn, options, track };
+  const latest = useRef({ name, fn, options, track, moment });
+  latest.current = { name, fn, options, track, moment };
 
   const run = useCallback(async (...args: A): Promise<R> => {
-    const { name, fn, options, track } = latest.current;
+    const { name, fn, options, track, moment } = latest.current;
     setIsRunning(true);
     setError(null);
     // @revturbine-graph source:revturbine-sdk-internal:web-sdk/react/useTrackedAction.ts#useTrackedAction
     track(`${name}_started`, {}, options);
     try {
       const result = await fn(...args);
-      track(`${name}_completed`, {}, options);
+      moment(`${name}_completed`, {}, options);
       return result;
     } catch (err) {
       const category = categorizeActionError(err);

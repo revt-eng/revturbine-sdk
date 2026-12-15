@@ -272,10 +272,13 @@ class LocalRuntime:
         record = self._slot_record_for_config(config)
         if record is None:
             return None
-        self.register_placement(record)
-        return self.get_placement_decision(
-            {"placement_id": record["placement_id"], "user_id": self._user_id}
-        )
+        decision: PlacementDecisionInput = {
+            "placement_id": record["placement_id"],
+            "user_id": self._user_id,
+        }
+        if "moment" in config:
+            decision["moment"] = config["moment"]
+        return self.engine.evaluate(decision, record)
 
     # ── Entitlement checking ──────────────────────────────────────────────
 
@@ -315,6 +318,30 @@ class LocalRuntime:
 
         Source: local-runtime.ts:220-225
         """
+        metadata = input_data.get("metadata") or {}
+        if input_data["interaction_type"] == "dismiss" and metadata.get("cooldown_ms") is None:
+            placement = next(
+                (
+                    p
+                    for p in self._playbook.get("placements") or []
+                    if p.get("id") == input_data["placement_id"]
+                ),
+                None,
+            )
+            if placement:
+                payloads = placement.get("payloads") or []
+                payload_id = metadata.get("payload_id")
+                payload = next((p for p in payloads if p.get("id") == payload_id), None)
+                if payload_id is None and len(payloads) == 1:
+                    payload = payloads[0]
+                days = ((payload or {}).get("caps") or {}).get("cooldown_days")
+                if days is None and (placement.get("moment") or {}).get("type") == "named":
+                    days = 0
+                if days is not None:
+                    input_data = {
+                        **input_data,
+                        "metadata": {**metadata, "cooldown_ms": days * 86_400_000},
+                    }
         self.engine.track_interaction(input_data)
 
     def clear_suppression(
@@ -495,6 +522,7 @@ class LocalRuntime:
         entitlement_handle = config.get("entitlement_handle")
         if entitlement_handle:
             metadata["entitlement_handle"] = entitlement_handle
+            metadata["surface_slot_category"] = "gated"
         if config.get("fixed_only"):
             metadata["fixed_only"] = True
 

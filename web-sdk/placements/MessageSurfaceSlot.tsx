@@ -38,12 +38,14 @@ export type MessageSurfaceSlotProps = {
    * - `'on_event'` — Load only when `triggerEvent` is fired via the ref.
    * - `'on_interval'` — Re-poll every `intervalMs` milliseconds.
    */
+  /** @deprecated Mount OverlaySlot once and call moment() at a safe opportunity. */
   trigger?: MessageTriggerType;
 
   /**
    * Polling interval in milliseconds. Only used with `trigger: 'on_interval'`.
    * Defaults to 60000 (1 minute).
    */
+  /** @deprecated Mounted slots share the SDK qualifier clock. */
   intervalMs?: number;
 
   /**
@@ -69,6 +71,7 @@ export type MessageSurfaceSlotProps = {
 
 export type MessageSurfaceSlotRef = {
   /** Programmatically trigger a placement evaluation (for `trigger: 'on_event'`). */
+  /** @deprecated Use moment() to notify every eligible slot. */
   triggerEvent: () => void;
   /** Refresh the current decision. */
   refresh: () => void;

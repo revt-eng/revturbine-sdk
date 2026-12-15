@@ -227,6 +227,16 @@ pub fn interpolate_content_tokens(content: &Map<String, Value>) -> Map<String, V
 /// is an ordinary candidate.
 pub const OVERLAY_SLOT_ID: &str = "overlay";
 
+fn strings(value: &Value) -> Vec<String> {
+    value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect()
+}
+
 /// One indexed candidate: its output plus every normalized trigger.
 #[derive(Debug, Clone)]
 struct CandidateOutput {
@@ -240,6 +250,8 @@ struct CandidateOutput {
     entry_category: Option<String>,
     trigger_entitlement_handle: Option<String>,
     trigger_slot_id: Option<String>,
+    moment_names: Option<Vec<String>>,
+    target_slot_ids: Vec<String>,
     /// ST-9991: the entry is its slot's default (`slot_default: true`, a Fixed
     /// placement). Read from the raw Playbook entry, so it works before the
     /// vendored types carry the field.
@@ -382,8 +394,21 @@ fn rank_candidates(
         .collect();
     keyed.sort_by(|a, b| {
         a.0.cmp(&b.0)
+            .then_with(|| {
+                if a.0 == 4 {
+                    b.3.cmp(&a.3)
+                } else {
+                    Ordering::Equal
+                }
+            })
             .then(a.1.cmp(&b.1))
             .then(b.2.partial_cmp(&a.2).unwrap_or(Ordering::Equal))
+            .then(
+                candidates[b.5]
+                    .moment_names
+                    .is_some()
+                    .cmp(&candidates[a.5].moment_names.is_some()),
+            )
             .then(
                 candidates[a.5]
                     .entry_order
@@ -398,6 +423,7 @@ fn rank_candidates(
 /// A placement resolver built once from a Playbook.
 pub struct StaticPlacementResolver {
     candidates: Vec<CandidateOutput>,
+    catch_all_playbook: Option<Value>,
     authored_cta_sources: HashMap<String, (Vec<Value>, String)>,
     ui_paths: Vec<Value>,
     by_template: HashMap<String, Vec<usize>>,
@@ -729,6 +755,11 @@ impl StaticPlacementResolver {
                     entry_category: s(entry, "category"),
                     trigger_entitlement_handle: trigger_entitlement_handle.clone(),
                     trigger_slot_id: read_slot_id_from_trigger(trigger).map(str::to_string),
+                    moment_names: entry
+                        .get("moment")
+                        .filter(|m| m["type"] == "named")
+                        .map(|m| strings(&m["names"])),
+                    target_slot_ids: strings(&payload["surface_slot_ids"]),
                     slot_default: entry.get("slot_default").and_then(Value::as_bool) == Some(true),
                     trial_trigger,
                     threshold_trigger: read_json_threshold_trigger(
@@ -765,6 +796,10 @@ impl StaticPlacementResolver {
         }
 
         Self {
+            catch_all_playbook: candidates
+                .iter()
+                .any(|c| c.trigger_entitlement_handle.as_deref() == Some("all"))
+                .then(|| playbook.clone()),
             candidates,
             authored_cta_sources,
             ui_paths,
@@ -870,6 +905,14 @@ impl StaticPlacementResolver {
         context: Option<&Value>,
         mut impression_history: Option<&mut ImpressionHistory<InMemoryImpressionStore>>,
     ) -> Value {
+        let moment = context
+            .and_then(|c| c.get("moment"))
+            .and_then(Value::as_str);
+        let matches_moment = |c: &CandidateOutput| {
+            c.moment_names
+                .as_ref()
+                .is_none_or(|names| moment.is_some_and(|name| names.iter().any(|n| n == name)))
+        };
         let providers = context.and_then(|c| c.get("__providers"));
         let plan = providers.and_then(|p| p.get("plan"));
         let entitlements_state = providers.and_then(|p| p.get("entitlements"));
@@ -930,6 +973,46 @@ impl StaticPlacementResolver {
                 .trigger_entitlement_handle
                 .as_deref()
                 .filter(|h| !h.is_empty());
+            if handle == Some("all") {
+                use crate::entitlements::entitlement_check::{
+                    derive_local_entitlement_from_configured_rules, LocalEntitlementInput,
+                };
+                let Some(denied) = meta
+                    .and_then(|m| m["entitlement_handle"].as_str())
+                    .filter(|handle| *handle != "all")
+                else {
+                    return Some("no_gate_for_entitlement");
+                };
+                let state = meta
+                    .and_then(|m| m["entitlement_status"].as_str())
+                    .or_else(|| {
+                        entitlements_state.and_then(|e| e["entries"][denied]["status"].as_str())
+                    });
+                if state != Some("denied") {
+                    return Some("entitlement_not_denied");
+                }
+                let Some(pb) = &self.catch_all_playbook else {
+                    return Some("no_gate_for_entitlement");
+                };
+                let unlocks = self.plan_handle_to_id.keys().any(|plan| {
+                    let input = LocalEntitlementInput {
+                        handle: denied,
+                        current_plan_handle: plan,
+                        billing_period,
+                        segment_ids: providers
+                            .map(|p| strings(&p["segments"]["segment_ids"]).into_iter().collect())
+                            .unwrap_or_default(),
+                        ..Default::default()
+                    };
+                    derive_local_entitlement_from_configured_rules(&input, pb)
+                        .is_some_and(|result| result.allowed)
+                });
+                return if unlocks {
+                    None
+                } else {
+                    Some("no_gate_for_entitlement")
+                };
+            }
             let slot_status = meta
                 .filter(|m| {
                     handle.is_some()
@@ -1001,9 +1084,13 @@ impl StaticPlacementResolver {
             // answered only by placements for THAT entitlement. With none
             // authored the decision is an explicit miss the SDK renders as an
             // access-denied placeholder — never another entitlement's gate.
+            idxs.retain(|i| matches_moment(&self.candidates[*i]));
             if let Some(h) = slot_entitlement_handle {
                 idxs.retain(|i| {
                     self.candidates[*i].trigger_entitlement_handle.as_deref() == Some(h)
+                        || (slot_category == Some("gated")
+                            && self.candidates[*i].trigger_entitlement_handle.as_deref()
+                                == Some("all"))
                 });
                 if idxs.is_empty() {
                     return self.not_visible(
@@ -1013,28 +1100,24 @@ impl StaticPlacementResolver {
                     );
                 }
             }
-            // The remaining narrowing filters apply ONLY if they leave
-            // something, so a slot hint never empties the candidate set.
             if let Some(sid) = slot_id {
-                let narrowed: Vec<usize> = idxs
-                    .iter()
-                    .copied()
-                    .filter(|i| self.candidates[*i].trigger_slot_id.as_deref() == Some(sid))
-                    .collect();
-                // ST-9991: a Fixed slot default names its slot in its trigger,
-                // so narrowing to it alone would make it always win. In an
-                // inline slot, narrow only when something other than a default
-                // targets the slot (core local-resolver.ts, the same rule).
-                let inline_slot = sid != OVERLAY_SLOT_ID;
-                if narrowed
-                    .iter()
-                    .any(|i| !(inline_slot && self.candidates[*i].slot_default))
-                {
-                    idxs = narrowed;
-                }
+                idxs.retain(|i| {
+                    let c = &self.candidates[*i];
+                    if c.entry_category.as_deref() == Some("fixed") {
+                        if let Some(target) = &c.trigger_slot_id {
+                            return target == sid;
+                        }
+                    }
+                    c.target_slot_ids.is_empty()
+                        || c.target_slot_ids.iter().any(|target| target == sid)
+                });
             }
 
-            idxs.retain(|i| gate_refusal(&self.candidates[*i], true).is_none());
+            idxs.retain(|i| {
+                (slot_category != Some("gated")
+                    || category_bucket(&self.candidates[*i].ranking_category()) == 0)
+                    && gate_refusal(&self.candidates[*i], true).is_none()
+            });
 
             // `fixed_only` is a HARD filter — a slot reserved for PM-wired
             // content must never render an RT-initiated nudge, even if that
@@ -1188,6 +1271,11 @@ impl StaticPlacementResolver {
             if slot_id != Some(OVERLAY_SLOT_ID) {
                 ranked.sort_by_key(|i| self.candidates[*i].slot_default);
             }
+            if slot_category == Some("gated") {
+                ranked.sort_by_key(|i| {
+                    self.candidates[*i].trigger_entitlement_handle.as_deref() == Some("all")
+                });
+            }
             // Server ports carry no presentation (cap) state, so the TS
             // `candidateGate` hook (§1 stage 4) has no equivalent here: the
             // first ranked candidate wins.
@@ -1206,6 +1294,13 @@ impl StaticPlacementResolver {
                 // Keep the specific reason when there is one: "no eligible
                 // candidate" and "every candidate was chipped to a segment you
                 // are not in" are the same outcome with very different fixes.
+                if slot_category == Some("gated") && slot_entitlement_handle.is_some() {
+                    return self.not_visible(
+                        placement_id,
+                        "no_gate_for_entitlement",
+                        "No eligible placement for this entitlement",
+                    );
+                }
                 reason_codes.push(if saw_segment_mismatch {
                     "segment_target_mismatch".into()
                 } else {
@@ -1236,7 +1331,9 @@ impl StaticPlacementResolver {
                     let c = &self.candidates[*i];
                     let rid = s(&c.output, "rule_id").unwrap_or_default();
                     // `None` when this candidate may be served; else its reason.
-                    let refusal: Option<&str> = if impression_history.as_mut().is_some_and(|h| {
+                    let refusal: Option<&str> = if !matches_moment(c) {
+                        Some("moment_mismatch")
+                    } else if impression_history.as_mut().is_some_and(|h| {
                         h.is_hidden_for_category_sync(
                             &rid,
                             s(&c.output, "category").as_deref().unwrap_or(""),
@@ -1317,7 +1414,7 @@ impl StaticPlacementResolver {
             return self.not_visible(placement_id, &code, "Placement not configured");
         };
 
-        self.shape_decision(placement_id, selected_output, providers, plan_handle)
+        self.shape_decision(placement_id, selected_output, providers)
     }
 
     /// Overlay content-linked copy onto the winner, resolved against the
@@ -1451,7 +1548,6 @@ impl StaticPlacementResolver {
         placement_id: &str,
         selected_output: Value,
         providers: Option<&Value>,
-        plan_handle: Option<&str>,
     ) -> Value {
         // ── Content-linked overlay (plan 77) ────────────────────────────
         // Runs BEFORE usage enrichment, so injected usage tokens are computed
@@ -1544,16 +1640,11 @@ impl StaticPlacementResolver {
         let mut resolved_output = selected_output;
         resolved_output["content"] = Value::Object(interpolated.clone());
 
-        // Upsell surfaces are suppressed for enterprise.
-        let category = resolved_output.get("category").and_then(Value::as_str);
-        let is_upsell = matches!(category, Some("upsell") | Some("trial_conversion"));
-        let visible = !(is_upsell && plan_handle == Some("enterprise"));
-
         json!({
             "placement_id": placement_id,
-            "visible": visible,
+            "visible": true,
             "decision_source": "fallback",
-            "reason_codes": if visible { json!([]) } else { json!(["plan_tier_suppressed"]) },
+            "reason_codes": [],
             "content": Value::Object(decision_content(
                 &header_str(interpolated.get("header")),
                 &header_str(interpolated.get("body")),

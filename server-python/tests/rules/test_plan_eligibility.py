@@ -90,21 +90,15 @@ class TestEvaluatePlanEligibility:
             "reason": "plan_mismatch",
         }
 
-    def test_upsell_enterprise_suppressed(self) -> None:
+    def test_upsell_enterprise_eligible(self) -> None:
         cfg: PlanEligibilityRule = {"category": "upsell"}
         ctx: PlanEligibilityContext = {"plan_handle": "enterprise"}
-        assert evaluate_plan_eligibility(cfg, ctx) == {
-            "eligible": False,
-            "reason": "enterprise_upsell_suppressed",
-        }
+        assert evaluate_plan_eligibility(cfg, ctx) == {"eligible": True}
 
-    def test_trial_conversion_enterprise_suppressed(self) -> None:
+    def test_trial_conversion_enterprise_eligible(self) -> None:
         cfg: PlanEligibilityRule = {"category": "trial_conversion"}
         ctx: PlanEligibilityContext = {"plan_handle": "enterprise"}
-        assert evaluate_plan_eligibility(cfg, ctx) == {
-            "eligible": False,
-            "reason": "enterprise_upsell_suppressed",
-        }
+        assert evaluate_plan_eligibility(cfg, ctx) == {"eligible": True}
 
     def test_upsell_non_enterprise_is_eligible(self) -> None:
         cfg: PlanEligibilityRule = {"category": "upsell"}
@@ -116,7 +110,7 @@ class TestEvaluatePlanEligibility:
         ctx: PlanEligibilityContext = {"plan_handle": "enterprise"}
         assert evaluate_plan_eligibility(cfg, ctx) == {"eligible": True}
 
-    def test_billing_check_precedes_enterprise_check(self) -> None:
+    def test_target_billing_period_still_applies_to_enterprise(self) -> None:
         cfg: PlanEligibilityRule = {
             "target_billing_periods": ["annual"],
             "category": "upsell",

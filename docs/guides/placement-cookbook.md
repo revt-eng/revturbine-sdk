@@ -1,5 +1,12 @@
 # Placement Cookbook
 
+Mount an `<InlineSlot id="dashboard_summary" />` where the page has room for an inline placement. Mount one `<OverlaySlot />` under the SDK provider for app-wide invitations. A page entry is a safe opportunity. After an action completes, call `sdk.moment("setup_completed")` to let the SDK choose eligible placements and send the analytics event. Use `sdk.track()` for events that should leave the overlay alone.
+
+A React provider also presents action gates. When `sdk.gate("export", fn)` denies access, it opens the authored modal or shows the default access message. Limited access runs the action and presents its authored warning toast. Use `sdk.can("export")` for a passive check.
+
+For a custom Studio CTA with handle `send_feedback`, register `custom:send_feedback` with the CTA resolver registry. A generic `custom` resolver handles any other custom handle. The toast's close control records a dismissal. Automatic expiry removes the toast without starting a dismissal cooldown.
+
+
 This guide provides copy-paste patterns for each core surface type and lifecycle callbacks.
 
 ## Shared Lifecycle Callback Pattern
@@ -229,7 +236,7 @@ from `usePlacement()` or `PlacementController`. This records the button identity
 and dismisses when its path or role is `dismiss`. The legacy `ctaClick(target)`
 call is still supported. Use `dismiss()` for a close X so its event has no CTA
 identity. Rendering and ordinary clicks do not start a dismissal cooldown;
-authored zero means no cooldown and absence defaults to seven days.
+an authored zero means no cooldown. When the payload omits a cooldown, its placement defaults to zero days for a named moment and seven days for any safe moment.
 
 Init `uiPathResolvers` keeps its path argument and optionally receives the same
 resolver context as a second argument. Explicit `registerCtaResolver` registrations

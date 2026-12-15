@@ -67,6 +67,7 @@ _MS_PER_DAY = 24 * 60 * 60 * 1000
 class PlacementRequestConfig(TypedDict, total=False):
     """Source: placement-decision.ts:33-39"""
 
+    moment: str
     slot_id: str
     component_type: str
     """Canonical component type used to match a placement slot."""

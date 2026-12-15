@@ -237,7 +237,11 @@ export function resolveContent(
 
   for (const [key, value] of Object.entries(content)) {
     if (typeof value === 'string') {
-      resolved[key] = resolveTokens(value, context);
+      const text = resolveTokens(value, context);
+      if (key === 'duration') {
+        const seconds = Number(text);
+        if (text.trim() && Number.isFinite(seconds) && seconds >= 0) resolved.duration = seconds;
+      } else resolved[key] = text;
     } else {
       resolved[key] = value;
     }

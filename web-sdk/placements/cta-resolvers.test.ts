@@ -148,3 +148,29 @@ describe('default CTA resolver registry', () => {
     expect(getDefaultCtaResolverRegistry().has('connect_crm')).toBe(false);
   });
 });
+
+it('routes an authored custom handle before generic custom and caller fallback', () => {
+  const registry = new CtaResolverRegistry();
+  const specific = vi.fn();
+  const generic = vi.fn();
+  const checkout = vi.fn();
+  const fallback = vi.fn();
+  const context: CtaResolverContext = { kind: 'primary', placement };
+  const click = (handle: string) => dispatchCtaClick(parseUiPath({ type: 'custom', handle }), context, registry, fallback);
+  registry.register('custom:connect_crm', specific);
+  registry.register('custom', generic);
+  registry.register('open_checkout', checkout);
+  expect(click('connect_crm')).toBe(true);
+  expect(specific).toHaveBeenCalledOnce();
+  // Previous Studio Playbook exports carried the governed picker field through verbatim.
+  dispatchCtaClick(parseUiPath({ type: 'custom', cta_path_handle: 'connect_crm' }), context, registry, fallback);
+  dispatchCtaClick(parseUiPath({ type: 'custom', handle: 'connect_crm', cta_path_handle: 'other' }), context, registry, fallback);
+  expect(specific).toHaveBeenCalledTimes(3);
+  expect(generic).not.toHaveBeenCalled();
+  expect(click('open_checkout')).toBe(true);
+  expect(generic).toHaveBeenCalledOnce();
+  expect(checkout).not.toHaveBeenCalled();
+  registry.unregister('custom');
+  expect(click('other')).toBe(false);
+  expect(fallback).toHaveBeenCalledOnce();
+});

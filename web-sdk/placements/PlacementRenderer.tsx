@@ -60,6 +60,8 @@ export interface PlacementRendererProps {
   onSecondaryCtaClick?: CtaFallback;
   /** Callback when user dismisses the placement. */
   onDismiss?: (outputId: string) => void;
+  /** Automatic expiry, which does not start a dismissal cooldown. */
+  onExpire?: () => void;
   /**
    * Callback when the user chooses "Remind me later" (defer). When provided,
    * dismissible slots render a defer control; omit it and no defer control
@@ -111,6 +113,7 @@ export function PlacementRenderer({
   excludeDismissCtas = false,
   onSecondaryCtaClick,
   onDismiss,
+  onExpire,
   onRemindLater,
   onSnooze,
   onImpression,
@@ -268,6 +271,7 @@ export function PlacementRenderer({
     } : {}),
     onSecondaryCtaClick: handleSecondaryCtaClick,
     onDismiss: handleDismiss,
+    onExpire,
     // Opt-in: only wire the defer control when the caller supplied a handler.
     ...(onRemindLater ? { onRemindLater: handleRemindLater } : {}),
     // Plan 174 TASK-15: thread the exposure substrate through to the slot.

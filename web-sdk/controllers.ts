@@ -92,6 +92,8 @@ type MessageBlockDecisionProvenance = PlacementOutput & {
  * Options for creating a {@link PlacementController}.
  */
 export interface PlacementControllerOptions {
+  /** Mounted slot policy. Omit for the legacy, imperative controller lifecycle. */
+  slotKind?: 'inline' | 'overlay';
   /** Placement configuration (name, scope key, metadata). */
   placement?: RevTurbinePlacementConfig;
   /** Canonical surface slot configuration (preferred over `placement`). */
@@ -232,6 +234,8 @@ export class PlacementController {
 
   private _placementId = '';
   private _decision: RevTurbinePlacementDecision | null = null;
+  private _presentingMoment?: string;
+  private _dismissedRule?: string;
   private _isLoading = false;
   private _error = '';
   private _impressionTracked = false;
@@ -248,6 +252,8 @@ export class PlacementController {
   // for the load to settle and re-decides itself, so no consumer has to.
   private _awaitingConfig = false;
   private _configRetries = 0;
+  private _pendingMoment?: string;
+  private _pendingCause: 'safe' | 'qualifier' = 'safe';
   private _playbookUnsubscribe: (() => void) | null = null;
   // BL-0004 — the user-context subscription is a MOUNT-lifetime concern, so it is
   // held separately from the Playbook one. The Playbook subscription is torn down
@@ -265,6 +271,7 @@ export class PlacementController {
    * it when the owning component unmounts (`usePlacement` does).
    */
   dispose(): void {
+    this._loadSeq++;
     this.unsubscribePlaybook();
     this._userContextUnsubscribe?.();
     this._userContextUnsubscribe = null;
@@ -314,7 +321,7 @@ export class PlacementController {
 
     const inner = subscribe.call(this.sdk, () => {
       if (this._decision === null && !this._isLoading) return;
-      void this.load();
+      void this.load(undefined, 'qualifier');
     });
     const unsubscribe = () => {
       inner();
@@ -360,7 +367,7 @@ export class PlacementController {
     }
     this._configRetries += 1;
     this.unsubscribePlaybook();
-    void this.load();
+    void this.load(this._pendingMoment, this._pendingCause);
   }
 
   /**
@@ -656,8 +663,11 @@ export class PlacementController {
    * When `autoTrackImpression` is true (default), a visible decision
    * automatically records an impression event.
    */
-  async load(): Promise<RevTurbinePlacementDecision | null> {
+  async load(moment?: string, cause: 'safe' | 'qualifier' = 'safe'): Promise<RevTurbinePlacementDecision | null> {
     const opts = this.options;
+    const current = this._decision?.visible ? this._decision.output : undefined;
+    const passiveOverlay = opts.slotKind === 'overlay' && cause === 'qualifier';
+    const evaluationMoment = passiveOverlay ? this._presentingMoment : moment;
     const resolvedUserId = opts.userId || this.sdk.getUserContext().user_id;
 
     if (!resolvedUserId) {
@@ -695,9 +705,29 @@ export class PlacementController {
         overrides: opts.overrides,
         traits: opts.traits,
         ttlMs: opts.ttlMs,
-      });
+        ...(evaluationMoment ? { moment: evaluationMoment } : {}),
+      }, ...(opts.slotKind ? [{ current, retainedOnly: passiveOverlay }] : []));
       if (seq !== this._loadSeq) return this._decision;
-
+      if (opts.slotKind) {
+        const next = decision.visible ? decision.output : undefined;
+        const same = !!current && !!next && current.rule_id === next.rule_id && current.output_id === next.output_id;
+        if (next && this._dismissedRule === next.rule_id &&
+            (cause === 'qualifier' || moment === `${next.rule_id}_dismissed`)) return this._decision;
+        if (cause === 'safe') this._dismissedRule = undefined;
+        if (passiveOverlay && !same) {
+          if (current) this.hidePresentation();
+          return this._decision;
+        }
+        if (current && opts.slotKind === 'overlay' && !same && !(moment && next?.category === 'fixed')) return this._decision;
+        if (next && !same) {
+          if (!this.sdk.admitSlotPresentation(decision, opts.surfaceSlot?.id ?? '')) return this._decision;
+          this._impressionTracked = false;
+          this._rendered = false;
+          this._exposed = false;
+          this._exposureBasis = null;
+          this._presentingMoment = moment;
+        }
+      }
       this._decision = decision;
 
       // BL-0177 — the Playbook is still loading and this decision only says so.
@@ -705,6 +735,8 @@ export class PlacementController {
       // transient race is not a resolution and must not land in the funnel as
       // `slot_empty`), and re-decide when the load settles.
       if (this.isTransientConfigMiss(decision)) {
+        this._pendingMoment = moment;
+        this._pendingCause = cause;
         this._awaitingConfig = true;
         this._playbookUnsubscribe ??= this.sdk.onPlaybookSettled(() => { this.handlePlaybookSettled(); });
         return decision;
@@ -761,6 +793,16 @@ export class PlacementController {
     // resets with it (BL-0177).
     this._configRetries = 0;
     return this.load();
+  }
+
+  /** Hide an expired presentation without recording a dismissal or starting a cooldown. */
+  hidePresentation(): void {
+    this._loadSeq++;
+    this._isLoading = false;
+    if (this._decision?.visible) {
+      this._decision = { ...this._decision, visible: false };
+      this.notify();
+    }
   }
 
   /** Record a dismiss interaction and hide the placement. */
@@ -882,6 +924,8 @@ export class PlacementController {
     const decisionId = this._decision?.output?.decision_id ?? null;
     const output = this._decision?.output as MessageBlockDecisionProvenance | undefined;
 
+    if (interactionType === 'dismiss') this._dismissedRule = this._decision?.output?.rule_id;
+    if (interactionType !== 'cta_clicked') this.hidePresentation();
     await this.sdk.trackTreatmentInteraction({
       userId: resolvedUserId,
       placementId: this._placementId,
@@ -908,17 +952,7 @@ export class PlacementController {
       metadata: decisionId ? { ...metadata, decision_id: decisionId } : metadata,
     });
 
-    // Hide after dismiss/snooze/complete (same as React hook behavior)
-    if (
-      interactionType === 'dismiss'
-      || interactionType === 'remind_me_later'
-      || interactionType === 'cta_completed'
-    ) {
-      if (this._decision) {
-        this._decision = { ...this._decision, visible: false };
-        this.notify();
-      }
-    }
+
   }
 
   private notify(): void {
@@ -1498,8 +1532,8 @@ export class SdkSession {
    * as on the SDK — plan 191 Q-5 made the warning prod-visible rather than
    * dev-only, so this comment was stale in the direction that matters.
    */
-  update(patch: RevTurbineUpdateInput): void {
-    this.sdk.update(patch);
+  update(patch: RevTurbineUpdateInput, options?: { moment?: boolean }): void {
+    this.sdk.update(patch, options);
   }
 
   /** Fetch full user context from the server (server runtime mode). */
@@ -1644,6 +1678,11 @@ export class SdkSession {
    */
   track(name: string, data?: Record<string, JsonObject[string]>): Promise<void> {
     return this.sdk.track(name, data);
+  }
+
+  /** Notify mounted slots of a safe moment and send its marked analytics event. */
+  moment(name?: string, data?: Record<string, JsonObject[string]>): void {
+    this.sdk.moment(name, data);
   }
 
   /**

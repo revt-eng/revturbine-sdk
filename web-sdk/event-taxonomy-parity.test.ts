@@ -60,12 +60,24 @@ const WEB_SDK_DIR = dirname(fileURLToPath(import.meta.url));
  * (No subdirectory emits today — this keeps that true rather than assuming it.)
  */
 function sdkSourceFiles(): string[] {
-  return readdirSync(WEB_SDK_DIR, { recursive: true, encoding: 'utf8' })
-    .map((f) => f.replace(/\\/g, '/'))
-    .filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'))
-    .filter((f) => !/\.test\.tsx?$|\.stories\.tsx?$/.test(f))
-    .filter((f) => !/(^|\/)(generated|node_modules|dist)\//.test(f) && !/^generated/.test(f))
-    .map((f) => join(WEB_SDK_DIR, f));
+  // Walked by hand, skipping excluded directories BEFORE descending and never following a
+  // symlink. `readdirSync({ recursive: true })` descends into node_modules first and filters
+  // afterwards; where node_modules links back up the tree (a pnpm workspace that links this
+  // package's dependencies to their sources), that walk never ends and runs out of memory.
+  const files: string[] = [];
+  const walk = (dir: string, topLevel: boolean) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (topLevel && entry.name.startsWith('generated')) continue;
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!['generated', 'node_modules', 'dist'].includes(entry.name)) walk(path, false);
+      } else if (entry.isFile() && /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$|\.stories\.tsx?$/.test(entry.name)) {
+        files.push(path);
+      }
+    }
+  };
+  walk(WEB_SDK_DIR, true);
+  return files;
 }
 
 /** `const NAME = 'value';` bindings, so a constant emit arg can be resolved. */

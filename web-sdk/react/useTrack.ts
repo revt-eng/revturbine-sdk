@@ -87,6 +87,11 @@ function stripReserved(data?: SdkEventProperties): SdkEventProperties {
  *   no-op and never throws (AC-13).
  */
 export function useTrack(): TrackFn {
+  return useScopedEvent('track');
+}
+
+/** @internal Scope analytics and moment properties through the same React context. */
+export function useScopedEvent(lane: 'track' | 'moment'): TrackFn {
   const { sdk } = useRevTurbine();
   const scope = useContext(TelemetryScopeContext);
   const firedKeys = useRef<Set<string>>(new Set());
@@ -113,11 +118,15 @@ export function useTrack(): TrackFn {
       if (action != null) payload.action = action;
       if (purpose != null) payload.purpose = purpose;
 
+      if (lane === 'moment') {
+        sdk.moment(name, payload);
+        return;
+      }
       // @revturbine-graph source:revturbine-sdk-internal:web-sdk/react/useTrack.ts#useTrack
       void sdk.capture(name, payload, { immediate: options?.immediate }).catch(() => {
         // Best-effort — a capture failure must never surface to the host UI.
       });
     },
-    [sdk, scope],
+    [sdk, scope, lane],
   );
 }

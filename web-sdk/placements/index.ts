@@ -188,3 +188,5 @@ export { derivePlacementPersonalizationTokens } from './token-derivation';
 export * from './abstract';
 
 export { CtaActions } from './CtaActions';
+
+export { InlineSlot, OverlaySlot, type InlineSlotProps } from './MountedSlots';

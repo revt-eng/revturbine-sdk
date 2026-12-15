@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { useRevTurbine } from './useRevTurbine';
-import { useTrack, type TrackOptions } from './useTrack';
+import { useScopedEvent, useTrack, type TrackOptions } from './useTrack';
 import { categorizeActionError, type ActionErrorCategory } from './useTrackedAction';
 import type { RevTurbineGateResult, RevTurbineEntitlementContext, EntitlementResult } from '../customer-side';
 
@@ -39,15 +39,16 @@ export function useGatedAction<A extends unknown[], R>(
 ): GatedAction<A, R> {
   const { sdk } = useRevTurbine();
   const track = useTrack();
+  const moment = useScopedEvent('moment');
   const [isRunning, setIsRunning] = useState(false);
   const [denied, setDenied] = useState(false);
   const [entitlement, setEntitlement] = useState<EntitlementResult | null>(null);
   const [error, setError] = useState<ActionErrorCategory | null>(null);
-  const latest = useRef({ action, fn, context, options, track, sdk });
-  latest.current = { action, fn, context, options, track, sdk };
+  const latest = useRef({ action, fn, context, options, track, moment, sdk });
+  latest.current = { action, fn, context, options, track, moment, sdk };
 
   const run = useCallback(async (...args: A): Promise<RevTurbineGateResult<R>> => {
-    const { action, fn, context, options, track, sdk } = latest.current;
+    const { action, fn, context, options, track, moment, sdk } = latest.current;
     if (!sdk) {
       // AC-13 — no provider: don't run, report denied without an entitlement.
       const denialResult: RevTurbineGateResult<R> = {
@@ -63,27 +64,22 @@ export function useGatedAction<A extends unknown[], R>(
     try {
       // Delegate to the headless gate so the gate_attempted/allowed/denied
       // sequence is emitted there — not forked here.
+      // @revturbine-graph source:revturbine-sdk-internal:web-sdk/react/useGatedAction.ts#useGatedAction
       const result = await sdk.gate(
         action,
-        async (): Promise<R> => {
-          // @revturbine-graph source:revturbine-sdk-internal:web-sdk/react/useGatedAction.ts#useGatedAction
-          track(`${action}_started`, {}, options);
-          try {
-            const value = await fn(...args);
-            track(`${action}_completed`, {}, options);
-            return value;
-          } catch (err) {
-            const category = categorizeActionError(err);
-            setError(category);
-            track(`${action}_failed`, { error_category: category }, options);
-            throw err;
-          }
-        },
+        () => fn(...args),
         context,
+        (name, data, lane) => {
+          if (lane === 'moment') moment(name, data, options);
+          else track(name, data, options);
+        },
       );
       setDenied(!result.ran);
       setEntitlement(result.entitlement);
       return result;
+    } catch (err) {
+      setError(categorizeActionError(err));
+      throw err;
     } finally {
       setIsRunning(false);
     }

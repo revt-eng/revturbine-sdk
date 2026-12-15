@@ -23,6 +23,8 @@ import { currentBrowserRoute } from '../slot-route';
 export type UsePlacementOptions = {
   /** Placement configuration (name, scope key, metadata). */
   placement?: RevTurbinePlacementConfig;
+  /** Mounted inline or overlay behavior. */
+  slotKind?: 'inline' | 'overlay';
   /** Canonical surface slot configuration (preferred over `placement`). */
   surfaceSlot?: RevTurbineSurfaceSlotConfig;
   /** Target user ID. Falls back to the SDK's current user context. */
@@ -66,6 +68,8 @@ export type UsePlacementResult = {
   decision: RevTurbinePlacementDecision | null;
   content: RevTurbinePlacementContent['content'] | null;
   refresh: () => Promise<void>;
+  /** Hide the presentation on automatic expiry without recording dismissal. */
+  expire: () => void;
   dismiss: (cooldownMs?: number) => Promise<void>;
   /** Snooze this occurrence, optionally attributing it to an authored CTA index. */
   snooze: (seconds?: number, ctaIndex?: number) => Promise<void>;
@@ -115,6 +119,7 @@ export type UsePlacementResult = {
 export function usePlacement({
   placement,
   surfaceSlot,
+  slotKind,
   userId,
   contextMode = 'auto',
   overrides,
@@ -152,6 +157,7 @@ export function usePlacement({
     }
 
     const ctrl = new PlacementController(sdk, {
+      slotKind,
       placement: placement ?? undefined,
       surfaceSlot: surfaceSlot ?? undefined,
       userId: resolvedUserId || undefined,
@@ -176,17 +182,21 @@ export function usePlacement({
     // UserContext, and a mounted slot that is not watching it keeps rendering a
     // placement the user has just upgraded past.
     const unwatch = ctrl.watchUserContext();
+    const stopMoments = slotKind ? sdk.onMoment(name => { void ctrl.load(name); }) : undefined;
+    const stopTimer = slotKind ? sdk.onQualifierTick(() => { void ctrl.load(undefined, 'qualifier'); }) : undefined;
 
     return () => {
       unsub();
       unwatch();
+      stopMoments?.();
+      stopTimer?.();
       // Drops the controller's Playbook-load subscription too (BL-0177), so an
       // unmounted slot never re-decides.
       ctrl.dispose();
       controllerRef.current = null;
     };
   // Deps intentionally limited — surfaceKey identity triggers refetch -- keyed on serialized placementKey for referential stability
-  }, [sdk, placementKey]);
+  }, [sdk, placementKey, resolvedUserId, slotKind]);
 
   // Update controller user/options when they change (without recreating)
   useEffect(() => {
@@ -207,7 +217,7 @@ export function usePlacement({
     const ctrl = controllerRef.current;
     if (!ctrl || !isReady || !resolvedUserId) return;
     await ctrl.load();
-  }, [isReady, resolvedUserId, sdk, placementKey]);
+  }, [isReady, resolvedUserId, sdk, placementKey, declaredRoute]);
 
   useEffect(() => {
     if (!autoLoad) return;
@@ -249,6 +259,7 @@ export function usePlacement({
     decision: state?.decision ?? null,
     content: state?.content ?? null,
     refresh: async () => { await ctrl?.refresh(); },
+    expire: () => ctrl?.hidePresentation(),
     dismiss: async (cooldownMs?: number) => { await ctrl?.dismiss(cooldownMs); },
     snooze: async (seconds?: number, ctaIndex?: number) => { await ctrl?.snooze(seconds, ctaIndex); },
     remindMeLater: async (seconds?: number) => { await ctrl?.remindMeLater(seconds); },

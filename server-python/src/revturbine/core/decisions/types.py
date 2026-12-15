@@ -120,6 +120,7 @@ class PlacementDecisionInput(_PlacementDecisionInputRequired, total=False):
     Source: core/types.ts ``RevTurbinePlacementDecisionInput``
     """
 
+    moment: str
     traits: dict[str, Any]
     account_id: str
     product_instance_id: str

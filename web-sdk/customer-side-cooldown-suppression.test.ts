@@ -30,7 +30,7 @@ const PLACEMENT_ID = 'pl_upgrade';
 const PAYLOAD_ID = 'payload_1';
 
 /** A Playbook whose single payload authors BOTH windows. */
-function playbookWith(options: { cooldownDays?: number; remindMinutes?: number }): ConfigArtifact {
+function playbookWith(options: { cooldownDays?: number; remindMinutes?: number; named?: boolean }): ConfigArtifact {
   return {
     artifact_type: 'playbook',
     format_version: '1.0.0',
@@ -47,6 +47,7 @@ function playbookWith(options: { cooldownDays?: number; remindMinutes?: number }
       {
         id: PLACEMENT_ID,
         name: 'Upgrade',
+        ...(options.named ? { moment: { type: 'named', names: ['offer_requested'] } } : {}),
         category: 'upsell',
         payloads: [
           {
@@ -248,6 +249,18 @@ describe('ST-1696 C3a — an authored 0 means no cooldown, not "unset"', () => {
     await dismissLikeProduction(sdk);
 
     expect(suppressedUntilFor(sdk)).toBeUndefined();
+  });
+
+  it('lets a named moment return after dismissal unless a cooldown is authored', async () => {
+    vi.useFakeTimers();
+    const sdk = makeSdk(playbookWith({ named: true }));
+    await dismissLikeProduction(sdk);
+    expect(suppressedUntilFor(sdk)).toBeUndefined();
+    sdk.dispose();
+    const explicit = makeSdk(playbookWith({ named: true, cooldownDays: 3 }));
+    await dismissLikeProduction(explicit);
+    expect(suppressedUntilFor(explicit)).toBe(Date.now() + 3 * DAY);
+    explicit.dispose();
   });
 
   it('an absent cooldown_days still gives seven days', async () => {

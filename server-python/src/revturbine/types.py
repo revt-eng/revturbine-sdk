@@ -1958,6 +1958,8 @@ class BillingAccountBindingActor(
 class Kind3(Enum):
     provider_metadata_account = "provider_metadata_account"
     provider_metadata_user = "provider_metadata_user"
+    provider_object_account = "provider_object_account"
+    provider_object_user = "provider_object_user"
     customer_link = "customer_link"
     checkout_link = "checkout_link"
     verified_email = "verified_email"
@@ -2151,6 +2153,7 @@ class Family1(Enum):
     movement_history = "movement_history"
     schedule_phases = "schedule_phases"
     invoices = "invoices"
+    invoice_creation_inventory = "invoice_creation_inventory"
     invoice_payments = "invoice_payments"
     payments = "payments"
     adjustments = "adjustments"
@@ -5201,6 +5204,7 @@ class ExportedConfigUiPathActionType(Enum):
     extend_trial = "extend_trial"
     switch_billing_period = "switch_billing_period"
     custom_url = "custom_url"
+    custom = "custom"
     dismiss = "dismiss"
     contact_sales = "contact_sales"
     complete_onboarding = "complete_onboarding"
@@ -6159,6 +6163,8 @@ class PaginationParams(BaseModel):
 class EvidenceKind(Enum):
     provider_metadata_account = "provider_metadata_account"
     provider_metadata_user = "provider_metadata_user"
+    provider_object_account = "provider_object_account"
+    provider_object_user = "provider_object_user"
     customer_link = "customer_link"
     checkout_link = "checkout_link"
     verified_email = "verified_email"
@@ -6256,6 +6262,8 @@ class MissedItem(BaseModel):
 class EvidenceKind3(Enum):
     provider_metadata_account = "provider_metadata_account"
     provider_metadata_user = "provider_metadata_user"
+    provider_object_account = "provider_object_account"
+    provider_object_user = "provider_object_user"
     customer_link = "customer_link"
     checkout_link = "checkout_link"
     verified_email = "verified_email"
@@ -6284,7 +6292,7 @@ class PayerAccountMatchResult(BaseModel):
     relinked: conint(ge=0, le=9007199254740991)
     unchanged: conint(ge=0, le=9007199254740991)
     missed: list[MissedItem] = Field(..., max_length=4)
-    by_evidence: list[ByEvidenceItem] = Field(..., max_length=5)
+    by_evidence: list[ByEvidenceItem] = Field(..., max_length=7)
     provider_reads: ProviderReads
     rederive: Rederive
 
@@ -6747,6 +6755,7 @@ class PlaybookUiPathActionType(Enum):
     extend_trial = "extend_trial"
     switch_billing_period = "switch_billing_period"
     custom_url = "custom_url"
+    custom = "custom"
     dismiss = "dismiss"
     contact_sales = "contact_sales"
     complete_onboarding = "complete_onboarding"
@@ -7840,6 +7849,23 @@ class RuleVisibility(Enum):
     non_public = "non_public"
 
 
+class Period2(Enum):
+    session = "session"
+    day = "day"
+    week = "week"
+    month = "month"
+    lifetime = "lifetime"
+    episode = "episode"
+
+
+class RuntimePeriodCap(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    count: conint(ge=1, le=9007199254740991)
+    period: Period2
+
+
 class Cta2(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -7878,6 +7904,41 @@ class RuntimePlacementDecisionOutput(BaseModel):
     experiment_version_id: str | None = None
 
 
+class Qualifier1(Enum):
+    none_always_on = "none_always_on"
+    overage_vs_upgrade = "overage_vs_upgrade"
+    time_bound = "time_bound"
+    payment_failed = "payment_failed"
+    payment_at_risk = "payment_at_risk"
+    usage_threshold = "usage_threshold"
+    credit_threshold = "credit_threshold"
+    seat_threshold = "seat_threshold"
+    trial_started = "trial_started"
+    trial_progress = "trial_progress"
+    trial_ending = "trial_ending"
+    trial_ended = "trial_ended"
+    trial_converted = "trial_converted"
+
+
+class Moment(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    type: Literal["any_safe"]
+
+
+class Name(RootModel[constr(min_length=1)]):
+    root: constr(min_length=1)
+
+
+class Moment1(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    type: Literal["named"]
+    names: list[Name] = Field(..., min_length=1)
+
+
 class RuntimePlacementSlot(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -7899,6 +7960,52 @@ class RuntimePromotionSnapshot(BaseModel):
     discount: str | None = None
     type: str | None = None
     status: str | None = None
+
+
+class RuntimeStudioPayloadCaps(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    max_per_period: RuntimePeriodCap | None = None
+    cooldown_days: conint(ge=0, le=9007199254740991) | None = None
+
+
+class RuntimeStudioPayload(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    id: constr(min_length=1)
+    target: RevTurbineConfigStudioPayloadTarget
+    surfaces: list[RevTurbineConfigStudioPayloadSurface]
+    caps: RuntimeStudioPayloadCaps | None = None
+    surface_slot_ids: list[str] | None = None
+    remind_later_minutes: conint(ge=0, le=9007199254740991) | None = None
+    created_at: str | None = None
+    recommendation_strategy: RecommendationStrategy | None = "next_tier_up"
+    recommendation_plan_override: str | None = None
+
+
+class RuntimeUiPathActionType(Enum):
+    open_checkout_modal = "open_checkout_modal"
+    navigate_to_plans = "navigate_to_plans"
+    open_upgrade_modal = "open_upgrade_modal"
+    open_placement = "open_placement"
+    book_demo = "book_demo"
+    open_feature_tour = "open_feature_tour"
+    extend_trial = "extend_trial"
+    switch_billing_period = "switch_billing_period"
+    custom_url = "custom_url"
+    custom = "custom"
+    dismiss = "dismiss"
+    contact_sales = "contact_sales"
+    complete_onboarding = "complete_onboarding"
+    invite_teammate = "invite_teammate"
+    refer_friend = "refer_friend"
+    verify_work_email = "verify_work_email"
+    update_payment_method = "update_payment_method"
+    enable_auto_renewal = "enable_auto_renewal"
+    manage_subscription = "manage_subscription"
+    snooze = "snooze"
 
 
 class SdkConfigShape(BaseModel):
@@ -8587,6 +8694,18 @@ class Severity(Enum):
     info = "info"
     warning = "warning"
     critical = "critical"
+
+
+class SignupCreationRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    account_id: constr(min_length=1, max_length=255)
+    user_id: constr(min_length=1, max_length=255)
+    event_id: constr(min_length=1, max_length=255)
+    event_name: Literal["account_created"]
+    origin_at: AwareDatetime
+    initial_commercial_state: Literal["free"] = "free"
 
 
 class Status27(Enum):
@@ -10901,6 +11020,10 @@ class RevTurbineConfigFreeTrialRuleItem(RootModel[Any]):
 
 
 class RevTurbineConfigReverseTrialRuleItem(RootModel[Any]):
+    root: Any
+
+
+class SignupCollectionEntry(RootModel[Any]):
     root: Any
 
 
@@ -14131,7 +14254,7 @@ class PayerAccountLinkSummary(BaseModel):
     provisional_accounts: conint(ge=0, le=9007199254740991) | None = None
     unmatched_paying: conint(ge=0, le=9007199254740991)
     unmatched_mrr: list[PayerAccountMoney] = Field(..., max_length=8)
-    linked_by_evidence: list[LinkedByEvidenceItem] = Field(..., max_length=8)
+    linked_by_evidence: list[LinkedByEvidenceItem] = Field(..., max_length=10)
 
 
 class PaymentEvidenceConfig(BaseModel):
@@ -14752,6 +14875,39 @@ class RevturbineProducerTrackEvent(
     root: RevturbineProducerTrackEvent1 | RevturbineProducerTrackEvent2
 
 
+class RuntimeConfigStandalonePlacementPayload(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    payload_id: constr(min_length=1)
+    placement_id: constr(min_length=1)
+    target: RevTurbineConfigStudioPayloadTarget
+    caps: RuntimeStudioPayloadCaps | None = None
+    remind_later_minutes: conint(ge=0, le=9007199254740991) | None = None
+    created_at: str
+    updated_at: AwareDatetime | None = None
+    source_mode: SourceMode
+    surfaces: list[RevTurbineConfigStudioPayloadSurface] | None = None
+    surface_slot_ids: list[str] | None = None
+    content_link: ContentLink | None = None
+
+
+class RuntimeContentUiPath(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    name: constr(min_length=1)
+    action_type: RuntimeUiPathActionType
+    plan_handle: str | None = None
+    promotion_id: str | None = None
+    placement_handle: str | None = None
+    url: str | None = None
+    tour_id: str | None = None
+    target_billing_period: TargetBillingPeriod | None = None
+    description: str | None = None
+    role: str | None = None
+
+
 class RuntimeEntitlementRule(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -14794,8 +14950,10 @@ class RuntimePlacementItem(BaseModel):
     id: constr(min_length=1)
     name: constr(min_length=1)
     category: RevTurbineConfigPlacementCategory
+    qualifier: Qualifier1 | None = None
+    moment: Moment | Moment1 | None = None
     trigger: RevTurbineConfigPlacementTrigger
-    payloads: list[RevTurbineConfigStudioPayload]
+    payloads: list[RuntimeStudioPayload]
     order: conint(ge=0, le=9007199254740991)
     objective: constr(min_length=1, max_length=100) | None = None
     slot_default: bool | None = None
@@ -14810,7 +14968,7 @@ class RuntimePlaybookBody(BaseModel):
     entitlements: list[RevTurbineConfigEntitlementsItem]
     entitlement_rules: list[RuntimeEntitlementRule]
     segments: list[RevTurbineConfigSegmentsItem]
-    content_ui_paths: list[ContentUiPath]
+    content_ui_paths: list[RuntimeContentUiPath]
     slot_configs: list[RevTurbineConfigSlotConfigsItem] | None = Field(
         None, deprecated=True
     )
@@ -14818,7 +14976,7 @@ class RuntimePlaybookBody(BaseModel):
     theme: dict[str, Any] | None = Field(None, deprecated=True)
     placement_slots: list[RuntimePlacementSlot] | None = None
     message_blocks: list[MessageBlock] | None = None
-    placement_payloads: list[RevTurbineConfigPlacementPayloadItem] | None = None
+    placement_payloads: list[RuntimeConfigStandalonePlacementPayload] | None = None
     placements: list[RuntimePlacementItem] | None = None
     content_promotions: list[ContentPromotion] | None = None
     personalization_tokens: list[RevTurbineConfigPersonalizationTokensItem] | None = (
@@ -14861,7 +15019,7 @@ class RuntimePlaybook(BaseModel):
     entitlements: list[RevTurbineConfigEntitlementsItem]
     entitlement_rules: list[RuntimeEntitlementRule]
     segments: list[RevTurbineConfigSegmentsItem]
-    content_ui_paths: list[ContentUiPath]
+    content_ui_paths: list[RuntimeContentUiPath]
     slot_configs: list[RevTurbineConfigSlotConfigsItem] | None = Field(
         None, deprecated=True
     )
@@ -14869,7 +15027,7 @@ class RuntimePlaybook(BaseModel):
     theme: dict[str, Any] | None = Field(None, deprecated=True)
     placement_slots: list[RuntimePlacementSlot] | None = None
     message_blocks: list[MessageBlock] | None = None
-    placement_payloads: list[RevTurbineConfigPlacementPayloadItem] | None = None
+    placement_payloads: list[RuntimeConfigStandalonePlacementPayload] | None = None
     placements: list[RuntimePlacementItem] | None = None
     content_promotions: list[ContentPromotion] | None = None
     personalization_tokens: list[RevTurbineConfigPersonalizationTokensItem] | None = (
@@ -15113,6 +15271,18 @@ class SegmentTrackInput(RootModel[SegmentTrackInput1 | SegmentTrackInput2]):
 
 class ServerEvaluationPayloadTrialStatus(RootModel[UserTrialStatus]):
     root: UserTrialStatus
+
+
+class SignupCollectionRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    window_start: AwareDatetime
+    window_end: AwareDatetime
+    source_as_of: AwareDatetime
+    population: Literal["all_first_signed_in_account_signups"]
+    expected_accounts: conint(ge=0, le=5000)
+    entries: list[SignupCollectionEntry] = Field(..., max_length=5000)
 
 
 class SimulationChildQualificationRequest(BaseModel):
@@ -17217,7 +17387,7 @@ class DeliveryPlaybook(BaseModel):
     entitlements: list[RevTurbineConfigEntitlementsItem]
     entitlement_rules: list[RuntimeEntitlementRule]
     segments: list[RevTurbineConfigSegmentsItem]
-    content_ui_paths: list[ContentUiPath]
+    content_ui_paths: list[RuntimeContentUiPath]
     slot_configs: list[RevTurbineConfigSlotConfigsItem] | None = Field(
         None, deprecated=True
     )
@@ -17225,7 +17395,7 @@ class DeliveryPlaybook(BaseModel):
     theme: dict[str, Any] | None = Field(None, deprecated=True)
     placement_slots: list[RuntimePlacementSlot] | None = None
     message_blocks: list[MessageBlock] | None = None
-    placement_payloads: list[RevTurbineConfigPlacementPayloadItem] | None = None
+    placement_payloads: list[RuntimeConfigStandalonePlacementPayload] | None = None
     placements: list[RuntimePlacementItem] | None = None
     content_promotions: list[ContentPromotion] | None = None
     personalization_tokens: list[RevTurbineConfigPersonalizationTokensItem] | None = (

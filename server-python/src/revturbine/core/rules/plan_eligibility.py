@@ -11,8 +11,6 @@ Behavior preserved verbatim from the TS source:
   1. Target plan list — if non-empty and the user's plan is set but not
      in it → ineligible (``plan_mismatch``).
   2. Target billing-period list — same shape → ``billing_period_mismatch``.
-  3. ``upsell`` / ``trial_conversion`` categories are suppressed for the
-     ``enterprise`` plan handle → ``enterprise_upsell_suppressed``.
 
 The TS ``PlanEligibilityRuleSchema`` is a Zod object whose
 ``target_plan_ids`` / ``target_billing_periods`` carry ``.default([])``.
@@ -110,10 +108,5 @@ def evaluate_plan_eligibility(
         and billing_period not in target_billing_periods
     ):
         return {"eligible": False, "reason": "billing_period_mismatch"}
-
-    category = cfg.get("category")
-    is_upsell = category == "upsell" or category == "trial_conversion"
-    if is_upsell and ctx.get("plan_handle") == "enterprise":
-        return {"eligible": False, "reason": "enterprise_upsell_suppressed"}
 
     return {"eligible": True}

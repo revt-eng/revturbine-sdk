@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { RevTurbineContext } from './useRevTurbine';
+import { RevTurbineCustomerSdk } from '../customer-side';
 import { useTrackedAction } from './useTrackedAction';
 import { useGatedAction } from './useGatedAction';
 
@@ -49,7 +50,7 @@ const names = (sdk: AnySdk): string[] => sdk.capture.mock.calls.map((c: unknown[
 
 describe('useTrackedAction', () => {
   it('emits started → completed and preserves the return value', async () => {
-    const sdk: AnySdk = { capture: vi.fn().mockResolvedValue(undefined) };
+    const sdk: AnySdk = { capture: vi.fn().mockResolvedValue(undefined), moment: vi.fn() };
     const ref = { current: null as ReturnType<typeof useTrackedAction> | null };
     function Probe(): null {
       ref.current = useTrackedAction('export', async () => 'done');
@@ -62,11 +63,12 @@ describe('useTrackedAction', () => {
       value = await ref.current!.run();
     });
     expect(value).toBe('done');
-    expect(names(sdk)).toEqual(['export_started', 'export_completed']);
+    expect(names(sdk)).toEqual(['export_started']);
+    expect(sdk.moment).toHaveBeenCalledExactlyOnceWith('export_completed', {});
   });
 
   it('emits started → failed with a non-sensitive category and re-throws', async () => {
-    const sdk: AnySdk = { capture: vi.fn().mockResolvedValue(undefined) };
+    const sdk: AnySdk = { capture: vi.fn().mockResolvedValue(undefined), moment: vi.fn() };
     const ref = { current: null as ReturnType<typeof useTrackedAction> | null };
     function Probe(): null {
       ref.current = useTrackedAction('save', async () => {
@@ -89,11 +91,10 @@ describe('useGatedAction', () => {
   it('delegates to sdk.gate and telemeters the wrapped action', async () => {
     const sdk: AnySdk = {
       capture: vi.fn().mockResolvedValue(undefined),
-      gate: vi.fn(async (_action: string, fn: () => Promise<unknown>) => ({
-        ran: true,
-        result: await fn(),
-        entitlement: { status: 'allowed', allowed: true },
-      })),
+      moment: vi.fn(),
+      checkEntitlement: vi.fn().mockResolvedValue({ status: 'allowed', allowed: true }),
+      emitPlatformEvent: vi.fn().mockResolvedValue(undefined),
+      gate: vi.fn(RevTurbineCustomerSdk.prototype.gate),
     };
     const ref = { current: null as ReturnType<typeof useGatedAction> | null };
     function Probe(): null {
@@ -106,9 +107,10 @@ describe('useGatedAction', () => {
     await act(async () => {
       result = await ref.current!.run();
     });
-    expect(sdk.gate).toHaveBeenCalledWith('export_pdf', expect.any(Function), undefined);
+    expect(sdk.gate).toHaveBeenCalledWith('export_pdf', expect.any(Function), undefined, expect.any(Function));
     expect(result).toMatchObject({ ran: true });
-    expect(names(sdk)).toEqual(['export_pdf_started', 'export_pdf_completed']);
+    expect(names(sdk)).toEqual(['export_pdf_started']);
+    expect(sdk.moment).toHaveBeenCalledExactlyOnceWith('export_pdf_completed', {});
   });
 
   it('is a safe no-op reporting denied without a provider (AC-13)', async () => {

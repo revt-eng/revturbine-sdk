@@ -644,7 +644,7 @@ class TestResolverCandidatePath:
             {
                 "metadata": {
                     "surface_template_ids": ["modal_overlay"],
-                    "surface_slot_category": "gated",
+                    "surface_slot_category": "fixed",
                     "fixed_only": True,
                 }
             },
@@ -1008,14 +1008,7 @@ class TestResolverEnrichment:
         assert out["usage_current"] == 0
         assert out["usage_percent"] == 0
 
-    def test_upsell_enterprise_rejected_by_eligibility(self) -> None:
-        # evaluate_plan_eligibility suppresses upsell/trial_conversion for
-        # the enterprise handle, so the candidate fails the eligibility
-        # gate *before* the visible/plan_tier_suppressed branch — the
-        # enterprise suppression surfaces as an eligibility-rejection
-        # fallback, never as a selected-but-invisible output. (The
-        # `plan_tier_suppressed` branch is defensive parity code that is
-        # unreachable through this flow, faithfully mirroring the TS.)
+    def test_untargeted_enterprise_upsell_is_eligible(self) -> None:
         resolver = create_static_placement_resolver(
             {"placements": [_entry(category="upsell")]},
             _config(plans=[{"unique_handle": "enterprise", "id": "plan_ent"}]),
@@ -1025,17 +1018,17 @@ class TestResolverEnrichment:
             _rec(name="pl_foo"),
             _ctx(plan_handle="enterprise"),
         )
-        assert direct["visible"] is False
-        assert direct["reason_codes"] == ["plan_target_mismatch"]
-        assert "output" not in direct
+        assert direct["visible"] is True
+        assert direct["reason_codes"] == []
+        assert "output" in direct
 
         candidate = resolver(
             {"placement_id": "p", "user_id": "u"},
             _rec(metadata={"surface_template_ids": ["modal_overlay"]}),
             _ctx(plan_handle="enterprise"),
         )
-        assert candidate["visible"] is False
-        assert candidate["reason_codes"] == ["no_eligible_candidate"]
+        assert candidate["visible"] is True
+        assert candidate["reason_codes"] == []
 
     def test_request_id_prefixed_local(self) -> None:
         resolver = create_static_placement_resolver({"placements": [_entry()]}, _config())
@@ -1159,14 +1152,14 @@ class TestLocalResolverPilotCorpus:
             == ["no_candidates_for_template"],
         ),
         (
-            "enterprise_upsell_suppressed",
+            "enterprise_upsell_eligible",
             _decide(
                 [_entry(category="upsell")],
                 _rec(name="pl_foo"),
                 _ctx(plan_handle="enterprise"),
                 cfg=_config(plans=[{"unique_handle": "enterprise", "id": "pe"}]),
             )["visible"]
-            is False,
+            is True,
         ),
         (
             "usage_percent_clamped",
@@ -1303,14 +1296,14 @@ class TestCategoryFirstIsTheDecisionContract:
         )
         assert decision["content"]["header"] == "Hundred"
 
-    def test_nudges_rank_by_drag_order_and_tier4_ties_resolve_conversion_first(self) -> None:
+    def test_retention_precedes_conversion_within_tier_four(self) -> None:
         decision = self._decide(
             [
                 self._nudge("pl_retention", 0, "Retention", "retention"),
                 self._nudge("pl_conversion", 0, "Conversion"),
             ]
         )
-        assert decision["content"]["header"] == "Conversion"
+        assert decision["content"]["header"] == "Retention"
         ordered = self._decide([self._nudge("pl_b", 1, "Second"), self._nudge("pl_a", 0, "First")])
         assert ordered["content"]["header"] == "First"
 

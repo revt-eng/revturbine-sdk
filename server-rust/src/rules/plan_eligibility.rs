@@ -8,8 +8,6 @@
 //!  1. Target plan list — if non-empty and the user's plan is set but not in
 //!     it → ineligible (`plan_mismatch`).
 //!  2. Target billing-period list — same shape → `billing_period_mismatch`.
-//!  3. `upsell` / `trial_conversion` categories are suppressed for the
-//!     `enterprise` plan handle → `enterprise_upsell_suppressed`.
 //!
 //! The TS `PlanEligibilityRuleSchema` gives `target_plan_ids` /
 //! `target_billing_periods` a Zod `.default([])`. That default is folded into
@@ -31,8 +29,7 @@ pub struct PlanEligibilityRule {
     pub target_plan_ids: Vec<String>,
     /// Billing periods this payload applies to. Empty = all periods.
     pub target_billing_periods: Vec<String>,
-    /// Payload category; `upsell` / `trial_conversion` are suppressed for
-    /// enterprise.
+    /// Payload category retained for API compatibility.
     pub category: Option<String>,
 }
 
@@ -43,7 +40,7 @@ pub struct PlanEligibilityRule {
 pub struct PlanEligibilityContext {
     /// The user's plan id. Unset passes any target list.
     pub current_plan_id: Option<String>,
-    /// The user's plan handle, used for the enterprise suppression check.
+    /// Plan handle retained for API compatibility.
     pub plan_handle: Option<String>,
     /// The user's billing period. Unset passes any target list.
     pub billing_period: Option<String>,
@@ -122,14 +119,6 @@ pub fn evaluate_plan_eligibility(
                 };
             }
         }
-    }
-
-    let is_upsell = matches!(cfg.category.as_deref(), Some("upsell" | "trial_conversion"));
-    if is_upsell && ctx.plan_handle.as_deref() == Some("enterprise") {
-        return PlanEligibilityOutcome {
-            eligible: false,
-            reason: Some(PlanEligibilityReason::EnterpriseUpsellSuppressed),
-        };
     }
 
     PlanEligibilityOutcome {
@@ -239,7 +228,7 @@ mod tests {
     }
 
     #[test]
-    fn enterprise_suppresses_upsell_categories() {
+    fn enterprise_is_eligible_for_untargeted_upsell_categories() {
         for category in ["upsell", "trial_conversion"] {
             let cfg = PlanEligibilityRule {
                 category: Some(category.into()),
@@ -252,11 +241,8 @@ mod tests {
                     ..Default::default()
                 },
             );
-            assert!(!out.eligible, "{category} should be suppressed");
-            assert_eq!(
-                out.reason,
-                Some(PlanEligibilityReason::EnterpriseUpsellSuppressed)
-            );
+            assert!(out.eligible, "{category} should be eligible");
+            assert_eq!(out.reason, None);
         }
     }
 

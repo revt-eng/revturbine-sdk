@@ -143,10 +143,12 @@ export function useEntitlement({
     // context. The deps below are `[sdk, handle]`, both unchanged by a context
     // change, so the effect that creates this gate never re-runs either.
     const unwatch = gate.watchUserContext();
+    const untick = sdk.onQualifierTick?.(() => { void gate.check(); });
 
     return () => {
       unsub();
       unwatch();
+      untick?.();
       // BL-0179 — release the Playbook-settled subscription the gate may hold
       // while waiting out a config race, or an unmounted gate keeps a listener
       // (and re-checks) alive on the SDK.

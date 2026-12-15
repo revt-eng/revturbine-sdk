@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "count": 95,
+  "count": 99,
   "exports": [
     {
       "name": "AccessDeniedPlaceholder",
@@ -99,6 +99,18 @@
       "signature": "export function initStatusForError( phase: RevTurbineInitPhase, error: unknown, ): RevTurbineInitStatus"
     },
     {
+      "name": "InlineSlot",
+      "kind": "function",
+      "file": "web-sdk/placements/MountedSlots.tsx",
+      "signature": "export function InlineSlot("
+    },
+    {
+      "name": "InlineSlotProps",
+      "kind": "interface",
+      "file": "web-sdk/placements/MountedSlots.tsx",
+      "signature": "export interface InlineSlotProps { id: string; accepts?: readonly RevTurbineComponentType[]; fixedOnly?: boolean; fallback?: ReactNode; planHandle?: string; }"
+    },
+    {
       "name": "isFallbackAccountId",
       "kind": "function",
       "file": "web-sdk/account-identity.ts",
@@ -115,6 +127,12 @@
       "kind": "const",
       "file": "web-sdk/trial-revision.ts",
       "signature": "export const NO_TRIAL_PROVIDER_NOTICE = '[RevTurbine] No trial provider supplied; trial revisions will not be recorded — ' + 'see https: + \"`domain: 'trial'`, or call `recordTrialRevision(episode)` yourself. Trials keep \" + 'working; only the lifecycle facts are missing.'; export function buildTrialRevisionPayload( facts: TrialEpisodeFacts, classification: TrialRevisionClassification, labels: TrialRevisionLabels ="
+    },
+    {
+      "name": "OverlaySlot",
+      "kind": "function",
+      "file": "web-sdk/placements/MountedSlots.tsx",
+      "signature": "export function OverlaySlot()"
     },
     {
       "name": "remediationFor",
@@ -234,7 +252,7 @@
       "name": "RevTurbineCustomerSdk.gate",
       "kind": "method",
       "file": "web-sdk/customer-side.ts",
-      "signature": "async gate<T>( action: string, fn: () => T | Promise<T>, context?: RevTurbineEntitlementContext, ): Promise<RevTurbineGateResult<T>>"
+      "signature": "async gate<T>( action: string, fn: () => T | Promise<T>, context?: RevTurbineEntitlementContext, emitAction?: (name: string, data: SdkEventProperties, lane: 'track' | 'moment') => void, ): Promise<RevTurbineGateResult<T>>"
     },
     {
       "name": "RevTurbineCustomerSdk.getBranding",
@@ -270,7 +288,7 @@
       "name": "RevTurbineCustomerSdk.getPlacementDecision",
       "kind": "method",
       "file": "web-sdk/customer-side.ts",
-      "signature": "async getPlacementDecision(input: RevTurbinePlacementDecisionInput): Promise<RevTurbinePlacementDecision>"
+      "signature": "async getPlacementDecision(input: RevTurbinePlacementDecisionInput, inspection?:"
     },
     {
       "name": "RevTurbineCustomerSdk.getPlaybookLoadFailure",
@@ -319,6 +337,12 @@
       "kind": "method",
       "file": "web-sdk/customer-side.ts",
       "signature": "isUserPending(): boolean"
+    },
+    {
+      "name": "RevTurbineCustomerSdk.moment",
+      "kind": "method",
+      "file": "web-sdk/customer-side.ts",
+      "signature": "moment(name?: string, properties?: SdkEventProperties): void"
     },
     {
       "name": "RevTurbineCustomerSdk.recordAccountCreated",
@@ -414,7 +438,7 @@
       "name": "RevTurbineCustomerSdk.update",
       "kind": "method",
       "file": "web-sdk/customer-side.ts",
-      "signature": "update<T extends RevTurbineUpdateInput>(patch: Exact<RevTurbineUpdateInput, T>): void"
+      "signature": "update<T extends RevTurbineUpdateInput>(patch: Exact<RevTurbineUpdateInput, T>, options?:"
     },
     {
       "name": "RevTurbineCustomerSdk.updateUsage",

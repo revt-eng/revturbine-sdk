@@ -72,6 +72,10 @@ export function resetLegacyCtaActionWarnings(): void {
 /**
  * Registry mapping CTA action types to resolver functions.
  *
+ * For a Studio custom path, register `custom:<handle>`. A plain `custom`
+ * resolver handles any unregistered custom path. A custom handle never
+ * invokes a built-in resolver such as checkout.
+ *
  * Customers register a {@link CtaResolver} against an action type — typically a
  * tenant-defined custom action name surfaced through `parseUiPath` — so the
  * {@link PlacementRenderer} can dispatch a CTA click to dedicated logic instead
@@ -341,7 +345,9 @@ export function dispatchCtaClick(
       return false;
     }
   }
-  const resolver = resolvers.get(uiPath.type);
+  const handle = uiPath.type === 'custom' ? (uiPath.params?.handle ?? uiPath.params?.cta_path_handle) : undefined;
+  const custom = typeof handle === 'string' && handle ? resolvers.get(`custom:${handle}`) : undefined;
+  const resolver = custom ?? resolvers.get(uiPath.type);
   if (resolver) {
     resolver(uiPath, context);
     return true;

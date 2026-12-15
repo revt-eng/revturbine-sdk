@@ -108,13 +108,17 @@ class DecisionEngine:
 
     # ── Public API ─────────────────────────────────────────────────────────
 
-    def evaluate(self, input_data: PlacementDecisionInput) -> PlacementDecision:
+    def evaluate(
+        self, input_data: PlacementDecisionInput, slot_record: PlacementRecord | None = None
+    ) -> PlacementDecision:
         """Evaluate a single placement decision.
 
         Source: engine.ts:79-147
         """
         rid = _request_id()
-        placement = self._placements.get(input_data["placement_id"])
+        placement = slot_record
+        if placement is None:
+            placement = self._placements.get(input_data["placement_id"])
 
         # 2. Resolve providers
         providers = self._registry.resolve_all()

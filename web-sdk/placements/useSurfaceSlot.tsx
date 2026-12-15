@@ -16,6 +16,8 @@ import { usePlacementPersonalization } from './usePlacementPersonalization';
 
 export type UseSurfaceSlotOptions = {
   surfaceSlot: RevTurbineSurfaceSlotConfig;
+  /** Choose the mounted slot evaluation lifecycle. */
+  slotKind?: 'inline' | 'overlay';
   contextMode?: RevTurbineContextMode;
   overrides?: RevTurbinePlacementDecisionOverrides;
   traits?: Record<string, string | number | boolean>;
@@ -154,6 +156,12 @@ export function useSurfaceSlot(options: UseSurfaceSlotOptions): UseSurfaceSlotRe
   const onDismissedRef = useRef(onDismissed);
   onDismissedRef.current = onDismissed;
 
+  const expiry = result.expire;
+  const handleExpire = useCallback(() => {
+    setDismissedHere(false);
+    expiry();
+  }, [expiry]);
+
   const handleDismiss = useCallback(
     () => {
       setDismissedHere(true);
@@ -212,6 +220,7 @@ export function useSurfaceSlot(options: UseSurfaceSlotOptions): UseSurfaceSlotRe
 
     return (
       <PlacementRenderer
+        key={placementOutput.rule_id + '/' + placementOutput.output_id}
         placement={placementOutput}
         personalization={resolvedPersonalization}
         registry={registry}
@@ -222,6 +231,7 @@ export function useSurfaceSlot(options: UseSurfaceSlotOptions): UseSurfaceSlotRe
         onSecondaryCtaClick={handleCtaClick}
         onCtaClick={handleCtaClick}
         onDismiss={handleDismiss}
+        onExpire={handleExpire}
         onSnooze={handleSnooze}
         exposureRef={result.exposureRef}
         visible={result.visible}
@@ -240,6 +250,7 @@ export function useSurfaceSlot(options: UseSurfaceSlotOptions): UseSurfaceSlotRe
     handleCtaClick,
     handleCtaActivate,
     handleDismiss,
+    handleExpire,
     handleSnooze,
     result.exposureRef,
     className,

@@ -11,12 +11,19 @@ export const FIXED_SURFACE_TEMPLATE_IDS: readonly string[] = [
   'in_page_card',
   'usage_counter',
   'button',
+  'plans_page_ctas',
+  'plans_page_full',
+  'credit_counter',
+  'trial_counter',
 ];
 
 /** Default template IDs accepted by `AccessGateSurfaceSlot`. */
 export const GATED_SURFACE_TEMPLATE_IDS: readonly string[] = [
   'modal_overlay',
   'inline_gate_message',
+  'tooltip',
+  'banner',
+  'modal_blocking',
 ];
 
 /** Default template IDs accepted by `MessageSurfaceSlot`. */

@@ -153,3 +153,29 @@ describe('advertised hero-API aliases (plan 84)', () => {
     expect(ModalComponent).toBe(ModalSlot);
   });
 });
+
+it('notifies mounted moment listeners before tracking and always records nameless moments', async () => {
+  const sdk = makeSdk();
+  const trace: string[] = [];
+  const track = vi.spyOn(sdk, 'track').mockImplementation(async name => { trace.push(name); });
+  const stop = sdk.onMoment(name => trace.push(`slot:${name}`));
+  sdk.moment('export_completed', { count: 2, moment: 'overridden' });
+  expect(trace).toEqual(['slot:export_completed', 'export_completed']);
+  expect(track).toHaveBeenLastCalledWith('export_completed', { count: 2, moment: 'export_completed', moment_source: 'app' });
+  await sdk.track('plain_event');
+  stop();
+  sdk.moment();
+  expect(trace).toEqual(['slot:export_completed', 'export_completed', 'plain_event', 'rt_moment']);
+  expect(track).toHaveBeenLastCalledWith('rt_moment', { moment: 'rt_moment', moment_source: 'app' });
+  sdk.dispose();
+});
+
+it('emits an optional update moment after the new state is applied', () => {
+  const sdk = makeSdk();
+  const moment = vi.spyOn(sdk, 'moment').mockImplementation(() => {});
+  const set = vi.spyOn(sdk, 'setUserContext').mockImplementation(() => {});
+  sdk.update({ custom: { screen: 'list' } });
+  expect(moment).not.toHaveBeenCalled();
+  sdk.update({ custom: { screen: 'detail' } }, { moment: true });
+  expect(set.mock.invocationCallOrder.at(-1)).toBeLessThan(moment.mock.invocationCallOrder[0]);
+});

@@ -307,7 +307,7 @@ fn d59_the_higher_usage_milestone_supersedes_a_lower_one_listed_first() {
 }
 
 #[test]
-fn d59_nudges_rank_by_drag_order_and_tier4_ties_resolve_conversion_first() {
+fn d59_retention_precedes_conversion_within_tier_four() {
     let d = d59_decide(
         &[
             d59_nudge("pl_retention", 0, "Retention", "retention"),
@@ -315,7 +315,7 @@ fn d59_nudges_rank_by_drag_order_and_tier4_ties_resolve_conversion_first() {
         ],
         &d59_ctx(&[]),
     );
-    assert_eq!(d["content"]["header"], json!("Conversion"));
+    assert_eq!(d["content"]["header"], json!("Retention"));
     let ordered = d59_decide(
         &[
             d59_nudge("pl_b", 1, "Second", "other_conversion"),
@@ -699,17 +699,7 @@ fn usage_percent_is_zero_when_the_limit_is_not_positive() {
 // ── Visibility ──────────────────────────────────────────────────────────────
 
 #[test]
-fn upsell_surfaces_are_suppressed_for_enterprise() {
-    // Suppression happens at ELIGIBILITY, not at the later visibility step:
-    // `evaluate_plan_eligibility` already rejects upsell / trial_conversion
-    // for the enterprise handle (`enterprise_upsell_suppressed`), so the
-    // candidate never reaches selection.
-    //
-    // That makes the resolver's own `plan_tier_suppressed` visibility branch
-    // unreachable for these categories — a redundancy that exists identically
-    // in the TS and Python ports. Preserved rather than "fixed": collapsing it
-    // would be a behaviour change dressed as a cleanup, and any real
-    // divergence belongs to the shared eligibility rule, not to one port.
+fn untargeted_upsells_are_eligible_for_enterprise() {
     let r = StaticPlacementResolver::new(&[entry("pl_up", "upsell", 0, "Upgrade")], &config());
 
     let starter = ctx(json!({ "current_plan_handle": "starter" }));
@@ -720,12 +710,8 @@ fn upsell_surfaces_are_suppressed_for_enterprise() {
 
     let ent = ctx(json!({ "current_plan_handle": "enterprise" }));
     let d = r.resolve("pl_up", None, Some(&ent), None);
-    assert_eq!(d["visible"], json!(false));
-    assert_eq!(
-        d["reason_codes"],
-        json!(["plan_target_mismatch"]),
-        "rejected by eligibility, so it never reaches plan_tier_suppressed",
-    );
+    assert_eq!(d["visible"], json!(true));
+    assert_eq!(d["reason_codes"], json!([]));
 }
 
 #[test]

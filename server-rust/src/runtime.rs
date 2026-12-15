@@ -251,11 +251,20 @@ impl LocalRuntime {
     ///
     /// Source: engine.ts:79-147
     pub fn get_placement_decision(&mut self, input: &PlacementDecisionInput) -> Value {
+        self.get_placement_decision_at(input, None, None)
+    }
+
+    fn get_placement_decision_at(
+        &mut self,
+        input: &PlacementDecisionInput,
+        moment: Option<&str>,
+        slot_record: Option<Value>,
+    ) -> Value {
         // 2-4. Providers → resolver. D-61: the resolver's gates read the SAME
         // effective entitlements `check_entitlement` returns, not the
         // providers' raw entries.
-        let context = json!({ "__providers": self.resolver_providers() });
-        let placement = self.registered.get(&input.placement_id).cloned();
+        let context = json!({ "__providers": self.resolver_providers(), "moment": moment });
+        let placement = slot_record.or_else(|| self.registered.get(&input.placement_id).cloned());
         let mut decision = self.resolver.resolve(
             &input.placement_id,
             placement.as_ref(),
@@ -339,11 +348,14 @@ impl LocalRuntime {
             .and_then(Value::as_str)?
             .to_string();
         let user_id = self.user_id.clone();
-        self.register_placement(record);
-        Some(self.get_placement_decision(&PlacementDecisionInput {
-            placement_id,
-            user_id,
-        }))
+        Some(self.get_placement_decision_at(
+            &PlacementDecisionInput {
+                placement_id,
+                user_id,
+            },
+            config.get("moment").and_then(Value::as_str),
+            Some(record),
+        ))
     }
 
     /// Build the placement record for a surface-keyed request.
@@ -389,6 +401,7 @@ impl LocalRuntime {
         );
         if let Some(h) = config.get("entitlement_handle").and_then(Value::as_str) {
             metadata.insert("entitlement_handle".into(), json!(h));
+            metadata.insert("surface_slot_category".into(), json!("gated"));
         }
         if config.get("fixed_only").and_then(Value::as_bool) == Some(true) {
             metadata.insert("fixed_only".into(), json!(true));
@@ -440,6 +453,42 @@ impl LocalRuntime {
 
     /// Track a treatment interaction (dismiss / remind-later / convert).
     pub fn track_interaction(&mut self, input: &TreatmentInteractionInput) {
+        if input.interaction_type == "dismiss"
+            && input
+                .metadata
+                .and_then(|m| m.get("cooldown_ms"))
+                .is_none_or(Value::is_null)
+        {
+            let placement = self.config["placements"].as_array().and_then(|items| {
+                items
+                    .iter()
+                    .find(|p| p["id"].as_str() == Some(input.placement_id))
+            });
+            if let Some(p) = placement {
+                let payload_id = input.metadata.and_then(|m| m["payload_id"].as_str());
+                let payload = p["payloads"].as_array().and_then(|items| match payload_id {
+                    Some(id) => items.iter().find(|item| item["id"].as_str() == Some(id)),
+                    None if items.len() == 1 => items.first(),
+                    None => None,
+                });
+                let days = payload
+                    .and_then(|item| item["caps"]["cooldown_days"].as_i64())
+                    .or_else(|| (p["moment"]["type"] == "named").then_some(0));
+                if let Some(days) = days {
+                    let mut metadata = input
+                        .metadata
+                        .and_then(Value::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    metadata.insert("cooldown_ms".into(), json!(days.saturating_mul(86_400_000)));
+                    self.interaction_tracker.track(&TreatmentInteractionInput {
+                        metadata: Some(&Value::Object(metadata)),
+                        ..input.clone()
+                    });
+                    return;
+                }
+            }
+        }
         self.interaction_tracker.track(input);
     }
 

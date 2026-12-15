@@ -125,6 +125,8 @@ class _CandidateOutput(TypedDict):
     # ST-9991: the entry is its slot's default (``slot_default: true``, a Fixed
     # placement). Read from the raw Playbook entry, so it works before the
     # vendored types carry the field.
+    moment_names: list[str] | None
+    target_slot_ids: list[str]
     slot_default: bool
     trial_trigger: Any  # TrialTriggerShape | None — see trial_gating.py
     threshold_trigger: Any  # ThresholdTriggerShape | None — see threshold_gating.py
@@ -602,8 +604,10 @@ def _rank_candidates(
         )
         key = (
             bucket,
+            -_shared_tier_category_rank(category) if bucket == 4 else 0,
             cls,
             -proximity,
+            c["moment_names"] is None,
             c["entry_order"],
             _shared_tier_category_rank(category),
             c["payload_order"],
@@ -623,8 +627,7 @@ def create_static_placement_resolver(
 
     Supports plan-target filtering from payload targets, token
     interpolation from payload content, usage-token injection from the
-    resolved provider context, and suppression of upsell /
-    trial-conversion categories for the enterprise plan.
+    resolved provider context, and selection by slot and moment.
 
     Source: local-resolver.ts:129-449
     """
@@ -812,6 +815,10 @@ def create_static_placement_resolver(
                 "entry_category": entry.get("category"),
                 "trigger_entitlement_handle": trigger_entitlement_handle,
                 "trigger_slot_id": trigger_slot_id,
+                "moment_names": entry["moment"].get("names", [])
+                if isinstance(entry.get("moment"), dict) and entry["moment"].get("type") == "named"
+                else None,
+                "target_slot_ids": payload.get("surface_slot_ids") or [],
                 "slot_default": entry.get("slot_default") is True,
                 "trial_trigger": trial_trigger,
                 "threshold_trigger": threshold_trigger,
@@ -931,6 +938,35 @@ def create_static_placement_resolver(
             if is_record(gate_trigger) and gate_trigger.get("tier_threshold"):
                 return None
             handle = candidate.get("trigger_entitlement_handle")
+            if handle == "all":
+                from ..entitlements.entitlement_check import (
+                    derive_local_entitlement_from_configured_rules,
+                )
+
+                denied = meta.get("entitlement_handle")
+                if not isinstance(denied, str) or denied == "all" or not playbook:
+                    return "no_gate_for_entitlement"
+                state = meta.get("entitlement_status")
+                if state is None:
+                    state = (
+                        (entitlements_state or {}).get("entries", {}).get(denied, {}).get("status")
+                    )
+                if state != "denied":
+                    return "entitlement_not_denied"
+                for plan_id in plan_handle_to_id:
+                    result = derive_local_entitlement_from_configured_rules(
+                        playbook=playbook,
+                        handle=denied,
+                        current_plan_handle=plan_id,
+                        segment_ids=set(
+                            (providers or {}).get("segments", {}).get("segment_ids", [])
+                        ),
+                        usage_balances={},
+                        billing_period=billing_period,
+                    )
+                    if result and result.get("allowed"):
+                        return None
+                return "no_gate_for_entitlement"
             status: Any = None
             if (
                 handle
@@ -994,7 +1030,11 @@ def create_static_placement_resolver(
             }
             preferred_categories = category_map.get(slot_category) if slot_category else None
 
-            filtered = candidates
+            filtered = [
+                c
+                for c in candidates
+                if c["moment_names"] is None or input_data.get("moment") in c["moment_names"]
+            ]
             if slot_entitlement_handle:
                 # D-59 (2026-10-06): a slot that asks for an entitlement is
                 # answered only by placements for THAT entitlement. With none
@@ -1002,8 +1042,9 @@ def create_static_placement_resolver(
                 # an access-denied placeholder — never another entitlement's gate.
                 filtered = [
                     c
-                    for c in candidates
+                    for c in filtered
                     if c["trigger_entitlement_handle"] == slot_entitlement_handle
+                    or (slot_category == "gated" and c["trigger_entitlement_handle"] == "all")
                 ]
                 if not filtered:
                     message = "No placement configured for this entitlement"
@@ -1018,16 +1059,22 @@ def create_static_placement_resolver(
 
             slot_id = meta.get("surface_slot_id")
             if slot_id:
-                slot_filtered = [c for c in filtered if c["trigger_slot_id"] == slot_id]
-                # ST-9991: a Fixed slot default names its slot in its trigger,
-                # so narrowing to it alone would make it always win. In an
-                # inline slot, narrow only when something other than a default
-                # targets the slot (core local-resolver.ts, the same rule).
-                inline_slot = slot_id != OVERLAY_SLOT_ID
-                if any(not (inline_slot and c["slot_default"]) for c in slot_filtered):
-                    filtered = slot_filtered
+                filtered = [
+                    c
+                    for c in filtered
+                    if (
+                        c["trigger_slot_id"] == slot_id
+                        if c["entry_category"] == "fixed" and c["trigger_slot_id"]
+                        else not c["target_slot_ids"] or slot_id in c["target_slot_ids"]
+                    )
+                ]
 
-            filtered = [c for c in filtered if _gate_refusal(c, True) is None]
+            filtered = [
+                c
+                for c in filtered
+                if (slot_category != "gated" or category_bucket(_candidate_category(c)) == 0)
+                and _gate_refusal(c, True) is None
+            ]
 
             # §4 ``fixed_only``: a slot reserved for PM-wired content renders
             # only Fixed-category candidates — RT-initiated placements (Usage /
@@ -1149,6 +1196,8 @@ def create_static_placement_resolver(
                 entitlements_state,
                 user_elapsed_percent,
             )
+            if slot_category == "gated":
+                ranked.sort(key=lambda c: c["trigger_entitlement_handle"] == "all")
             # ST-9991 (§4.2): in an inline slot the slot default ranks LAST,
             # after every other eligible candidate whatever its tier, so it
             # shows only when nothing else qualifies. On the overlay slot (slot
@@ -1184,6 +1233,17 @@ def create_static_placement_resolver(
                 # Keep the specific reason when there is one: "no eligible
                 # candidate" and "every candidate was chipped to a segment you
                 # are not in" are the same outcome with very different fixes.
+                if slot_category == "gated" and slot_entitlement_handle:
+                    return PlacementDecision(
+                        placement_id=input_data["placement_id"],
+                        request_id=request_id,
+                        visible=False,
+                        decision_source="fallback",
+                        reason_codes=["no_gate_for_entitlement"],
+                        content=_decision_content(
+                            "No eligible placement for this entitlement", "", ""
+                        ),
+                    )
                 reason_codes = [
                     "segment_target_mismatch" if saw_segment_mismatch else "no_eligible_candidate"
                 ]
@@ -1208,6 +1268,11 @@ def create_static_placement_resolver(
             def _refusal_for(candidate: _CandidateOutput) -> str | None:
                 """``None`` when this candidate may be served; else its reason."""
                 output = candidate["output"]
+                if (
+                    candidate["moment_names"] is not None
+                    and input_data.get("moment") not in candidate["moment_names"]
+                ):
+                    return "moment_mismatch"
                 if impression_history is not None and impression_history.is_hidden_sync(
                     output.get("rule_id") or "", output.get("category")
                 ):
@@ -1395,17 +1460,12 @@ def create_static_placement_resolver(
             "content": interpolated_content,
         }
 
-        category = selected_output.get("category")
-        is_upsell = category == "upsell" or category == "trial_conversion"
-        is_enterprise = plan_handle == "enterprise"
-        visible = not (is_upsell and is_enterprise)
-
         decision = PlacementDecision(
             placement_id=input_data["placement_id"],
             request_id=request_id,
-            visible=visible,
+            visible=True,
             decision_source="fallback",
-            reason_codes=[] if visible else ["plan_tier_suppressed"],
+            reason_codes=[],
             content=_decision_content(
                 _header_str(resolved_output["content"].get("header")),
                 _header_str(resolved_output["content"].get("body")),
