@@ -68,6 +68,7 @@ export function TooltipSlot({
   onDismiss,
   onRemindLater,
   visible,
+  exposureRef,
   className,
   style,
 }: TooltipSlotProps) {
@@ -203,6 +204,7 @@ export function TooltipSlot({
       style={{ ...themedStyles.container, ...anchoredStyle, ...style }}
       role="status"
       aria-live="polite"
+      ref={exposureRef}
       data-rt-placement="tooltip"
     >
       <p style={themedStyles.body}>{content.message || content.body || content.header}</p>

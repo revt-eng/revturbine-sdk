@@ -288,6 +288,7 @@ export function QuotaMeterFrame<C extends ResolvedContent = ResolvedContent>({
   content,
   onCtaClick,
   visible,
+  exposureRef,
   className,
   style,
   displayStyle: displayStyleProp,
@@ -343,6 +344,7 @@ export function QuotaMeterFrame<C extends ResolvedContent = ResolvedContent>({
       <div
         className={className}
         style={mergedContainerStyle}
+        ref={exposureRef}
         data-rt-placement="quota-meter"
       >
         <CompactCircularGauge ratio={ratio} />
@@ -376,6 +378,7 @@ export function QuotaMeterFrame<C extends ResolvedContent = ResolvedContent>({
     <div
       className={className}
       style={mergedContainerStyle}
+      ref={exposureRef}
       data-rt-placement="quota-meter"
     >
       {resolvedDisplayStyle === 'numeric_counter' ? (

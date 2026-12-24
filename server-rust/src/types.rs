@@ -151174,6 +151174,420 @@ impl ::std::convert::TryFrom<::std::string::String> for ClientContextTrialStatus
         value.parse()
     }
 }
+#[doc = "`ClientEmailTypeContext`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"subject\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"addons\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/$defs/PurchasedAddon\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-schema-exposure\": \"external\""]
+#[doc = "    },"]
+#[doc = "    \"billing\": {"]
+#[doc = "      \"$ref\": \"#/$defs/ClientContextBilling\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-schema-exposure\": \"external\""]
+#[doc = "    },"]
+#[doc = "    \"builtin_dimensions\": {"]
+#[doc = "      \"$ref\": \"#/$defs/ClientContextBuiltinDimensions\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-schema-exposure\": \"external\""]
+#[doc = "    },"]
+#[doc = "    \"capabilities\": {"]
+#[doc = "      \"$ref\": \"#/$defs/ClientContextCapabilities\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-schema-exposure\": \"external\""]
+#[doc = "    },"]
+#[doc = "    \"context_version\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-schema-exposure\": \"external\""]
+#[doc = "    },"]
+#[doc = "    \"email_type_hint_state\": {"]
+#[doc = "      \"$ref\": \"#/$defs/ClientEmailTypeHintState\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-schema-exposure\": \"external\""]
+#[doc = "    },"]
+#[doc = "    \"plan\": {"]
+#[doc = "      \"$ref\": \"#/$defs/ClientContextPlan\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-schema-exposure\": \"external\""]
+#[doc = "    },"]
+#[doc = "    \"subject\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-schema-exposure\": \"external\""]
+#[doc = "    },"]
+#[doc = "    \"trial\": {"]
+#[doc = "      \"$ref\": \"#/$defs/ClientContextTrial\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-schema-exposure\": \"external\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct ClientEmailTypeContext {
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub addons: ::std::vec::Vec<PurchasedAddon>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub billing: ::std::option::Option<ClientContextBilling>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub builtin_dimensions: ::std::option::Option<ClientContextBuiltinDimensions>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub capabilities: ::std::option::Option<ClientContextCapabilities>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub context_version: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub email_type_hint_state: ::std::option::Option<ClientEmailTypeHintState>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub plan: ::std::option::Option<ClientContextPlan>,
+    pub subject: ClientEmailTypeContextSubject,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub trial: ::std::option::Option<ClientContextTrial>,
+}
+#[doc = "`ClientEmailTypeContextSubject`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct ClientEmailTypeContextSubject(::std::string::String);
+impl ::std::ops::Deref for ClientEmailTypeContextSubject {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<ClientEmailTypeContextSubject> for ::std::string::String {
+    fn from(value: ClientEmailTypeContextSubject) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for ClientEmailTypeContextSubject {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for ClientEmailTypeContextSubject {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for ClientEmailTypeContextSubject {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ClientEmailTypeContextSubject {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for ClientEmailTypeContextSubject {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`ClientEmailTypeHintReceipt`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"hint_revision\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"hint_revision\": {"]
+#[doc = "      \"type\": \"integer\","]
+#[doc = "      \"maximum\": 2147483647.0,"]
+#[doc = "      \"minimum\": 0.0,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-schema-exposure\": \"external\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct ClientEmailTypeHintReceipt {
+    pub hint_revision: i64,
+}
+#[doc = "`ClientEmailTypeHintSource`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"enum\": ["]
+#[doc = "    \"server\","]
+#[doc = "    \"browser_hint\","]
+#[doc = "    \"none\""]
+#[doc = "  ],"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(
+    :: serde :: Deserialize,
+    :: serde :: Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum ClientEmailTypeHintSource {
+    #[serde(rename = "server")]
+    Server,
+    #[serde(rename = "browser_hint")]
+    BrowserHint,
+    #[serde(rename = "none")]
+    None,
+}
+impl ::std::fmt::Display for ClientEmailTypeHintSource {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Server => f.write_str("server"),
+            Self::BrowserHint => f.write_str("browser_hint"),
+            Self::None => f.write_str("none"),
+        }
+    }
+}
+impl ::std::str::FromStr for ClientEmailTypeHintSource {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "server" => Ok(Self::Server),
+            "browser_hint" => Ok(Self::BrowserHint),
+            "none" => Ok(Self::None),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for ClientEmailTypeHintSource {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for ClientEmailTypeHintSource {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ClientEmailTypeHintSource {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[doc = "`ClientEmailTypeHintState`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"hint_revision\","]
+#[doc = "    \"source\","]
+#[doc = "    \"writable\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"hint_revision\": {"]
+#[doc = "      \"type\": \"integer\","]
+#[doc = "      \"maximum\": 2147483647.0,"]
+#[doc = "      \"minimum\": 0.0,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-schema-exposure\": \"external\""]
+#[doc = "    },"]
+#[doc = "    \"source\": {"]
+#[doc = "      \"$ref\": \"#/$defs/ClientEmailTypeHintSource\""]
+#[doc = "    },"]
+#[doc = "    \"writable\": {"]
+#[doc = "      \"type\": \"boolean\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "      \"x-revturbine-schema-exposure\": \"external\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct ClientEmailTypeHintState {
+    pub hint_revision: i64,
+    pub source: ClientEmailTypeHintSource,
+    pub writable: bool,
+}
+#[doc = "`ClientEmailTypeHintValue`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"enum\": ["]
+#[doc = "    \"business\","]
+#[doc = "    \"personal\","]
+#[doc = "    \"unknown\""]
+#[doc = "  ],"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\","]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(
+    :: serde :: Deserialize,
+    :: serde :: Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum ClientEmailTypeHintValue {
+    #[serde(rename = "business")]
+    Business,
+    #[serde(rename = "personal")]
+    Personal,
+    #[serde(rename = "unknown")]
+    Unknown,
+}
+impl ::std::fmt::Display for ClientEmailTypeHintValue {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Business => f.write_str("business"),
+            Self::Personal => f.write_str("personal"),
+            Self::Unknown => f.write_str("unknown"),
+        }
+    }
+}
+impl ::std::str::FromStr for ClientEmailTypeHintValue {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "business" => Ok(Self::Business),
+            "personal" => Ok(Self::Personal),
+            "unknown" => Ok(Self::Unknown),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for ClientEmailTypeHintValue {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for ClientEmailTypeHintValue {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ClientEmailTypeHintValue {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[doc = "`ClientEmailTypeHintWrite`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"email_type\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"email_type\": {"]
+#[doc = "      \"$ref\": \"#/$defs/ClientEmailTypeHintValue\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct ClientEmailTypeHintWrite {
+    pub email_type: ClientEmailTypeHintValue,
+}
 #[doc = "`CohortMonth`"]
 #[doc = r""]
 #[doc = r" <details><summary>JSON schema</summary>"]
@@ -165992,6 +166406,168 @@ impl ::std::convert::TryFrom<::std::string::String> for DriftReportTenantId {
     }
 }
 impl<'de> ::serde::Deserialize<'de> for DriftReportTenantId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`EmailServiceNotice`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"oneOf\": ["]
+#[doc = "    {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"required\": ["]
+#[doc = "        \"kind\""]
+#[doc = "      ],"]
+#[doc = "      \"properties\": {"]
+#[doc = "        \"kind\": {"]
+#[doc = "          \"type\": \"string\","]
+#[doc = "          \"const\": \"usage_running_out\""]
+#[doc = "        }"]
+#[doc = "      },"]
+#[doc = "      \"additionalProperties\": false"]
+#[doc = "    },"]
+#[doc = "    {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"required\": ["]
+#[doc = "        \"kind\""]
+#[doc = "      ],"]
+#[doc = "      \"properties\": {"]
+#[doc = "        \"kind\": {"]
+#[doc = "          \"type\": \"string\","]
+#[doc = "          \"const\": \"trial_ending\""]
+#[doc = "        }"]
+#[doc = "      },"]
+#[doc = "      \"additionalProperties\": false"]
+#[doc = "    },"]
+#[doc = "    {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"required\": ["]
+#[doc = "        \"kind\""]
+#[doc = "      ],"]
+#[doc = "      \"properties\": {"]
+#[doc = "        \"kind\": {"]
+#[doc = "          \"type\": \"string\","]
+#[doc = "          \"const\": \"payment_failed\""]
+#[doc = "        }"]
+#[doc = "      },"]
+#[doc = "      \"additionalProperties\": false"]
+#[doc = "    },"]
+#[doc = "    {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"required\": ["]
+#[doc = "        \"kind\","]
+#[doc = "        \"retention_policy_id\""]
+#[doc = "      ],"]
+#[doc = "      \"properties\": {"]
+#[doc = "        \"kind\": {"]
+#[doc = "          \"type\": \"string\","]
+#[doc = "          \"const\": \"account_retention\""]
+#[doc = "        },"]
+#[doc = "        \"retention_policy_id\": {"]
+#[doc = "          \"type\": \"string\","]
+#[doc = "          \"maxLength\": 255,"]
+#[doc = "          \"minLength\": 1,"]
+#[doc = "          \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "        }"]
+#[doc = "      },"]
+#[doc = "      \"additionalProperties\": false"]
+#[doc = "    }"]
+#[doc = "  ],"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(tag = "kind", content = "retention_policy_id")]
+pub enum EmailServiceNotice {
+    #[serde(rename = "usage_running_out")]
+    UsageRunningOut,
+    #[serde(rename = "trial_ending")]
+    TrialEnding,
+    #[serde(rename = "payment_failed")]
+    PaymentFailed,
+    #[serde(rename = "account_retention")]
+    AccountRetention(EmailServiceNoticeRetentionPolicyId),
+}
+impl ::std::convert::From<EmailServiceNoticeRetentionPolicyId> for EmailServiceNotice {
+    fn from(value: EmailServiceNoticeRetentionPolicyId) -> Self {
+        Self::AccountRetention(value)
+    }
+}
+#[doc = "`EmailServiceNoticeRetentionPolicyId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"maxLength\": 255,"]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct EmailServiceNoticeRetentionPolicyId(::std::string::String);
+impl ::std::ops::Deref for EmailServiceNoticeRetentionPolicyId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<EmailServiceNoticeRetentionPolicyId> for ::std::string::String {
+    fn from(value: EmailServiceNoticeRetentionPolicyId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for EmailServiceNoticeRetentionPolicyId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 255usize {
+            return Err("longer than 255 characters".into());
+        }
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for EmailServiceNoticeRetentionPolicyId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for EmailServiceNoticeRetentionPolicyId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for EmailServiceNoticeRetentionPolicyId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for EmailServiceNoticeRetentionPolicyId {
     fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
     where
         D: ::serde::Deserializer<'de>,
@@ -201574,7 +202150,15 @@ impl<'de> ::serde::Deserialize<'de> for McpConfigTenantId {
 #[doc = "    \"settings:publish\","]
 #[doc = "    \"settings:approve\","]
 #[doc = "    \"settings:invite\","]
-#[doc = "    \"settings:manage_roles\""]
+#[doc = "    \"settings:manage_roles\","]
+#[doc = "    \"contacts:read\","]
+#[doc = "    \"contacts:create\","]
+#[doc = "    \"contacts:update\","]
+#[doc = "    \"contacts:delete\","]
+#[doc = "    \"contacts:publish\","]
+#[doc = "    \"contacts:approve\","]
+#[doc = "    \"contacts:invite\","]
+#[doc = "    \"contacts:manage_roles\""]
 #[doc = "  ],"]
 #[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
 #[doc = "  \"x-revturbine-schema-persistence\": \"persisted\""]
@@ -201818,6 +202402,22 @@ pub enum McpTokenScope {
     SettingsInvite,
     #[serde(rename = "settings:manage_roles")]
     SettingsManageRoles,
+    #[serde(rename = "contacts:read")]
+    ContactsRead,
+    #[serde(rename = "contacts:create")]
+    ContactsCreate,
+    #[serde(rename = "contacts:update")]
+    ContactsUpdate,
+    #[serde(rename = "contacts:delete")]
+    ContactsDelete,
+    #[serde(rename = "contacts:publish")]
+    ContactsPublish,
+    #[serde(rename = "contacts:approve")]
+    ContactsApprove,
+    #[serde(rename = "contacts:invite")]
+    ContactsInvite,
+    #[serde(rename = "contacts:manage_roles")]
+    ContactsManageRoles,
 }
 impl ::std::fmt::Display for McpTokenScope {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -201934,6 +202534,14 @@ impl ::std::fmt::Display for McpTokenScope {
             Self::SettingsApprove => f.write_str("settings:approve"),
             Self::SettingsInvite => f.write_str("settings:invite"),
             Self::SettingsManageRoles => f.write_str("settings:manage_roles"),
+            Self::ContactsRead => f.write_str("contacts:read"),
+            Self::ContactsCreate => f.write_str("contacts:create"),
+            Self::ContactsUpdate => f.write_str("contacts:update"),
+            Self::ContactsDelete => f.write_str("contacts:delete"),
+            Self::ContactsPublish => f.write_str("contacts:publish"),
+            Self::ContactsApprove => f.write_str("contacts:approve"),
+            Self::ContactsInvite => f.write_str("contacts:invite"),
+            Self::ContactsManageRoles => f.write_str("contacts:manage_roles"),
         }
     }
 }
@@ -202053,6 +202661,14 @@ impl ::std::str::FromStr for McpTokenScope {
             "settings:approve" => Ok(Self::SettingsApprove),
             "settings:invite" => Ok(Self::SettingsInvite),
             "settings:manage_roles" => Ok(Self::SettingsManageRoles),
+            "contacts:read" => Ok(Self::ContactsRead),
+            "contacts:create" => Ok(Self::ContactsCreate),
+            "contacts:update" => Ok(Self::ContactsUpdate),
+            "contacts:delete" => Ok(Self::ContactsDelete),
+            "contacts:publish" => Ok(Self::ContactsPublish),
+            "contacts:approve" => Ok(Self::ContactsApprove),
+            "contacts:invite" => Ok(Self::ContactsInvite),
+            "contacts:manage_roles" => Ok(Self::ContactsManageRoles),
             _ => Err("invalid value".into()),
         }
     }
@@ -221775,7 +222391,9 @@ impl ::std::convert::TryFrom<::std::string::String> for PermissionAction {
 #[doc = "    \"mcp\","]
 #[doc = "    \"api_tokens\","]
 #[doc = "    \"ingest_keys\","]
-#[doc = "    \"settings\""]
+#[doc = "    \"settings\","]
+#[doc = "    \"contacts\","]
+#[doc = "    \"integrations\""]
 #[doc = "  ],"]
 #[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
 #[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
@@ -221823,6 +222441,10 @@ pub enum PermissionResource {
     IngestKeys,
     #[serde(rename = "settings")]
     Settings,
+    #[serde(rename = "contacts")]
+    Contacts,
+    #[serde(rename = "integrations")]
+    Integrations,
 }
 impl ::std::fmt::Display for PermissionResource {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -221841,6 +222463,8 @@ impl ::std::fmt::Display for PermissionResource {
             Self::ApiTokens => f.write_str("api_tokens"),
             Self::IngestKeys => f.write_str("ingest_keys"),
             Self::Settings => f.write_str("settings"),
+            Self::Contacts => f.write_str("contacts"),
+            Self::Integrations => f.write_str("integrations"),
         }
     }
 }
@@ -221862,6 +222486,8 @@ impl ::std::str::FromStr for PermissionResource {
             "api_tokens" => Ok(Self::ApiTokens),
             "ingest_keys" => Ok(Self::IngestKeys),
             "settings" => Ok(Self::Settings),
+            "contacts" => Ok(Self::Contacts),
+            "integrations" => Ok(Self::Integrations),
             _ => Err("invalid value".into()),
         }
     }
@@ -223710,6 +224336,62 @@ impl<'de> ::serde::Deserialize<'de> for PlacementDescription {
             .map_err(|e: self::error::ConversionError| {
                 <D::Error as ::serde::de::Error>::custom(e.to_string())
             })
+    }
+}
+#[doc = "`PlacementEmailDelivery`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"oneOf\": ["]
+#[doc = "    {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"required\": ["]
+#[doc = "        \"message_type\""]
+#[doc = "      ],"]
+#[doc = "      \"properties\": {"]
+#[doc = "        \"message_type\": {"]
+#[doc = "          \"type\": \"string\","]
+#[doc = "          \"const\": \"marketing\""]
+#[doc = "        }"]
+#[doc = "      },"]
+#[doc = "      \"additionalProperties\": false"]
+#[doc = "    },"]
+#[doc = "    {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"required\": ["]
+#[doc = "        \"message_type\","]
+#[doc = "        \"notice\""]
+#[doc = "      ],"]
+#[doc = "      \"properties\": {"]
+#[doc = "        \"message_type\": {"]
+#[doc = "          \"type\": \"string\","]
+#[doc = "          \"const\": \"transactional\""]
+#[doc = "        },"]
+#[doc = "        \"notice\": {"]
+#[doc = "          \"$ref\": \"#/$defs/EmailServiceNotice\""]
+#[doc = "        }"]
+#[doc = "      },"]
+#[doc = "      \"additionalProperties\": false"]
+#[doc = "    }"]
+#[doc = "  ],"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(tag = "message_type", content = "notice")]
+pub enum PlacementEmailDelivery {
+    #[serde(rename = "marketing")]
+    Marketing,
+    #[serde(rename = "transactional")]
+    Transactional(EmailServiceNotice),
+}
+impl ::std::convert::From<EmailServiceNotice> for PlacementEmailDelivery {
+    fn from(value: EmailServiceNotice) -> Self {
+        Self::Transactional(value)
     }
 }
 #[doc = "`PlacementEnvironmentId`"]
@@ -230137,6 +230819,163 @@ pub struct PlaybookBodySignalCatalog {}
 impl ::std::default::Default for PlaybookBodySignalCatalog {
     fn default() -> Self {
         Self {}
+    }
+}
+#[doc = "`PlaybookEmailChannelSlot`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"kind\","]
+#[doc = "    \"schedule\","]
+#[doc = "    \"template_ids\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"kind\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"const\": \"email\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"schedule\": {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"required\": ["]
+#[doc = "        \"interval_minutes\""]
+#[doc = "      ],"]
+#[doc = "      \"properties\": {"]
+#[doc = "        \"interval_minutes\": {"]
+#[doc = "          \"type\": \"integer\","]
+#[doc = "          \"maximum\": 9007199254740991.0,"]
+#[doc = "          \"minimum\": 1.0,"]
+#[doc = "          \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "        }"]
+#[doc = "      },"]
+#[doc = "      \"additionalProperties\": false,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"template_ids\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"type\": \"string\","]
+#[doc = "        \"minLength\": 1"]
+#[doc = "      },"]
+#[doc = "      \"minItems\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-context\": \"playbook\","]
+#[doc = "  \"x-revturbine-in-config\": true,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\","]
+#[doc = "  \"x-revturbine-sdk-input\": false,"]
+#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct PlaybookEmailChannelSlot {
+    pub kind: ::std::string::String,
+    pub schedule: PlaybookEmailChannelSlotSchedule,
+    pub template_ids: ::std::vec::Vec<PlaybookEmailChannelSlotTemplateIdsItem>,
+}
+#[doc = "`PlaybookEmailChannelSlotSchedule`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"interval_minutes\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"interval_minutes\": {"]
+#[doc = "      \"type\": \"integer\","]
+#[doc = "      \"maximum\": 9007199254740991.0,"]
+#[doc = "      \"minimum\": 1.0,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct PlaybookEmailChannelSlotSchedule {
+    pub interval_minutes: ::std::num::NonZeroU64,
+}
+#[doc = "`PlaybookEmailChannelSlotTemplateIdsItem`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct PlaybookEmailChannelSlotTemplateIdsItem(::std::string::String);
+impl ::std::ops::Deref for PlaybookEmailChannelSlotTemplateIdsItem {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<PlaybookEmailChannelSlotTemplateIdsItem> for ::std::string::String {
+    fn from(value: PlaybookEmailChannelSlotTemplateIdsItem) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for PlaybookEmailChannelSlotTemplateIdsItem {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for PlaybookEmailChannelSlotTemplateIdsItem {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for PlaybookEmailChannelSlotTemplateIdsItem {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for PlaybookEmailChannelSlotTemplateIdsItem {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for PlaybookEmailChannelSlotTemplateIdsItem {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
     }
 }
 #[doc = "`PlaybookEnvironmentConfig`"]
@@ -275051,6 +275890,10 @@ impl ::std::convert::TryFrom<::std::string::String> for RuleVisibility {
 #[doc = "      \"type\": \"string\","]
 #[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
 #[doc = "    },"]
+#[doc = "    \"email_delivery\": {"]
+#[doc = "      \"$ref\": \"#/$defs/PlacementEmailDelivery\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
 #[doc = "    \"payload_id\": {"]
 #[doc = "      \"type\": \"string\","]
 #[doc = "      \"minLength\": 1,"]
@@ -275122,6 +275965,8 @@ pub struct RuntimeConfigStandalonePlacementPayload {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub content_link: ::std::option::Option<RuntimeConfigStandalonePlacementPayloadContentLink>,
     pub created_at: ::std::string::String,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub email_delivery: ::std::option::Option<PlacementEmailDelivery>,
     pub payload_id: RuntimeConfigStandalonePlacementPayloadPayloadId,
     pub placement_id: RuntimeConfigStandalonePlacementPayloadPlacementId,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
@@ -276546,6 +277391,21 @@ impl ::std::convert::TryFrom<::std::string::String> for RuntimePeriodCapPeriod {
 #[doc = "      \"type\": \"string\","]
 #[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
 #[doc = "    },"]
+#[doc = "    \"origin_decision_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"origin_output_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"origin_placement_id\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
 #[doc = "    \"output_id\": {"]
 #[doc = "      \"type\": \"string\","]
 #[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
@@ -276626,6 +277486,12 @@ pub struct RuntimePlacementDecisionOutput {
     pub message_block_handle: ::std::option::Option<::std::string::String>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub message_block_id: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub origin_decision_id: ::std::option::Option<RuntimePlacementDecisionOutputOriginDecisionId>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub origin_output_id: ::std::option::Option<RuntimePlacementDecisionOutputOriginOutputId>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub origin_placement_id: ::std::option::Option<RuntimePlacementDecisionOutputOriginPlacementId>,
     pub output_id: ::std::string::String,
     pub present_upsell: bool,
     #[serde(default, skip_serializing_if = "::serde_json::Map::is_empty")]
@@ -276785,6 +277651,229 @@ impl ::std::convert::TryFrom<::std::string::String>
         value: ::std::string::String,
     ) -> ::std::result::Result<Self, self::error::ConversionError> {
         value.parse()
+    }
+}
+#[doc = "`RuntimePlacementDecisionOutputOriginDecisionId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RuntimePlacementDecisionOutputOriginDecisionId(::std::string::String);
+impl ::std::ops::Deref for RuntimePlacementDecisionOutputOriginDecisionId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RuntimePlacementDecisionOutputOriginDecisionId>
+    for ::std::string::String
+{
+    fn from(value: RuntimePlacementDecisionOutputOriginDecisionId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for RuntimePlacementDecisionOutputOriginDecisionId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePlacementDecisionOutputOriginDecisionId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+    for RuntimePlacementDecisionOutputOriginDecisionId
+{
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+    for RuntimePlacementDecisionOutputOriginDecisionId
+{
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RuntimePlacementDecisionOutputOriginDecisionId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`RuntimePlacementDecisionOutputOriginOutputId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RuntimePlacementDecisionOutputOriginOutputId(::std::string::String);
+impl ::std::ops::Deref for RuntimePlacementDecisionOutputOriginOutputId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RuntimePlacementDecisionOutputOriginOutputId> for ::std::string::String {
+    fn from(value: RuntimePlacementDecisionOutputOriginOutputId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for RuntimePlacementDecisionOutputOriginOutputId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePlacementDecisionOutputOriginOutputId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+    for RuntimePlacementDecisionOutputOriginOutputId
+{
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+    for RuntimePlacementDecisionOutputOriginOutputId
+{
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RuntimePlacementDecisionOutputOriginOutputId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`RuntimePlacementDecisionOutputOriginPlacementId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RuntimePlacementDecisionOutputOriginPlacementId(::std::string::String);
+impl ::std::ops::Deref for RuntimePlacementDecisionOutputOriginPlacementId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RuntimePlacementDecisionOutputOriginPlacementId>
+    for ::std::string::String
+{
+    fn from(value: RuntimePlacementDecisionOutputOriginPlacementId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for RuntimePlacementDecisionOutputOriginPlacementId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePlacementDecisionOutputOriginPlacementId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+    for RuntimePlacementDecisionOutputOriginPlacementId
+{
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+    for RuntimePlacementDecisionOutputOriginPlacementId
+{
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RuntimePlacementDecisionOutputOriginPlacementId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
     }
 }
 #[doc = "`RuntimePlacementDecisionOutputSurface`"]
@@ -277450,6 +278539,10 @@ impl ::std::convert::TryFrom<::std::string::String> for RuntimePlacementItemQual
 #[doc = "    \"surface_type\""]
 #[doc = "  ],"]
 #[doc = "  \"properties\": {"]
+#[doc = "    \"channel\": {"]
+#[doc = "      \"$ref\": \"#/$defs/PlaybookEmailChannelSlot\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
 #[doc = "    \"description\": {"]
 #[doc = "      \"type\": \"string\","]
 #[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
@@ -277467,6 +278560,15 @@ impl ::std::convert::TryFrom<::std::string::String> for RuntimePlacementItemQual
 #[doc = "    \"placement_handle\": {"]
 #[doc = "      \"type\": \"string\","]
 #[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"slot_kind\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"enum\": ["]
+#[doc = "        \"inline\","]
+#[doc = "        \"overlay\","]
+#[doc = "        \"gate\""]
+#[doc = "      ],"]
 #[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
 #[doc = "    },"]
 #[doc = "    \"surface_type\": {"]
@@ -277487,11 +278589,15 @@ impl ::std::convert::TryFrom<::std::string::String> for RuntimePlacementItemQual
 #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct RuntimePlacementSlot {
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub channel: ::std::option::Option<PlaybookEmailChannelSlot>,
     pub description: ::std::string::String,
     pub id: RuntimePlacementSlotId,
     pub label: RuntimePlacementSlotLabel,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub placement_handle: ::std::option::Option<RuntimePlacementSlotPlacementHandle>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub slot_kind: ::std::option::Option<RuntimePlacementSlotSlotKind>,
     pub surface_type: ::std::string::String,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub template: ::std::option::Option<::std::string::String>,
@@ -277701,6 +278807,84 @@ impl<'de> ::serde::Deserialize<'de> for RuntimePlacementSlotPlacementHandle {
             .map_err(|e: self::error::ConversionError| {
                 <D::Error as ::serde::de::Error>::custom(e.to_string())
             })
+    }
+}
+#[doc = "`RuntimePlacementSlotSlotKind`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"enum\": ["]
+#[doc = "    \"inline\","]
+#[doc = "    \"overlay\","]
+#[doc = "    \"gate\""]
+#[doc = "  ],"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(
+    :: serde :: Deserialize,
+    :: serde :: Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum RuntimePlacementSlotSlotKind {
+    #[serde(rename = "inline")]
+    Inline,
+    #[serde(rename = "overlay")]
+    Overlay,
+    #[serde(rename = "gate")]
+    Gate,
+}
+impl ::std::fmt::Display for RuntimePlacementSlotSlotKind {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Inline => f.write_str("inline"),
+            Self::Overlay => f.write_str("overlay"),
+            Self::Gate => f.write_str("gate"),
+        }
+    }
+}
+impl ::std::str::FromStr for RuntimePlacementSlotSlotKind {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "inline" => Ok(Self::Inline),
+            "overlay" => Ok(Self::Overlay),
+            "gate" => Ok(Self::Gate),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePlacementSlotSlotKind {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for RuntimePlacementSlotSlotKind {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RuntimePlacementSlotSlotKind {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
     }
 }
 #[doc = "`RuntimePlaybook`"]
@@ -279255,6 +280439,10 @@ pub struct RuntimePromotionSnapshot {
 #[doc = "      \"type\": \"string\","]
 #[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
 #[doc = "    },"]
+#[doc = "    \"email_delivery\": {"]
+#[doc = "      \"$ref\": \"#/$defs/PlacementEmailDelivery\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
 #[doc = "    \"id\": {"]
 #[doc = "      \"type\": \"string\","]
 #[doc = "      \"minLength\": 1,"]
@@ -279319,6 +280507,8 @@ pub struct RuntimeStudioPayload {
     pub caps: ::std::option::Option<RuntimeStudioPayloadCaps>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub created_at: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub email_delivery: ::std::option::Option<PlacementEmailDelivery>,
     pub id: RuntimeStudioPayloadId,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub recommendation_plan_override: ::std::option::Option<::std::string::String>,

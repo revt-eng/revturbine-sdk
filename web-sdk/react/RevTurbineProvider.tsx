@@ -65,7 +65,6 @@ type ProviderIdentifyInput = IdentifyContextInput &
   Partial<
     Pick<
       UserContextInput,
-      | 'email_type'
       | 'trial'
       | 'payment_failed'
       | 'payment_at_risk'
@@ -80,7 +79,6 @@ type ProviderIdentifyInput = IdentifyContextInput &
 
 function identifyContextOf(context: ProviderIdentifyInput): IdentifyContextInput {
   const {
-    email_type: _emailType,
     trial: _trial,
     payment_failed: _paymentFailed,
     payment_at_risk: _paymentAtRisk,

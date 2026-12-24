@@ -68,6 +68,7 @@ export function BannerSlot({
   onDismiss,
   onRemindLater,
   visible,
+  exposureRef,
   className,
   style,
 }: BannerSlotProps) {
@@ -158,6 +159,7 @@ export function BannerSlot({
       className={className}
       style={{ ...themedStyles.banner, ...style }}
       role="banner"
+      ref={exposureRef}
       data-rt-placement="banner"
     >
       <div style={bannerContentStyle}>

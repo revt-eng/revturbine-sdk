@@ -103,7 +103,7 @@ pub fn suppression_for_state_for_category(
         return SuppressionResult::allowed();
     };
     if state.last_interaction_type.as_deref() == Some("cta_completed")
-        || (category_bucket(category) <= 1
+        || (category_bucket(category) == 0
             && state.last_interaction_type.as_deref() != Some("suppress"))
     {
         return SuppressionResult::allowed();

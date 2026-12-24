@@ -138,7 +138,7 @@ export function PlacementDecisionInspector({
         setPlacementId(id);
       }
 
-      const nextExplanation = await sdk.explainPlacementDecision({
+      const nextExplanation = await sdk.inspectPlacementDecision({
         placementId: id,
         userId: resolvedUserId,
         contextMode,

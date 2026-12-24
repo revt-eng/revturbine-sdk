@@ -30,6 +30,7 @@ export function InlineEmbedSlot({
   onCtaClickIndex,
   onCtaClick,
   visible,
+  exposureRef,
   className,
   style,
 }: InlineEmbedSlotProps) {
@@ -82,6 +83,7 @@ export function InlineEmbedSlot({
     <div
       className={className}
       style={{ ...themedStyles.container, ...style }}
+      ref={exposureRef}
       data-rt-placement="inline-embed"
     >
       {content.image_url && (

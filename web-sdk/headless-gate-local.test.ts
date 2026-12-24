@@ -73,16 +73,16 @@ function playbook(): RevTurbineConfig {
   } as unknown as RevTurbineConfig;
 }
 
-function makeSdk(): RevTurbineCustomerSdk {
+function makeSdk(config = playbook()): RevTurbineCustomerSdk {
   const sdk = new RevTurbineCustomerSdk({
     tenantId: 't_1',
     publicKey: 'pub_test',
     runtimeMode: 'local_only',
     anonymousTelemetry: false,
     contextPolicy: { inferUser: false, inferPage: false, routerAutoTrack: false },
-    localRuntime: { playbook: playbook() },
+    localRuntime: { playbook: config },
+    user: { id: 'user_1', plan_handle: 'free' },
   });
-  sdk.identify('user_1', { plan_handle: 'free' });
   return sdk;
 }
 
@@ -132,4 +132,22 @@ describe('BL-0426 (3): getPlacementBySlotId takes surfaceTemplateIds', () => {
     const decision = await session.getPlacementBySlotId('home_toast', { surfaceTemplateIds: ['toast_message'] });
     expect(decision?.visible ?? false).toBe(false);
   });
+});
+
+it('does not serve a named placement at an explicitly requested unlisted slot without templates', async () => {
+  const config = structuredClone(playbook());
+  const banner = config.placements?.[1];
+  if (!banner) throw new Error('Expected a banner placement in the fixture');
+  banner.payloads[0].surface_slot_ids = ['listed_banner'];
+  const sdk = makeSdk(config);
+  const session = new SdkSession(sdk, DEFAULT_THEME);
+  try {
+    const history = await sdk.impressionHistory.queryHistory();
+    const decision = await session.getPlacementBySlotId('banner', { userId: 'user_1' });
+    expect(decision?.visible).toBe(false);
+    expect(decision?.reasonCodes).toContain('slot_not_listed');
+    expect(await sdk.impressionHistory.queryHistory()).toEqual(history);
+  } finally {
+    sdk.dispose();
+  }
 });

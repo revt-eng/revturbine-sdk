@@ -47,6 +47,7 @@ export function ToastSlot({
   onExpire,
   onRemindLater,
   visible,
+  exposureRef,
   className,
   style,
 }: ToastSlotProps) {
@@ -146,6 +147,7 @@ export function ToastSlot({
       style={{ ...themedStyles.container, ...posStyle, ...style }}
       role="status"
       aria-live="polite"
+      ref={exposureRef}
       data-rt-placement="toast"
     >
       <div style={messageStyle}>

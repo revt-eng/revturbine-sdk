@@ -43,6 +43,7 @@ from revturbine.core.entitlements.entitlement_check import (
     with_rule_handle,
 )
 from revturbine.core.entitlements.rules import RuleEvaluationContext, find_matching_entitlement_rule
+from revturbine.core.helpers import category_bucket
 from revturbine.core.providers.registry import DomainProviderRegistry
 from revturbine.core.providers.types import ResolvedProviderContext
 from revturbine.core.state.cap_enforcer import CapEnforcer
@@ -132,11 +133,20 @@ class DecisionEngine:
         if self._placement_resolver is not None:
             decision = self._placement_resolver(input_data, placement, context)
             if decision["visible"] and self._interaction_tracker is not None:
+                output = decision.get("output", {})
+                category = output.get("category")
+                rule_id = output.get("rule_id") if category_bucket(category or "") == 1 else None
                 suppression = self._interaction_tracker.check_suppression(
-                    input_data["placement_id"],
-                    input_data["user_id"],
-                    category=decision.get("output", {}).get("category"),
+                    rule_id or input_data["placement_id"], input_data["user_id"], category=category
                 )
+                if (
+                    not suppression["suppressed"]
+                    and rule_id
+                    and rule_id != input_data["placement_id"]
+                ):
+                    suppression = self._interaction_tracker.check_suppression(
+                        input_data["placement_id"], input_data["user_id"], category=category
+                    )
                 if suppression["suppressed"]:
                     reason = suppression.get("reason")
                     decision = {

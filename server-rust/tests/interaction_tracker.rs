@@ -307,10 +307,13 @@ fn independent_explicit_and_reminder_windows_survive_reload() {
                 DEFAULT_REMIND_LATER_MS,
                 Box::new(move || c.load(Ordering::SeqCst)),
             );
+            let explicit_window_open = explicit_ms > 2_000;
+            let reminder_window_open = category != "gated" && remind_seconds * 1_000 > 2_000;
             assert_eq!(
                 t.check_suppression_for_category("pl_1", "user_1", None, category)
                     .suppressed,
-                explicit_ms > 2_000 || !matches!(category, "fixed" | "gated")
+                explicit_window_open || reminder_window_open,
+                "category={category}, explicit_ms={explicit_ms}, remind_seconds={remind_seconds}",
             );
         }
     }

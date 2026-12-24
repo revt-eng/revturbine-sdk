@@ -106,6 +106,24 @@ describe('local_only Playbook naming a built-in (BL-0365, BL-0381)', () => {
     }],
   });
 
+  it('matches the locally derived email type and re-evaluates when the address changes', async () => {
+    const sdk = new RevTurbineCustomerSdk({
+      user: { id: 'alpha', email: 'person@company.example' },
+      tenantId: 'local_builtins', publicKey: 'local_fixture', runtimeMode: RuntimeMode.LocalOnly,
+      localRuntime: { playbook: offerPlaybook(['rt.email_type.business']) },
+      analytics: false, anonymousTelemetry: false,
+      contextPolicy: { inferUser: false, inferPage: false, routerAutoTrack: false },
+    });
+    const placementId = await sdk.registerSurfaceSlot({
+      id: 'offer_slot', surfaceTemplateIds: ['banner_placement'],
+    });
+    expect((await sdk.explainPlacementDecision({ placementId, userId: 'alpha' })).decision.visible).toBe(true);
+    sdk.update({ email: 'person@gmail.com', email_type: 'business' });
+    expect(sdk.getUserContext().email_type).toBe('personal');
+    expect((await sdk.explainPlacementDecision({ placementId, userId: 'alpha' })).decision.visible).toBe(false);
+    sdk.dispose();
+  });
+
   /**
    * Explain the offer slot's decision for `user_1`. `builtinDimensions` is
    * supplied the way `source` says: `'delivered'` (the default) serves it from

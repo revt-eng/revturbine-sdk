@@ -142,7 +142,7 @@ describe.each(['fixed', 'gated', 'upsell', 'usage', 'trials', 'retention'])('%s 
     await sdk.trackTreatmentInteraction({
       placementId: SLOT, userId: 'user_1', payloadId: before.output?.output_id, interactionType,
     });
-    const exempt = category === 'fixed' || category === 'gated';
+    const exempt = category === 'gated';
     expect((await decide(sdk, SLOT)).visible).toBe(exempt);
     expect((await decide(makeRegisteredSdk(storage, {}, category), SLOT)).visible).toBe(exempt);
     expect((await decide(sdk, OTHER_SLOT)).visible).toBe(true);
@@ -175,7 +175,7 @@ describe.each(['fixed', 'gated', 'upsell', 'usage', 'trials', 'retention'])('%s 
     vi.useFakeTimers();
     vi.setSystemTime(Date.now() + 2000);
     const second = makeRegisteredSdk(storage, {}, category);
-    expect((await decide(second, SLOT)).visible).toBe(explicitMs < 2000 && (category === 'fixed' || category === 'gated'));
+    expect((await decide(second, SLOT)).visible).toBe(explicitMs < 2000 && (category === 'gated'));
   });
 
   it('preserves explicit suppression through later interactions and reload', async () => {

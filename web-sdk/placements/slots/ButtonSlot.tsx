@@ -25,6 +25,7 @@ export function ButtonSlot({
   content,
   onCtaClick,
   visible,
+  exposureRef,
   className,
   style,
 }: ButtonSlotProps) {
@@ -73,6 +74,7 @@ export function ButtonSlot({
       className={className}
       style={{ ...variantStyle, ...style }}
       onClick={onCtaClick}
+      ref={exposureRef}
       data-rt-placement="button"
     >
       {content.cta_label || 'Upgrade'}

@@ -85,6 +85,7 @@ export function ModalFrame<C extends ResolvedContent = ResolvedContent>({
   onSecondaryCtaClick,
   onDismiss,
   visible,
+  exposureRef,
   className,
   style,
   modalType: modalTypeProp,
@@ -287,6 +288,7 @@ export function ModalFrame<C extends ResolvedContent = ResolvedContent>({
         role="dialog"
         aria-modal="true"
         aria-label={typeof content.header === 'string' ? content.header : 'Placement'}
+        ref={exposureRef}
         data-rt-placement="modal"
       >
         <div ref={dialogRef} className={className} style={{ ...themedStyles.dialog, ...style }} tabIndex={-1}>
@@ -345,6 +347,7 @@ export function ModalFrame<C extends ResolvedContent = ResolvedContent>({
       role="dialog"
       aria-modal="true"
       aria-label={typeof content.header === 'string' ? content.header : 'Placement'}
+      ref={exposureRef}
       data-rt-placement="modal"
     >
       <div ref={dialogRef} className={className} style={{ ...themedStyles.dialog, ...style }} tabIndex={-1}>

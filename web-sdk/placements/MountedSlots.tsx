@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useEffect, useMemo, useState, type ReactNode } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { BUILT_IN_TEMPLATE_COMPONENT_TYPES } from '@revt-eng/schema';
 import type { RevTurbineComponentType, RevTurbineCustomerSdk } from '../customer-side';
 import { devWarn } from '../build-mode';
 import { useRevTurbine } from '../react/useRevTurbine';
 import { useSurfaceSlot } from './useSurfaceSlot';
-import { useGateModalVisible } from './gate-modal-presence';
+import { isOverlayProtected, registerOverlayProtection, subscribeToOverlayProtection } from './overlay-protection';
+import { useGateModalPriority } from './gate-modal-presence';
 
 const inlineTypes: readonly RevTurbineComponentType[] = ['inline', 'in_page', 'full_page', 'button', 'banner'];
 const overlayLanes = ['modal', 'toast', 'banner'] as const;
@@ -38,6 +39,7 @@ function useMountedSlot(id: string, name: string, kind: 'inline' | 'overlay', ty
     ],
     metadata: {
       surface_slot_category: kind,
+      ...(kind === 'overlay' && types.includes('modal') ? { accepts_chained_modal: true } : {}),
       ...(fixedOnly ? { fixedOnly: true } : {}),
       ...(planHandle ? { plan_handle: planHandle } : {}),
     },
@@ -54,16 +56,35 @@ export function InlineSlot({ id, accepts = inlineTypes, fixedOnly, planHandle, f
 }
 
 function OverlayLane({ lane, autoLoad }: { lane: typeof overlayLanes[number]; autoLoad: boolean }) {
+  const { sdk } = useRevTurbine();
+  const gatePriority = useGateModalPriority(lane === 'modal' ? sdk : null);
   const types = useMemo(() => [lane], [lane]);
   const slot = useMountedSlot('overlay', `overlay-${lane}`, 'overlay', types, undefined, undefined, autoLoad);
+  if (gatePriority === 'presented' || (gatePriority === 'pending' && !slot.rendered)) return null;
   return <>{slot.element}</>;
+}
+
+/** Block app-wide placement overlays while the wrapped React flow is mounted. @public */
+export function Protected({ children }: { children: ReactNode }) {
+  const { sdk } = useRevTurbine();
+  useLayoutEffect(() => {
+    if (sdk) return registerOverlayProtection(sdk);
+  }, [sdk]);
+  return <>{children}</>;
 }
 
 /** Mount the app-wide modal, toast and banner lanes once under the SDK provider. @public */
 export function OverlaySlot() {
   const { sdk } = useRevTurbine();
   const [owner, setOwner] = useState<RevTurbineCustomerSdk | null>(null);
-  const gateModal = useGateModalVisible(sdk);
+  const gateModal = useGateModalPriority(sdk) === 'presented';
+  const subscribe = useCallback((listener: () => void) =>
+    sdk ? subscribeToOverlayProtection(sdk, listener) : () => {}, [sdk]);
+  const protectedFlow = useSyncExternalStore(subscribe, () => !!sdk && isOverlayProtected(sdk), () => false);
+  const blockedByProtection = React.useRef<RevTurbineCustomerSdk | null>(null);
+  useLayoutEffect(() => {
+    if (protectedFlow) blockedByProtection.current = sdk;
+  }, [protectedFlow, sdk]);
   const blockedOnMount = React.useRef(false);
   useEffect(() => {
     if (gateModal) blockedOnMount.current = true;
@@ -78,7 +99,7 @@ export function OverlaySlot() {
     setOwner(sdk);
     return () => { overlayOwners.delete(sdk); };
   }, [sdk]);
-  if (!sdk || owner !== sdk) return null;
+  if (!sdk || owner !== sdk || protectedFlow) return null;
   return <>{overlayLanes.map(lane => lane === 'modal' && gateModal ? null :
-    <OverlayLane key={lane} lane={lane} autoLoad={lane !== 'modal' || !blockedOnMount.current} />)}</>;
+    <OverlayLane key={lane} lane={lane} autoLoad={blockedByProtection.current !== sdk && (lane !== 'modal' || !blockedOnMount.current)} />)}</>;
 }

@@ -191,11 +191,11 @@ describe('validateUiPathResolvers() over authored CTA paths', () => {
     }
   });
 
-  it('counts per-call resolvers and explicit registerCtaResolver() entries, and leaves dismiss and snooze to the SDK', async () => {
-    const sdk = makeSdk(['open_checkout', 'view_plans', 'dismiss', 'snooze']);
+  it('counts app resolvers and accepts built-in placement actions without a resolver', async () => {
+    const sdk = makeSdk(['open_checkout', 'view_plans', 'dismiss', 'snooze', 'open_rt_placement']);
     getDefaultCtaResolverRegistry().register('view_plans', noop);
 
-    const report = await sdk.validateUiPathResolvers({ resolvers: { open_checkout: noop } });
+    const report = await sdk.validateUiPathResolvers({ resolvers: { open_checkout: noop }, throwOnMissing: true });
     expect(report.valid).toBe(true);
     expect(report.totalCtaPaths).toBe(2);
     expect(report.resolvedCtaPaths).toBe(2);

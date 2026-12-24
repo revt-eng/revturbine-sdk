@@ -71,6 +71,25 @@ fn dismissal() -> TreatmentInteractionInput<'static> {
 
 // ── Placement pipeline ──────────────────────────────────────────────────────
 
+#[test]
+fn direct_slot_fallback_reason_matches_shared_fixture() {
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../tests/parity/slot-list-reasons/direct-fallback.json"
+    ))
+    .unwrap();
+    let playbook = fixture["playbook"].clone();
+    let providers = create_static_providers(&playbook, &StaticProviderOptions::default());
+    let mut runtime = LocalRuntime::new(playbook, providers, "tenant_1", "user_1");
+    for scenario in fixture["cases"].as_array().unwrap() {
+        let decision = runtime
+            .get_placement(&json!({ "slot_id": scenario["slot_id"] }))
+            .unwrap();
+        assert_eq!(decision["visible"], scenario["visible"]);
+        assert_eq!(decision["output"]["output_id"], scenario["output_id"]);
+        assert_eq!(decision["reason_codes"], scenario["reason_codes"]);
+    }
+}
+
 // Plan 254: conversion is analytics; current targeting determines eligibility.
 
 #[test]

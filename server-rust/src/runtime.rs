@@ -38,6 +38,7 @@ use crate::entitlements::{
     reverse_trial_grants, try_derive_effective_entitlement, with_rule_handle, AppEntitlementInputs,
     EffectiveEntitlementBase, EntitlementMergeOptions, RuleEvaluationContext,
 };
+use crate::placements::selection::category_bucket;
 use crate::placements::StaticPlacementResolver;
 use crate::state::{
     CapEnforcer, ImpressionHistory, InMemoryImpressionStore, InMemoryStorage, InteractionTracker,
@@ -274,12 +275,24 @@ impl LocalRuntime {
 
         if decision.get("visible").and_then(Value::as_bool) == Some(true) {
             let category = str_at(&decision, &["output", "category"]).unwrap_or("");
-            let suppression = self.interaction_tracker.check_suppression_for_category(
-                &input.placement_id,
-                &input.user_id,
-                None,
-                category,
-            );
+            let check_suppression = |placement_id: &str| {
+                self.interaction_tracker.check_suppression_for_category(
+                    placement_id,
+                    &input.user_id,
+                    None,
+                    category,
+                )
+            };
+            let rule_suppression = if category_bucket(category) == 1 {
+                str_at(&decision, &["output", "rule_id"])
+                    .filter(|id| !id.is_empty() && *id != input.placement_id)
+                    .map(check_suppression)
+            } else {
+                None
+            };
+            let suppression = rule_suppression
+                .filter(|result| result.suppressed)
+                .unwrap_or_else(|| check_suppression(&input.placement_id));
             if suppression.suppressed {
                 decision["visible"] = json!(false);
                 decision["reason_codes"] = suppression

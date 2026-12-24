@@ -68,6 +68,27 @@ function legacyGateRegistry() {
   return registry;
 }
 
+it('renders authored usage copy while leaving unsupported property names literal', async () => {
+  const header = [
+    '{{toString}} {{constructor}} {{ unknown }}',
+    '{{current_usage}}/{{current_limit}} {{remaining_usage}}',
+    '{{calls_usage_current}}/{{calls_usage_remaining}}',
+    '{{ calls_usage_current }}',
+  ].join(' ');
+  await mount(<PlacementRenderer
+    placement={{ ...placement, content: { ...placement.content, header } }}
+    personalization={{
+      usage_current: 85,
+      current_usage: 2,
+      usage_limit: 100,
+      calls_usage_current: 0,
+      calls_usage_limit: 100,
+    }}
+  />);
+
+  expect(container.textContent).toContain('{{toString}} {{constructor}} {{ unknown }} 85/100 15 0/100 0');
+});
+
 describe('five CTA rendering and dispatch (ST-1425 AC-7/8/8b)', () => {
   it.each(['primary', 'secondary'] as const)('forwards an exact selected unbound refusal before a %s resolver', async emphasis => {
     const resolver = vi.fn();

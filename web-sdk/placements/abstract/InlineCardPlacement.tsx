@@ -64,6 +64,7 @@ export function InlineCardPlacement<C extends ResolvedContent = ResolvedContent>
   content,
   onCtaClick,
   visible,
+  exposureRef,
   className,
   style,
   ctaLabel,
@@ -167,6 +168,7 @@ export function InlineCardPlacement<C extends ResolvedContent = ResolvedContent>
     <div
       className={className}
       style={{ ...themedStyles.container, ...style }}
+      ref={exposureRef}
       data-rt-placement="inline-embed"
     >
       {children ?? (

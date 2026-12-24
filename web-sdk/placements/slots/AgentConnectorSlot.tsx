@@ -26,6 +26,7 @@ export function AgentConnectorSlot({
   content,
   onCtaClick,
   visible,
+  exposureRef,
   className,
   style,
 }: AgentConnectorSlotProps) {
@@ -98,7 +99,7 @@ export function AgentConnectorSlot({
   if (!visible) return null;
 
   return (
-    <section className={className} style={{ ...themedStyles.card, ...style }} data-rt-placement="agent-connector">
+    <section ref={exposureRef} className={className} style={{ ...themedStyles.card, ...style }} data-rt-placement="agent-connector">
       <div style={themedStyles.row}>
         <h3 style={themedStyles.heading}>{content.header || 'Connect your assistant'}</h3>
         <span style={themedStyles.badge}>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { isDevelopmentBuild } from '../build-mode';
 import { useRevTurbine } from '../react/useRevTurbine';
 import type { PlacementOutput, RevTurbineComponentType, SdkMetadata } from '../customer-side';
@@ -21,6 +21,8 @@ import {
 // Guarantees the default registry is seeded with builtins even when this
 // module is loaded without the package barrel (direct module imports, tests).
 import './install-builtins';
+import type { GateModalRenderer } from './gate-modal-presence';
+import { ModalSlot } from './slots/ModalSlot';
 import {
   CtaResolverRegistry,
   getDefaultCtaResolverRegistry,
@@ -30,6 +32,8 @@ import {
 } from './cta-resolvers';
 
 export interface PlacementRendererProps {
+  /** Placement ID stamped on this mounted presentation. @internal */
+  presentationPlacementId?: string;
   /** The placement output from the decision engine. */
   placement: PlacementOutput;
   /** Personalization context for token resolution. */
@@ -83,6 +87,8 @@ export interface PlacementRendererProps {
   exposureRef?: (element: Element | null) => void;
   /** Whether the placement is visible. Default true. */
   visible?: boolean;
+  /** Reports the renderer selected for a Gate modal on commit. @internal */
+  onGateModalRenderer?: (renderer: GateModalRenderer) => void;
   /** Custom CSS class name. */
   className?: string;
   /** Custom inline styles. */
@@ -104,6 +110,7 @@ export interface PlacementRendererProps {
  */
 export function PlacementRenderer({
   placement,
+  presentationPlacementId,
   personalization = {},
   registry,
   acceptedComponentTypes,
@@ -119,6 +126,7 @@ export function PlacementRenderer({
   onImpression,
   exposureRef,
   visible = true,
+  onGateModalRenderer,
   className,
   style,
   fallback = null,
@@ -173,6 +181,7 @@ export function PlacementRenderer({
     const ownsResult = path.type !== 'dismiss' && isServerActionResolver(effectiveCtaResolvers.get(path.type));
     const context: CtaResolverContext = {
       placement, kind: cta.emphasis === 'primary' ? 'primary' : 'secondary',
+      ...(presentationPlacementId ? { presentationPlacementId } : {}),
       ...(ownsResult && onCtaActivate ? { recordInteraction: (metadata: SdkMetadata) => onCtaActivate(index, metadata) } : {}),
       index, label: cta.label, path: cta.path, role: cta.role, role_overridden: cta.role_overridden,
       config: { ...cta.config },
@@ -190,7 +199,7 @@ export function PlacementRenderer({
     }
     dispatch(path, context,
       cta.emphasis === 'primary' ? onCtaClick : (onSecondaryCtaClick ?? onCtaClick));
-  }, [placement, renderCtas, excludeDismissCtas, onSnooze, onRemindLater, handleSnooze,
+  }, [placement, presentationPlacementId, renderCtas, excludeDismissCtas, onSnooze, onRemindLater, handleSnooze,
     onCtaActivate, onDismiss, effectiveCtaResolvers, dispatch, onCtaClick, onSecondaryCtaClick]);
 
   useEffect(() => {
@@ -234,7 +243,12 @@ export function PlacementRenderer({
     }
   }, [visible, slotType, gateFiltersAllCtas, onImpression, placement.output_id]);
 
-  if (!slotType || gateFiltersAllCtas || (acceptedComponentTypes && !acceptedComponentTypes.includes(slotType.componentType))) {
+  const renderable = !!slotType && !gateFiltersAllCtas
+    && (!acceptedComponentTypes || acceptedComponentTypes.includes(slotType.componentType));
+  const gateRenderer = !renderable ? 'unavailable' : slotType.component === ModalSlot ? 'tracked' : 'custom';
+  useLayoutEffect(() => { onGateModalRenderer?.(gateRenderer); }, [gateRenderer, onGateModalRenderer]);
+
+  if (!renderable) {
     return <>{fallback}</>;
   }
 

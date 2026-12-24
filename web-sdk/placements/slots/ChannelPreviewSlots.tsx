@@ -140,6 +140,7 @@ export function EmailPreviewSlot({
   onCtaClick,
   onSecondaryCtaClick,
   visible,
+  exposureRef,
   className,
   style,
 }: PlacementSlotProps) {
@@ -149,6 +150,7 @@ export function EmailPreviewSlot({
   return (
     <div
       className={className}
+      ref={exposureRef}
       data-rt-placement="email"
       style={{
         borderRadius: '8px',
@@ -196,6 +198,7 @@ export function SmsPreviewSlot({
   onCtaClick,
   onSecondaryCtaClick,
   visible,
+  exposureRef,
   className,
   style,
 }: PlacementSlotProps) {
@@ -205,6 +208,7 @@ export function SmsPreviewSlot({
   return (
     <div
       className={className}
+      ref={exposureRef}
       data-rt-placement="sms"
       style={{
         borderRadius: '8px',
@@ -252,6 +256,7 @@ export function PushPreviewSlot({
   onCtaClick,
   onSecondaryCtaClick,
   visible,
+  exposureRef,
   className,
   style,
 }: PlacementSlotProps) {
@@ -261,6 +266,7 @@ export function PushPreviewSlot({
   return (
     <div
       className={className}
+      ref={exposureRef}
       data-rt-placement="push"
       style={{
         borderRadius: '8px',

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "count": 99,
+  "count": 102,
   "exports": [
     {
       "name": "AccessDeniedPlaceholder",
@@ -135,6 +135,12 @@
       "signature": "export function OverlaySlot()"
     },
     {
+      "name": "Protected",
+      "kind": "function",
+      "file": "web-sdk/placements/MountedSlots.tsx",
+      "signature": "export function Protected("
+    },
+    {
       "name": "remediationFor",
       "kind": "function",
       "file": "web-sdk/react/init-status.ts",
@@ -157,6 +163,12 @@
       "kind": "interface",
       "file": "web-sdk/customer-side.ts",
       "signature": "export interface RevTurbineAuthoredSlotRef { slotId: string; placementId: string; category?: string; }"
+    },
+    {
+      "name": "RevTurbineChainedPlacementDecision",
+      "kind": "interface",
+      "file": "web-sdk/customer-side.ts",
+      "signature": "export interface RevTurbineChainedPlacementDecision extends RevTurbinePlacementDecision, PlacementChainOrigin { output: PlacementOutput; }"
     },
     {
       "name": "RevTurbineCheckoutSelection",
@@ -211,6 +223,12 @@
       "kind": "method",
       "file": "web-sdk/customer-side.ts",
       "signature": "async dismiss(outputId: string): Promise<void>"
+    },
+    {
+      "name": "RevTurbineCustomerSdk.dispatchChainedPlacement",
+      "kind": "method",
+      "file": "web-sdk/customer-side.ts",
+      "signature": "async dispatchChainedPlacement( path: PlacementUiPath, context: CtaResolverContext, resolvers = getDefaultCtaResolverRegistry(), ): Promise<RevTurbineChainedPlacementDecision | undefined>"
     },
     {
       "name": "RevTurbineCustomerSdk.dispatchCtaClick",

@@ -11,7 +11,7 @@ import type {
   EntitlementResult,
 } from '../customer-side';
 import { useSurfaceSlot } from './useSurfaceSlot';
-import { useEntitlement } from '../react/useEntitlement';
+import { useGateEntitlement } from '../react/useEntitlement';
 import { registerGateModal } from './gate-modal-presence';
 import { useRevTurbine } from '../react/useRevTurbine';
 import { useUsageSnapshot } from '../react/useUsageSnapshot';
@@ -199,14 +199,14 @@ export function AccessGateSurfaceSlot({
     result: entitlementResult,
     isLoading: entitlementLoading,
     error: entitlementError,
-  } = useEntitlement({
+  } = useGateEntitlement({
     handle: entitlementHandle,
     context: primaryEntitlement?.context,
     // ST-1696 cost rule: the Gate's `cost` wins over a `context.cost` in `check`.
     cost,
     autoCheck: !!entitlementHandle,
     autoGate: true,
-  });
+  }, { id, name: name || id });
 
   // Evaluate usage-threshold checks.
   const usageChecks = checks.filter(
@@ -340,10 +340,12 @@ function GatePresentation({ show, denied, entitlementHandle, deniedFallback, lim
   const { sdk } = useRevTurbine();
   const slot = useSurfaceSlot({
     ...slotOptions,
+    autoLoad: show && slotOptions.autoLoad !== false,
+    gateModalCandidate: show ? 'ready' : 'resolving',
     onDismissed: () => close(slot.decision?.output?.surface.type === 'modal' ? 'modal' : 'inline'),
   });
-  const showsModal = show && slot.visible && slot.decision?.output?.surface.type === 'modal';
-  React.useEffect(() => {
+  const showsModal = show && slot.visible && slot.rendered && slot.decision?.output?.surface.type === 'modal';
+  React.useLayoutEffect(() => {
     if (sdk && showsModal) return registerGateModal(sdk);
   }, [sdk, showsModal]);
   if (!show) return null;

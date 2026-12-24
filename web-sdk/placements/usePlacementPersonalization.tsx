@@ -1,13 +1,23 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useRevTurbine } from '../react/useRevTurbine';
+import { readPlacementProviders } from './provider-access';
 import { derivePlacementPersonalizationTokens } from './token-derivation';
 import type { PersonalizationContext } from './types';
 
-function extractTargetingTraitTokens(
-  sdk: ReturnType<typeof useRevTurbine>['sdk'],
-): PersonalizationContext {
+type PlacementSdk = ReturnType<typeof useRevTurbine>['sdk'];
+
+interface ScopedTokens {
+  sdk: PlacementSdk;
+  sdkSubject: string;
+  userId?: string;
+  tokens: PersonalizationContext;
+}
+
+const EMPTY_TOKENS: PersonalizationContext = {};
+
+function extractTargetingTraitTokens(sdk: PlacementSdk): PersonalizationContext {
   if (!sdk || typeof sdk.getTargeting !== 'function') return {};
 
   try {
@@ -54,8 +64,8 @@ export interface UsePlacementPersonalizationOptions {
 /**
  * Derive placement personalization tokens from the SDK's registered providers.
  *
- * This hook resolves provider state through `sdk.providerRegistry.resolveAll()` so
- * token values honor provider strategies configured during SDK initialization.
+ * Provider state belongs to the current SDK subject. An explicit surface subject
+ * can use its own supplied values, but cannot read another subject's SDK state.
  */
 export function usePlacementPersonalization({
   userId,
@@ -63,46 +73,60 @@ export function usePlacementPersonalization({
   refreshKey,
 }: UsePlacementPersonalizationOptions): PersonalizationContext {
   const { sdk, isReady } = useRevTurbine();
-  const resolvedUserId = userId || (sdk ? sdk.getUserContext().user_id : undefined);
-  const [derivedTokens, setDerivedTokens] = useState<PersonalizationContext>({});
+  const subscribe = useCallback(
+    (listener: () => void) => sdk?.onUserContextChange?.(listener) ?? (() => {}),
+    [sdk],
+  );
+  const readSdkSubject = useCallback(() => {
+    const context = sdk?.getUserContext();
+    return JSON.stringify([context?.tenant_id, context?.user_id, context?.account_id]);
+  }, [sdk]);
+  const sdkSubject = useSyncExternalStore(subscribe, readSdkSubject, readSdkSubject);
+  const sdkUserId = sdk?.getUserContext().user_id;
+  const resolvedUserId = userId || sdkUserId;
+  const canReadSdk = Boolean(sdkUserId) && resolvedUserId === sdkUserId;
+  const [derived, setDerived] = useState<ScopedTokens>();
 
   useEffect(() => {
     let cancelled = false;
+    const isCurrent = () => !cancelled && readSdkSubject() === sdkSubject;
+
+    function publish(tokens: PersonalizationContext) {
+      if (!isCurrent()) return;
+      setDerived((previous) =>
+        previous && previous.sdk === sdk && previous.sdkSubject === sdkSubject
+          && previous.userId === resolvedUserId && areTokenMapsEqual(previous.tokens, tokens)
+          ? previous
+          : { sdk, sdkSubject, userId: resolvedUserId, tokens },
+      );
+    }
+
+    function publishFallback() {
+      if (!isCurrent()) return;
+      publish({
+        ...(canReadSdk ? extractTargetingTraitTokens(sdk) : {}),
+        ...(personalization ?? {}),
+      });
+    }
 
     async function resolveTokens() {
-      if (!sdk || !isReady) {
-        if (!cancelled) {
-          const fallback = {
-            ...extractTargetingTraitTokens(sdk),
-            ...(personalization ?? {}),
-          };
-          setDerivedTokens((previous) => (areTokenMapsEqual(previous, fallback) ? previous : fallback));
-        }
+      if (!sdk || !isReady || !canReadSdk) {
+        publishFallback();
         return;
       }
 
       try {
-        const providers = await sdk.providerRegistry.resolveAll();
-        if (cancelled) return;
+        const providers = await readPlacementProviders(sdk);
+        if (!isCurrent()) return;
 
         const next = derivePlacementPersonalizationTokens({
           userId: resolvedUserId,
           providers,
           base: personalization,
         });
-        const merged = {
-          ...extractTargetingTraitTokens(sdk),
-          ...next,
-        };
-        setDerivedTokens((previous) => (areTokenMapsEqual(previous, merged) ? previous : merged));
+        publish({ ...extractTargetingTraitTokens(sdk), ...next });
       } catch {
-        if (!cancelled) {
-          const fallback = {
-            ...extractTargetingTraitTokens(sdk),
-            ...(personalization ?? {}),
-          };
-          setDerivedTokens((previous) => (areTokenMapsEqual(previous, fallback) ? previous : fallback));
-        }
+        publishFallback();
       }
     }
 
@@ -111,7 +135,11 @@ export function usePlacementPersonalization({
     return () => {
       cancelled = true;
     };
-  }, [sdk, isReady, resolvedUserId, personalization, refreshKey]);
+  }, [sdk, isReady, sdkSubject, readSdkSubject, canReadSdk, resolvedUserId, personalization, refreshKey]);
 
-  return useMemo(() => derivedTokens, [derivedTokens]);
+  // Effects can only clear state after the render. Check its scope here so
+  // even the first commit for a new subject excludes the old values.
+  return derived && derived.sdk === sdk && derived.sdkSubject === sdkSubject && derived.userId === resolvedUserId
+    ? derived.tokens
+    : EMPTY_TOKENS;
 }

@@ -914,6 +914,16 @@ def create_static_placement_resolver(
 
         stids = meta.get("surface_template_ids")
         allowed_template_ids = stids if isinstance(stids, list) else None
+        slot_id = meta.get("surface_slot_id")
+
+        def _slot_refusal(candidate: _CandidateOutput) -> str | None:
+            if not slot_id:
+                return None
+            if candidate["target_slot_ids"]:
+                return None if slot_id in candidate["target_slot_ids"] else "slot_not_listed"
+            if candidate["trigger_slot_id"] and candidate["trigger_slot_id"] != slot_id:
+                return "no_eligible_candidate"
+            return None
 
         # D-60 (Kent, 2026-10-06): an Access Gate placement appears only in
         # an Access Gate slot, and only while its entitlement is denied or
@@ -1057,17 +1067,14 @@ def create_static_placement_resolver(
                         content=_decision_content(message, "", ""),
                     )
 
-            slot_id = meta.get("surface_slot_id")
-            if slot_id:
-                filtered = [
-                    c
-                    for c in filtered
-                    if (
-                        c["trigger_slot_id"] == slot_id
-                        if c["entry_category"] == "fixed" and c["trigger_slot_id"]
-                        else not c["target_slot_ids"] or slot_id in c["target_slot_ids"]
-                    )
-                ]
+            slot_eligible = []
+            for candidate in filtered:
+                refusal = _slot_refusal(candidate)
+                if refusal == "slot_not_listed" and refusal not in reason_codes:
+                    reason_codes.append(refusal)
+                if refusal is None:
+                    slot_eligible.append(candidate)
+            filtered = slot_eligible
 
             filtered = [
                 c
@@ -1101,7 +1108,8 @@ def create_static_placement_resolver(
                 filtered = [
                     c
                     for c in filtered
-                    if not impression_history.is_hidden_sync(
+                    if category_bucket(c["output"].get("category") or "") == 1
+                    or not impression_history.is_hidden_sync(
                         c["output"].get("rule_id") or "", c["output"].get("category")
                     )
                 ]
@@ -1208,10 +1216,23 @@ def create_static_placement_resolver(
                 ]
             # Server ports carry no presentation (cap) state, so the TS
             # ``candidateGate`` hook (§1 stage 4) has no equivalent here: the
-            # first ranked candidate wins.
-            selected_candidate: _CandidateOutput | None = ranked[0] if ranked else None
-            if selected_candidate is not None:
-                selected_output = selected_candidate["output"]
+            # first ranked candidate outside a dismissal window wins.
+            selected_candidate: _CandidateOutput | None = None
+            fixed_dismissed = False
+            for candidate in ranked:
+                output = candidate["output"]
+                if (
+                    impression_history is not None
+                    and category_bucket(output.get("category") or "") == 1
+                    and impression_history.is_hidden_sync(
+                        output.get("rule_id") or "", output.get("category")
+                    )
+                ):
+                    fixed_dismissed = True
+                    continue
+                selected_candidate = candidate
+                selected_output = output
+                break
 
             if (
                 selected_candidate is not None
@@ -1244,9 +1265,14 @@ def create_static_placement_resolver(
                             "No eligible placement for this entitlement", "", ""
                         ),
                     )
-                reason_codes = [
-                    "segment_target_mismatch" if saw_segment_mismatch else "no_eligible_candidate"
-                ]
+                if fixed_dismissed:
+                    reason_codes = ["suppressed_by_dismiss_cooldown"]
+                else:
+                    reason_codes = [
+                        "segment_target_mismatch"
+                        if saw_segment_mismatch
+                        else (reason_codes[0] if reason_codes else "no_eligible_candidate")
+                    ]
         else:
             # Direct lookup: try placement.name first (registered surface-slot
             # path), then fall back to input.placementId. The fallback lets
@@ -1273,6 +1299,9 @@ def create_static_placement_resolver(
                     and input_data.get("moment") not in candidate["moment_names"]
                 ):
                     return "moment_mismatch"
+                slot_refusal = _slot_refusal(candidate)
+                if slot_refusal is not None:
+                    return slot_refusal
                 if impression_history is not None and impression_history.is_hidden_sync(
                     output.get("rule_id") or "", output.get("category")
                 ):
@@ -1323,6 +1352,8 @@ def create_static_placement_resolver(
                     if refusal is None:
                         selected_output = candidate["output"]
                         break
+                    if refusal == "slot_not_listed" and refusal not in reason_codes:
+                        reason_codes.append(refusal)
                     if first_refusal is None:
                         first_refusal = refusal
                 # No candidate served: report the FIRST payload's refusal, the
@@ -1465,7 +1496,7 @@ def create_static_placement_resolver(
             request_id=request_id,
             visible=True,
             decision_source="fallback",
-            reason_codes=[],
+            reason_codes=reason_codes,
             content=_decision_content(
                 _header_str(resolved_output["content"].get("header")),
                 _header_str(resolved_output["content"].get("body")),

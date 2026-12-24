@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BUILT_IN_TEMPLATE_COMPONENT_TYPES } from '@revt-eng/schema';
 import type { RevTurbineCustomerSdk } from '../customer-side';
 import { AccessDeniedPlaceholder } from './AccessDeniedPlaceholder';
@@ -33,7 +33,7 @@ function ActionGatePresentation({ sdk, attempt, close }: {
     };
   }, [sdk, attempt, modal]);
   const slot = useSurfaceSlot({ surfaceSlot, excludeDismissCtas: true, onDismissed: close });
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (modal) return registerGateModal(sdk);
   }, [sdk, modal]);
   if (slot.element) return slot.element;

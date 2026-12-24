@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRevTurbine } from './useRevTurbine';
 import { INIT_STATUS_OK } from './init-status';
-import { EntitlementGate } from '../controllers';
+import { EntitlementGate, type EntitlementGateOptions } from '../controllers';
 import type {
   EntitlementResult,
   PlacementOutput,
@@ -100,6 +100,32 @@ export function useEntitlement({
   autoGate = false,
   gatePlacementRequest,
 }: UseEntitlementOptions): UseEntitlementResult {
+  return useEntitlementCheck({
+    handle,
+    context: contextOption,
+    cost,
+    autoCheck,
+    autoGate,
+    gatePlacementRequest,
+  });
+}
+
+/** @internal Passive check for a mounted declarative Gate. */
+export function useGateEntitlement(
+  options: UseEntitlementOptions,
+  slot: NonNullable<EntitlementGateOptions['gateSlot']>,
+): UseEntitlementResult {
+  return useEntitlementCheck(options, slot.id, slot.name);
+}
+
+function useEntitlementCheck({
+  handle,
+  context: contextOption,
+  cost,
+  autoCheck = true,
+  autoGate = false,
+  gatePlacementRequest,
+}: UseEntitlementOptions, gateId?: string, gateName?: string): UseEntitlementResult {
   // The default keeps partial test doubles of the context (no `initStatus`) healthy.
   const { sdk, isReady, initStatus = INIT_STATUS_OK } = useRevTurbine();
   const [, forceUpdate] = useState(0);
@@ -130,6 +156,7 @@ export function useEntitlement({
       context,
       autoGate,
       gatePlacementRequest,
+      gateSlot: gateId !== undefined ? { id: gateId, name: gateName ?? gateId } : undefined,
     });
 
     gateRef.current = gate;
@@ -157,7 +184,7 @@ export function useEntitlement({
     };
   // `contextKey` (not `context`) so an inline literal does not rebuild the gate
   // on every render — see the note where it is computed.
-  }, [sdk, handle, contextKey]);
+  }, [sdk, handle, contextKey, gateId, gateName]);
 
   const recheck = useCallback(async () => {
     await gateRef.current?.check();
@@ -181,7 +208,7 @@ export function useEntitlement({
   // `<Gate>` rendered blank until it was remounted by navigating away and
   // back. A hard refresh hit it every time, because that is exactly when the
   // session resolves after the gate has mounted.
-  }, [autoCheck, isReady, handle, contextKey, sdk]);
+  }, [autoCheck, isReady, handle, contextKey, sdk, gateId, gateName]);
 
   const state = gateRef.current?.state;
   // ST-1447 (BUG-1194): a terminal init failure never produces an SDK, so no

@@ -10,6 +10,7 @@ import type {
 import { devWarn } from '../build-mode';
 import { BUILT_IN_TEMPLATE_COMPONENT_TYPES } from '@revt-eng/schema';
 import { useSurfaceSlot } from './useSurfaceSlot';
+import { isModalOrToast } from './surface-slot-constants';
 import type { PersonalizationContext, CtaFallback } from './types';
 import type { PlacementTypeRegistry } from './registry';
 
@@ -87,7 +88,7 @@ export function SurfaceSlotComponent({
   fallback = null,
   ...options
 }: SurfaceSlotComponentProps) {
-  const overlayTemplate = surfaceTemplateIds?.find(id => ['toast', 'modal'].includes(BUILT_IN_TEMPLATE_COMPONENT_TYPES[id]));
+  const overlayTemplate = surfaceTemplateIds?.find(id => isModalOrToast(BUILT_IN_TEMPLATE_COMPONENT_TYPES[id]));
   useEffect(() => {
     if (overlayTemplate) devWarn('Move toast and modal templates from Slot to the app-root OverlaySlot.');
   }, [overlayTemplate]);
@@ -104,13 +105,15 @@ export function SurfaceSlotComponent({
     [id, name, category, surfaceTemplateIds, metadata],
   );
 
+  const usesLegacySlotPolicy = surfaceSlot.metadata?.surface_slot_category !== 'gated';
   const { element, visible, isLoading } = useSurfaceSlot({
     ...options,
     autoLoad: true,
+    slotKind: usesLegacySlotPolicy ? 'legacy' : undefined,
     surfaceSlot,
   });
 
-  if (isLoading) return null;
+  if (isLoading && (!usesLegacySlotPolicy || !visible)) return null;
   if (!visible || !element) return <>{fallback}</>;
   return <>{element}</>;
 }

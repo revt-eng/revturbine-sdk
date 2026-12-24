@@ -189,4 +189,4 @@ export * from './abstract';
 
 export { CtaActions } from './CtaActions';
 
-export { InlineSlot, OverlaySlot, type InlineSlotProps } from './MountedSlots';
+export { InlineSlot, OverlaySlot, Protected, type InlineSlotProps } from './MountedSlots';

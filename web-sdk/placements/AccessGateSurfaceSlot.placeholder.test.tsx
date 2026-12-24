@@ -10,9 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { AccessGateSurfaceSlot } from './AccessGateSurfaceSlot';
+import { Gate } from '../index';
+import { useEntitlement } from '../react/useEntitlement';
 import { useRevTurbine } from '../react/useRevTurbine';
 import { RevTurbineProvider } from '../react/RevTurbineProvider';
-import type { RevTurbineInitInputOptions } from '../customer-side';
+import { RevTurbineCustomerSdk, type RevTurbineInitInputOptions } from '../customer-side';
 
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
@@ -88,6 +90,44 @@ afterEach(async () => {
 });
 
 describe('D-59 — gate slot with no gate for its entitlement', () => {
+  it('reports an always-allowed declarative Gate and keeps a bare entitlement check out of discovery', async () => {
+    const emit = vi.spyOn(RevTurbineCustomerSdk.prototype, 'emitPlatformEvent').mockResolvedValue(undefined);
+    const config = options([]);
+    const allowed: RevTurbineInitInputOptions = {
+      ...config,
+      localRuntime: {
+        ...config.localRuntime,
+        resolvers: { checkEntitlement: async () => ({ allowed: true, status: 'allowed', reason: 'granted' }) },
+      },
+    };
+    function BareEntitlementCheck() {
+      const { result } = useEntitlement({ handle: 'exports_pro' });
+      return <span>{result?.status === 'allowed' ? 'Entitlement allowed' : 'Checking entitlement'}</span>;
+    }
+
+    await mount(
+      <RevTurbineProvider options={allowed}>
+        <Gate id="reporting_panel" name="Reporting panel" can="reporting_pro"><span>Reporting feature</span></Gate>
+        <BareEntitlementCheck />
+      </RevTurbineProvider>,
+    );
+    await waitForDom(() => {
+      expect(container?.textContent).toContain('Reporting feature');
+      expect(container?.textContent).toContain('Entitlement allowed');
+    });
+
+    const evaluated = emit.mock.calls.filter(([event]) => event === 'gate_evaluated').map(([, payload]) => payload);
+    expect(evaluated).toHaveLength(2);
+    expect(evaluated).toContainEqual(expect.objectContaining({
+      entitlement_handle: 'reporting_pro', outcome: 'allowed', gate_id: 'reporting_panel', slot_name: 'Reporting panel',
+    }));
+    expect(evaluated).toContainEqual(expect.objectContaining({ entitlement_handle: 'exports_pro', outcome: 'allowed' }));
+    expect(evaluated.find(payload => payload.entitlement_handle === 'exports_pro')).not.toHaveProperty('gate_id');
+    expect(emit.mock.calls.map(([event]) => event)).not.toContain('gate_attempted');
+    expect(emit.mock.calls.map(([event]) => event)).not.toContain('slot_evaluated');
+    expect(emit.mock.calls.map(([event]) => event)).not.toContain('placement_rendered');
+  });
+
   it('shows the access-denied placeholder, not another entitlement\'s gate', async () => {
     await mount(
       <RevTurbineProvider options={options([gateFor('seats_pro', 'Add more seats')])}>

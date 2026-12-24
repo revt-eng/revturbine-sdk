@@ -45,6 +45,7 @@ export function CliSlot({
   content,
   onCtaClick,
   visible,
+  exposureRef,
   className,
   style,
 }: CliSlotProps) {
@@ -60,6 +61,7 @@ export function CliSlot({
     <div
       className={className}
       style={{ ...containerStyle, ...style }}
+      ref={exposureRef}
       data-rt-placement="cli"
     >
       {message && <div style={messageStyle}>{message}</div>}

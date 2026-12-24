@@ -21,6 +21,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineInitOptions } from './customer-side';
+import { SdkSession } from './controllers';
+import { DEFAULT_THEME } from './theme/defaults';
 
 const SLOT_ID = 'slot_upgrade_banner';
 const PLACEMENT_ID = 'pl_cybedefend_upgrade_banner';
@@ -28,7 +30,7 @@ const PLACEMENT_NAME = 'cybedefend_upgrade_banner';
 /** A built-in template id, so the fixture needs no `surface_templates` entry. */
 const TEMPLATE_ID = 'banner_placement';
 
-function playbook(): Record<string, unknown> {
+function playbook(listedSlots?: string[]): Record<string, unknown> {
   return {
     artifact_type: 'playbook',
     format_version: '1.0.0',
@@ -62,6 +64,7 @@ function playbook(): Record<string, unknown> {
           {
             id: 'payload_upgrade_banner',
             status: 'active',
+            ...(listedSlots ? { surface_slot_ids: listedSlots } : {}),
             surfaces: [
               {
                 template_id: TEMPLATE_ID,
@@ -77,7 +80,11 @@ function playbook(): Record<string, unknown> {
   };
 }
 
-function makeSdk(over: Partial<RevTurbineInitOptions> = {}): RevTurbineCustomerSdk {
+function makeSdk(
+  over: Partial<RevTurbineInitOptions> = {},
+  listedSlots?: string[],
+  fixture = playbook(listedSlots),
+): RevTurbineCustomerSdk {
   return new RevTurbineCustomerSdk({
     tenantId: 'tenant_bl0119',
     apiKey: 'sk_test',
@@ -88,7 +95,7 @@ function makeSdk(over: Partial<RevTurbineInitOptions> = {}): RevTurbineCustomerS
     runtimeMode: 'local_only',
     contextPolicy: { inferUser: false, inferPage: false, routerAutoTrack: false },
     user: { id: 'user_1' },
-    localRuntime: { playbook: playbook() },
+    localRuntime: { playbook: fixture },
     ...over,
   } as unknown as RevTurbineInitOptions);
 }
@@ -142,11 +149,49 @@ describe('BL-0119 — getPlacement() by slot id in local_only mode', () => {
   it('positive control: by-name lookup keeps working', async () => {
     const sdk = makeSdk();
 
-    const placementId = await sdk.registerSurfaceSlot({ id: PLACEMENT_NAME, name: PLACEMENT_NAME });
+    const placementId = await sdk.registerPlacement({ name: PLACEMENT_NAME });
     const decision = await sdk.getPlacementDecision({ placementId, userId: 'user_1' });
 
     expect(decision.reasonCodes ?? []).not.toContain('placement_not_found');
     expect(decision.visible).toBe(true);
+  });
+
+  it.each(['name first', 'slot first'])('keeps name and explicit slot requests separate (%s)', async (order) => {
+    const sdk = makeSdk({}, [SLOT_ID]);
+    const session = new SdkSession(sdk, DEFAULT_THEME);
+    const registerName = () => sdk.registerPlacement({ name: PLACEMENT_NAME });
+    const requestSlot = () => session.getPlacementBySlotId(PLACEMENT_NAME, { userId: 'user_1' });
+    try {
+      const namedId = order === 'name first' ? await registerName() : undefined;
+      const explicit = await requestSlot();
+      const placementId = namedId ?? await registerName();
+
+      expect(explicit?.placementId).not.toBe(placementId);
+      expect(explicit?.visible).toBe(false);
+      expect(explicit?.reasonCodes).toContain('slot_not_listed');
+      expect(sdk.getRegisteredSlots().filter(slot => slot.slotId === PLACEMENT_NAME))
+        .toEqual([expect.objectContaining({ internalId: explicit?.placementId })]);
+      expect((await sdk.getPlacementDecision({ placementId, userId: 'user_1' })).visible).toBe(true);
+      expect((await requestSlot())?.reasonCodes).toContain('slot_not_listed');
+      expect((await sdk.getPlacementDecision({ placementId, userId: 'user_1' })).visible).toBe(true);
+    } finally {
+      sdk.dispose();
+    }
+  });
+
+  it.each([
+    { placementScopeKey: PLACEMENT_NAME },
+    { metadata: { surface_slot_id: PLACEMENT_NAME } },
+  ])('respects explicitly supplied legacy slot identity (%j)', async (config) => {
+    const sdk = makeSdk({}, [SLOT_ID]);
+    try {
+      const placementId = await sdk.registerPlacement({ name: PLACEMENT_NAME, ...config });
+      const decision = await sdk.getPlacementDecision({ placementId, userId: 'user_1' });
+      expect(decision.visible).toBe(false);
+      expect(decision.reasonCodes).toContain('slot_not_listed');
+    } finally {
+      sdk.dispose();
+    }
   });
 
   it('returns null for a slot id no placement_slots entry declares', async () => {
@@ -218,4 +263,61 @@ describe('ST-9990 — a slot reference that names no placement', () => {
 
     expect(output?.rule_id).toBe(PLACEMENT_ID);
   });
+});
+
+describe('scheduled Email slots in the browser SDK', () => {
+  const slotId = 'st1770_billing_email';
+  const placementId = 'scheduled_email_preview_fixture';
+  const slot = {
+    id: slotId,
+    label: 'Billing email',
+    description: '',
+    surface_type: 'email',
+    template: 'email',
+    placement_handle: placementId,
+    channel: { kind: 'email', schedule: { interval_minutes: 91 }, template_ids: ['email'] },
+  };
+  const placement = {
+    id: placementId,
+    name: 'Scheduled email preview fixture',
+    category: 'other_conversion',
+    order: 0,
+    trigger: { type: 'qualifier', qualifier: 'none_always_on' },
+    payloads: [{
+      id: 'payload_scheduled_email',
+      status: 'active',
+      surface_slot_ids: [slotId],
+      email_delivery: { message_type: 'marketing' },
+      caps: { max_per_period: { count: 1, period: 'week' } },
+      surfaces: [{
+        template_id: 'email',
+        fields: { subject: 'Fixture subject', header: 'Fixture headline', body: 'Disposable fixture copy.' },
+        ctas: [],
+      }],
+      target: { plan_ids: [], segment_chips: [] },
+    }],
+  };
+
+  it.each(['authored lookup', 'legacy surface registration'])(
+    'does not expose a scheduled Email placement through %s',
+    async (path) => {
+      const sdk = makeSdk({}, undefined, {
+        ...playbook(),
+        placement_slots: [slot],
+        placements: [placement],
+      });
+      try {
+        expect(sdk.getPlaybook()).toMatchObject({ placement_slots: [slot], placements: [placement] });
+        if (path === 'authored lookup') {
+          expect(await sdk.getPlacement({ slotId })).toBeNull();
+        } else {
+          const registeredId = await sdk.registerSurfaceSlot({ id: slotId, name: slotId });
+          const decision = await sdk.getPlacementDecision({ placementId: registeredId, userId: 'user_1' });
+          expect(decision.visible).toBe(false);
+        }
+      } finally {
+        sdk.dispose();
+      }
+    },
+  );
 });

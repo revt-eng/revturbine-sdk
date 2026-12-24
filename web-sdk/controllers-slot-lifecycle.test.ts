@@ -75,6 +75,25 @@ describe('slot resolution diagnostics (spec §10.1)', () => {
     });
   });
 
+  it.each(['inline', 'overlay'] as const)('reports the mounted %s kind before anything fills the slot', async (slotKind) => {
+    const sdk = mkSdk();
+    sdk.getPlacementDecision.mockResolvedValue({ visible: false, reasonCodes: [], requestId: 'empty' });
+    await loadCtrl(sdk, { slotKind });
+    expect(payloadOf(sdk, 'slot_evaluated')).toMatchObject({ slot_kind: slotKind });
+    expect(payloadOf(sdk, 'slot_empty')).toMatchObject({ slot_kind: slotKind });
+  });
+
+  it('recognises a Gate registration and leaves a generic legacy slot unresolved', async () => {
+    const gate = mkSdk();
+    await loadCtrl(gate, { surfaceSlot: { id: 'gate', metadata: { surface_slot_category: 'gated' } } });
+    for (const event of ['slot_evaluated', 'slot_filled']) {
+      expect(payloadOf(gate, event)).toMatchObject({ surface_slot_id: 'gate', slot_kind: 'gate', decision_id: 'dec_9' });
+    }
+    const legacy = mkSdk();
+    await loadCtrl(legacy);
+    expect(payloadOf(legacy, 'slot_evaluated')).not.toHaveProperty('slot_kind');
+  });
+
   it('emits slot_empty when nothing matched (not visible, no suppression)', async () => {
     const sdk = mkSdk();
     sdk.getPlacementDecision.mockResolvedValue({

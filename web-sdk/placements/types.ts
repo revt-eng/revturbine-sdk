@@ -59,6 +59,8 @@ export interface PlacementUiPath {
  * Context handed to a {@link CtaResolver} when a placement CTA is activated.
  */
 export interface CtaResolverContext {
+  /** Placement ID stamped on this mounted presentation. @internal */
+  presentationPlacementId?: string;
   /** The full placement output whose CTA was activated. */
   placement: PlacementOutput;
   /** Which CTA fired — the primary button or a secondary action. */

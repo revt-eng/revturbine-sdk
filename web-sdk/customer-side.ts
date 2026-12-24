@@ -1,9 +1,18 @@
+import { classifyEmailType, type EmailType } from '@revt-eng/core/user';
+import {
+  CLIENT_EMAIL_TYPE_CONTEXT_ACCEPT,
+  isEmailTypeContextResponse,
+  readEmailTypeHintState,
+  writeEmailTypeHint,
+  type EmailTypeHintState,
+} from './client-email-type-sync';
 import { withoutHostedPriceBindings } from './local-environment-prices';
 import type { CtaResolverContext, PlacementUiPath, CtaFallback } from './placements/types';
 import { warnUnboundPrices, selectedCheckoutUnavailable, type RevTurbineCheckoutSelection, type RevTurbineCheckoutUnavailableError } from './checkout-availability';
 export { RevTurbineCheckoutUnavailableError } from './checkout-availability';
 export type { RevTurbineCheckoutSelection } from './checkout-availability';
 import { DomainProviderRegistry } from './providers/registry';
+import { registerPlacementProviderReader } from './placements/provider-access';
 import { ServerUserContextProvider } from './providers/server-user-context-provider';
 import {
   composeEffectiveExperimentContext,
@@ -314,6 +323,7 @@ export type SdkTraits = Record<string, JsonValue>;
 const RECOGNIZED_IDENTIFY_KEYS = [
   'account_id',
   'email',
+  'email_type',
   'plan',
   'plan_handle',
   'usage',
@@ -672,7 +682,10 @@ export type UserContextInput = SdkUserContextInput;
  *   into `builtin_dimensions` before delivery.
  */
 type ServerAssignedUserContextKey = (typeof SDK_USER_CONTEXT_SERVER_ASSIGNED_KEYS)[number];
-const SERVER_ASSIGNED_USER_CONTEXT_KEY_SET: ReadonlySet<string> = new Set(SDK_USER_CONTEXT_SERVER_ASSIGNED_KEYS);
+const SERVER_ASSIGNED_USER_CONTEXT_KEY_SET: ReadonlySet<string> = new Set([
+  ...SDK_USER_CONTEXT_SERVER_ASSIGNED_KEYS,
+  'email_type_hint_state',
+]);
 
 /**
  * Copy `context` without its server-assigned keys (see
@@ -689,13 +702,31 @@ function withoutServerAssignedKeys<T>(context: T): { accepted: T; dropped: strin
   return { accepted, dropped };
 }
 
+function normalizeEmailType<T extends Pick<RevTurbineUserContext, 'email' | 'email_type'>>(context: T): T {
+  if (context.email === undefined && context.email_type === undefined) return context;
+  const derived = classifyEmailType(context.email);
+  const hint = context.email_type;
+  const email_type = derived !== 'unknown' ? derived
+    : hint === 'personal' || hint === 'business' || hint === 'unknown' ? hint
+      : 'unknown';
+  return { ...context, email_type };
+}
+
+function localRuntimeUserContext(context: HeldUserContext, omitBrowserEmailType = false): Omit<HeldUserContext, 'email'> {
+  const { email: _email, ...persistable } = context;
+  if (omitBrowserEmailType && persistable.builtin_dimensions) {
+    const { email_type: _hint, ...builtin_dimensions } = persistable.builtin_dimensions;
+    return { ...persistable, builtin_dimensions };
+  }
+  return persistable;
+}
+
 /**
  * User-context fields `identify()` does not merge, omitted from
  * {@link IdentifyContextInput} since 0.12.0 (before that they compiled and
  * were dropped at runtime with a warning).
  */
 type IdentifyUnmergedUserContextKey =
-  | 'email_type'
   | 'trial'
   | 'payment_failed'
   | 'payment_at_risk'
@@ -723,7 +754,9 @@ type IdentifyUnmergedUserContextKey =
  * through {@link RevTurbineCustomerSdk.update} / `setUserContext`, or let
  * client-context enrichment deliver them.
  */
-export type IdentifyContextInput = Partial<Omit<UserContextInput, ServerAssignedUserContextKey | IdentifyUnmergedUserContextKey | 'entitlements'>> & {
+export type IdentifyContextInput = Partial<Omit<UserContextInput, ServerAssignedUserContextKey | IdentifyUnmergedUserContextKey | 'entitlements' | 'email_type'>> & {
+  /** Coarse email classification used when no usable address is supplied. */
+  email_type?: EmailType;
   /** THE plan matching identity — the plan's `unique_handle` (e.g. `'pro'`). */
   plan_handle?: string;
   /**
@@ -779,6 +812,7 @@ export type Exact<Shape, T> = {
  */
 export type { PlacementOutput } from '@revt-eng/core';
 import type { PlacementOutput } from '@revt-eng/core';
+import { isModalOrToast } from './placements/surface-slot-constants';
 
 /**
  * Canonical entitlement check status.
@@ -1018,7 +1052,10 @@ export interface RevTurbineUserContext
     | 'personalization'
     | 'derived_computed_at'
     | 'context_hash'
+    | 'email_type'
   > {
+  /** Coarse email classification used when no usable address is supplied. */
+  email_type?: EmailType;
   /**
    * Authenticated user identifier — your stable internal user id.
    *
@@ -2324,6 +2361,17 @@ export interface RevTurbineBootstrapDecisionInput {
  * Re-exported from `@revt-eng/core`.
  */
 export type { RevTurbinePlacementDecision } from '@revt-eng/core';
+
+/** The selected follow-on and the first placement that started the flow. @public */
+export interface RevTurbineChainedPlacementDecision extends RevTurbinePlacementDecision, PlacementChainOrigin {
+  output: PlacementOutput;
+}
+
+interface PlacementChainOrigin {
+  origin_output_id: string;
+  origin_placement_id?: string;
+  origin_decision_id?: string;
+}
 import type { RevTurbinePlacementDecision } from '@revt-eng/core';
 
 /** Predicate-level evaluation detail for segment matching diagnostics. */
@@ -2736,6 +2784,7 @@ type CapturedReference = Pick<TrackEvent, 'playbook_version'> & { playbook_prove
 type CapturedEnvelope = RevTurbineEventEnvelope & { [capturedPlaybook]?: CapturedReference };
 
 interface OutputPlacementRef {
+  chain?: PlacementChainOrigin;
   playbookReference?: CapturedReference;
   placementId: string;
   category?: string;
@@ -2801,6 +2850,12 @@ export interface RevTurbineCheckoutMetadataBag {
   revturbine_output_id: string;
   /** The placement whose CTA led to checkout — what confirms credit to it. */
   revturbine_placement_id: string;
+  /** The payload that opened a follow-on placement. */
+  revturbine_origin_output_id?: string;
+  /** The placement ID on the original offer's presentation. */
+  revturbine_origin_placement_id?: string;
+  /** The original offer's decision ID. */
+  revturbine_origin_decision_id?: string;
   /**
    * The id `identify()` set, as this SDK's own telemetry carries it: an
    * email-shaped id is hashed the same way on every lane, so the purchase
@@ -4228,7 +4283,7 @@ export class RevTurbineCustomerSdk {
   private readonly events: CapturedEnvelope[] = [];
   private readonly assignmentReferences = new WeakMap<RevTurbineEventOptions, CapturedReference>();
   private readonly placements = new Map<string, RevTurbinePlacementRecord>();
-  private readonly syncedSurfaceSlotIds = new Set<string>();
+  private readonly syncedSurfaceSlotFingerprints = new Map<string, string>();
   private userContext: HeldUserContext;
   private contextRevision = 0;
   // Assignment-fact state (plan 224 TASK-8): declarations gate emission; the
@@ -4268,9 +4323,9 @@ export class RevTurbineCustomerSdk {
   private pageContext: RevTurbinePageContext;
   /**
    * Secure per-user client token (`rt_client_`, plan 157). Minted by the
-   * customer's backend and handed to the SDK; used ONLY as a Bearer for
-   * `GET /api/sdk/client-context`. Held in memory only — never persisted to
-   * storage, never placed in a URL, never logged.
+   * customer's backend and handed to the SDK. Used as a bearer for
+   * client-context reads and explicitly authorized email-type synchronization.
+   * Held in memory, outside storage, URLs and logs.
    */
   private clientContextToken?: string;
   /**
@@ -4279,8 +4334,12 @@ export class RevTurbineCustomerSdk {
    * undocumented method" into an automatic loop.
    */
   private readonly clientSessionProvider?: RevTurbineClientSessionProvider;
-  /** Bounds the 401 re-mint retry to one attempt per fetch. */
-  private retriedClientContextAfterMint = false;
+  private emailTypeIntent?: { value: EmailType; environment?: string };
+  private emailTypeHintSource?: EmailTypeHintState['source'];
+  private emailTypeHintDisabledToken?: string;
+  private emailTypeRetry?: { environment: string; at: number };
+  private clientContextRequest?: { task: Promise<void>; generation: number; environment?: string; token?: string };
+
   /**
    * The `traits:server` provider (plan 165 TASK-4), auto-wired on the first
    * successful client-context fetch and fed EXCLUSIVELY from the
@@ -4473,9 +4532,10 @@ export class RevTurbineCustomerSdk {
     this.userContext = {
       usage: {},
       ...(this.policy.inferUser ? inferUserContext() : {}),
-      ...initUser.accepted,
+      ...normalizeEmailType(initUser.accepted),
       ...(initUser.accepted.addons === undefined ? {} : { addons: validatePurchasedAddons(initUser.accepted.addons) }),
     };
+    this.captureEmailTypeIntent(initUser.accepted);
     // ST-1416: identity comes only from `user.id`. A blank or non-string id is
     // not an identity (the plain-JS caller's `''`, `'   '`, `42`), so it is
     // dropped here and the SDK stays disabled until `identify()` supplies one.
@@ -4506,6 +4566,12 @@ export class RevTurbineCustomerSdk {
     this.reportServerAssignedContextKeys('init', initUser.dropped);
     this.sessionId = requestId();
     this.providerRegistry = new DomainProviderRegistry();
+    registerPlacementProviderReader(this, async () => {
+      const input = this.providerResolutionInput();
+      const providers = await this.providerRegistry.resolveAll(input);
+      input.signal.throwIfAborted();
+      return providers;
+    });
     const configuredDomainProviders = [...(options.domainProviders ?? [])];
     this.placementTypeRegistry = new PlacementTypeRegistry();
     this.impressionHistory = new ImpressionHistory({
@@ -4962,6 +5028,21 @@ export class RevTurbineCustomerSdk {
       fallback?.(withoutHostedPriceBindings(uiPath));
       return false;
     }
+    if (uiPath.type === 'open_rt_placement') {
+      const click = ++this.chainedPlacementClick;
+      const listeners = [...this.chainedPlacementListeners];
+      if (!resolvers.has(uiPath.type)) {
+        if (listeners.length === 0) return true;
+        void this.resolveChainedPlacement(uiPath, context).then(decision => {
+          if (!decision || click !== this.chainedPlacementClick) return;
+          const moment = this.chainedPlacementMoment(context.placement.rule_id);
+          for (const listener of listeners) {
+            if (this.chainedPlacementListeners.has(listener)) listener(decision, moment);
+          }
+        }).catch(() => warnInDevelopmentBuild('Unable to resolve the follow-on placement.'));
+        return true;
+      }
+    }
     return dispatchPlacementCta(uiPath, context, resolvers, fallback, (path, cta) => {
       let selection: RevTurbineCheckoutSelection | undefined;
       try {
@@ -4974,6 +5055,82 @@ export class RevTurbineCustomerSdk {
       }
       return this.getCheckoutUnavailableReason(selection);
     });
+  }
+
+  /**
+   * Activate an open_rt_placement CTA for an app that renders its own
+   * placements. A registered app resolver handles the click when present.
+   * Call recordImpression after rendering the returned decision.
+   * @public
+   */
+  async dispatchChainedPlacement(
+    path: PlacementUiPath,
+    context: CtaResolverContext,
+    resolvers = getDefaultCtaResolverRegistry(),
+  ): Promise<RevTurbineChainedPlacementDecision | undefined> {
+    if (path.type !== 'open_rt_placement') return undefined;
+    if (resolvers.has(path.type)) {
+      this.dispatchCtaClick(path, context, resolvers);
+      return undefined;
+    }
+
+    const decision = await this.resolveChainedPlacement(path, context);
+    if (decision) {
+      this.indexDecisionOutput(decision, decision);
+      const ref = this.outputPlacementIndex.get(decision.output.output_id);
+      if (ref) this.unpresentedChainedOutputs.set(ref, decision.output);
+    }
+    return decision;
+  }
+
+  private async resolveChainedPlacement(
+    path: PlacementUiPath,
+    context: CtaResolverContext,
+  ): Promise<RevTurbineChainedPlacementDecision | undefined> {
+    const origin = context.placement;
+    const targetHandle = path.placement_handle;
+    const userId = this.identifiedUserId;
+    if (!targetHandle || !origin.rule_id || !userId || this.disposed) return undefined;
+    const accountId = this.interactionAccountId();
+    if (this.getPlaybookLoadState() === 'loading') await this.whenPlaybookSettled();
+    const playbook = this.getConfiguredPlaybook();
+    const moment = this.chainedPlacementMoment(origin.rule_id);
+    const target = playbook?.placements?.find(({ id }) => id === targetHandle || id.replace(/^pl_/, '') === targetHandle);
+    if (!target || target.id === origin.rule_id || target.category !== 'fixed'
+      || target.trigger?.type !== 'surface_render' || target.trigger.slot_id !== 'overlay'
+      || target.moment?.type !== 'named' || !target.moment.names.includes(moment)) return undefined;
+
+    const decision = await this.resolvePlacementDecision({ placementId: target.id, userId, accountId, moment }, {
+      placement: {
+        id: target.id,
+        name: target.id,
+        route: normalizedRoute(this.currentPathname()),
+        metadata: { surface_slot_id: 'overlay' },
+      },
+      chainedModal: true,
+    });
+    if (this.disposed || userId !== this.identifiedUserId || accountId !== this.interactionAccountId()
+      || playbook !== this.getConfiguredPlaybook()
+      || !decision.visible || decision.output?.surface.type !== 'modal'
+      || decision.output.rule_id !== target.id) return undefined;
+    const indexed = this.outputPlacementIndex.get(origin.output_id);
+    const previous = indexed?.decisionId === origin.decision_id ? indexed : undefined;
+    const first = previous?.chain ?? {
+      origin_output_id: origin.output_id,
+      origin_placement_id: context.presentationPlacementId ?? previous?.placementId,
+      origin_decision_id: origin.decision_id || undefined,
+    };
+    return {
+      ...decision,
+      output: decision.output,
+      origin_output_id: first.origin_output_id,
+      ...(first.origin_placement_id ? { origin_placement_id: first.origin_placement_id } : {}),
+      ...(first.origin_decision_id ? { origin_decision_id: first.origin_decision_id } : {}),
+    };
+  }
+
+  private chainedPlacementMoment(ruleId: string | undefined): string {
+    return namespacePlatformCollision(normalizeEventType(`${ruleId ?? ''}_cta_clicked`));
   }
 
   private warnUnboundEnvironmentPrices(): void {
@@ -5271,13 +5428,20 @@ export class RevTurbineCustomerSdk {
    * callers fail closed with a distinct reason, mirroring TASK-3's
    * checkEntitlement contract.
    */
-  private getOrBuildPlacementResolver(current?: PlacementOutput, retainedOnly = false): NonNullable<RevTurbineLocalRuntimeResolvers['getPlacementDecision']> | undefined {
+  private getOrBuildPlacementResolver(
+    current?: PlacementOutput,
+    retainedOnly = false,
+    excludeNewOverlays = false,
+    chainedModal = false,
+    excludedFollowOn?: string,
+  ): NonNullable<RevTurbineLocalRuntimeResolvers['getPlacementDecision']> | undefined {
     if (this.localRuntime?.resolvers?.getPlacementDecision) {
       return this.localRuntime.resolvers.getPlacementDecision;
     }
     const playbook = this.getConfiguredPlaybook();
     if (!playbook) return undefined;
-    if (!current && !retainedOnly && this.cachedPlacementResolver && this.cachedPlacementResolverConfig === playbook) {
+    const cacheable = !current && !retainedOnly && !excludeNewOverlays && !chainedModal && !excludedFollowOn;
+    if (cacheable && this.cachedPlacementResolver && this.cachedPlacementResolverConfig === playbook) {
       return this.cachedPlacementResolver;
     }
     const placements = this.localRuntime?.placements
@@ -5292,12 +5456,21 @@ export class RevTurbineCustomerSdk {
       onQualifierState: (rule: string, active: boolean) => this.observeQualifier(rule, active),
       // D-59: caps run before the pick, so a capped winner yields to the next candidate.
       candidateGate: (output, { slotId }) => {
+        if (excludedFollowOn && output.rule_id
+          && (output.rule_id === excludedFollowOn || output.rule_id.replace(/^pl_/, '') === excludedFollowOn)) {
+          return { allowed: false, reason: 'other_presentation' };
+        }
         if (current && output.rule_id === current.rule_id && output.output_id === current.output_id) return { allowed: true };
-        if (retainedOnly) return { allowed: false, reason: 'other_presentation' };
-        return this.candidateCapGate(output, slotId);
+        if (retainedOnly || (excludeNewOverlays && isModalOrToast(output.surface.type))) {
+          return { allowed: false, reason: 'other_presentation' };
+        }
+        if (chainedModal && output.surface.type !== 'modal') {
+          return { allowed: false, reason: 'other_presentation' };
+        }
+        return this.candidateCapGate(output, slotId, chainedModal);
       },
     });
-    if (!current && !retainedOnly) {
+    if (cacheable) {
       this.cachedPlacementResolverConfig = playbook;
       this.cachedPlacementResolver = resolver;
     }
@@ -5446,6 +5619,7 @@ export class RevTurbineCustomerSdk {
    * (see {@link isIdentifiedUserSwitch}) and keep merging.
    */
   private dropPreviousUserState(): void {
+    this.resetEmailTypeSync();
     this.clearTrialState();
     this.usageBalances = {};
     this.captureAppProviderState(undefined);
@@ -5609,20 +5783,22 @@ export class RevTurbineCustomerSdk {
     this.decisionCache.clear();
   }
 
+  private providerResolutionInput() {
+    return {
+      userContext: this.immutableProviderUserContext(),
+      contextRevision: String(this.contextRevision),
+      signal: this.providerResolutionController.signal,
+    } satisfies DomainProviderResolutionInput;
+  }
+
   private async resolveEffectiveProviderContext(): Promise<{
     providers: ResolvedProviderContext | undefined;
     effective: EffectiveUserContextResolution & {
       readonly userContext: Readonly<HeldUserContext>;
     };
   }> {
-    const revision = String(this.contextRevision);
-    const signal = this.providerResolutionController.signal;
-    const userContext = this.immutableProviderUserContext();
-    const input: DomainProviderResolutionInput = {
-      userContext,
-      contextRevision: revision,
-      signal,
-    };
+    const input = this.providerResolutionInput();
+    const { contextRevision: revision, signal, userContext } = input;
     const synthesized = this.synthesizeProviderContext();
 
     return (async () => {
@@ -5856,7 +6032,11 @@ export class RevTurbineCustomerSdk {
     usage: Record<string, number>;
     segmentTraits: Record<string, string | number | boolean>;
   } {
-    return coreBuildTargetingState(context, this.getConfiguredPlaybook(), this.usageBalances);
+    const targetingContext = context.email_type !== undefined && (context.builtin_dimensions?.email_type === undefined
+      || this.emailTypeHintSource === 'browser_hint' || this.emailTypeHintSource === 'none')
+      ? { ...context, builtin_dimensions: { ...context.builtin_dimensions, email_type: context.email_type } }
+      : context;
+    return coreBuildTargetingState(targetingContext, this.getConfiguredPlaybook(), this.usageBalances);
   }
 
   private markSegmentsDirtyFromContextChange(
@@ -6167,6 +6347,13 @@ export class RevTurbineCustomerSdk {
         trialTriggerHistory?: unknown; // sdk-ok: boundary-parse — restore validates this app-writable JSON field
       };
 
+      // ST-1837: remove an older SDK's saved address before restoring context.
+      // Use the sanitized blob even when this call restores only runtime state.
+      if (parsed.userContext && Object.prototype.hasOwnProperty.call(parsed.userContext, 'email')) {
+        parsed.userContext = localRuntimeUserContext(parsed.userContext);
+        this.persistentStore.setItem(this.localStorageKey, JSON.stringify(parsed));
+      }
+
       // BL-0352 / BL-0381: a state blob persisted before server-assigned keys
       // were dropped at the entry points may still carry them (including an
       // app-set `builtin_dimensions`); purge on restore. Browser storage is
@@ -6176,7 +6363,11 @@ export class RevTurbineCustomerSdk {
       // is keyed by tenant, not by user, so a different (or id-less) persisted
       // user must never lend its identity or traits to this one.
       if (restoreUserContext && parsed.userContext && parsed.userContext.id === this.identifiedUserId) {
-        this.userContext = this.mergeUserContext(withoutServerAssignedKeys(parsed.userContext).accepted);
+        const restored = withoutServerAssignedKeys(parsed.userContext).accepted;
+        this.userContext = this.mergeUserContext({
+          ...restored,
+          email_type: this.userContext.email_type ?? restored.email_type,
+        });
       }
       if (parsed.pageContext) this.pageContext = this.mergePageContext(parsed.pageContext);
       if (parsed.usageBalances) this.usageBalances = { ...this.usageBalances, ...parsed.usageBalances };
@@ -6219,7 +6410,8 @@ export class RevTurbineCustomerSdk {
     if (this.identifiedUserId === undefined) return;
     try {
       const payload = {
-        userContext: this.userContext,
+        userContext: localRuntimeUserContext(this.userContext,
+          this.emailTypeHintSource === 'browser_hint' || this.emailTypeHintSource === 'none'),
         pageContext: this.pageContext,
         usageBalances: this.usageBalances,
         placements: Array.from(this.placements.values()),
@@ -6274,10 +6466,14 @@ export class RevTurbineCustomerSdk {
    * Called from every path that hands a decision to a caller, because any
    * output a caller can see is an output they can later pass to `convert()`.
    */
-  private indexDecisionOutput(decision: RevTurbinePlacementDecision): void {
+  private indexDecisionOutput(
+    decision: RevTurbinePlacementDecision,
+    chain?: PlacementChainOrigin,
+    presentationPlacementId = decision.placementId,
+  ): void {
     const outputId = decision.output?.output_id;
     if (typeof outputId !== 'string' || outputId.length === 0) return;
-    if (typeof decision.placementId !== 'string' || decision.placementId.length === 0) return;
+    if (typeof presentationPlacementId !== 'string' || presentationPlacementId.length === 0) return;
 
     // Re-inserting moves the key to the end of the Map's insertion order, so
     // the eviction below drops the least recently decided output rather than
@@ -6285,7 +6481,12 @@ export class RevTurbineCustomerSdk {
     this.outputPlacementIndex.delete(outputId);
     this.outputPlacementIndex.set(outputId, {
       playbookReference: this.capturePlaybookReference(),
-      placementId: decision.placementId,
+      ...(chain ? { chain: {
+        origin_output_id: chain.origin_output_id,
+        ...(chain.origin_placement_id ? { origin_placement_id: chain.origin_placement_id } : {}),
+        ...(chain.origin_decision_id ? { origin_decision_id: chain.origin_decision_id } : {}),
+      } } : {}),
+      placementId: presentationPlacementId,
       category: decision.output?.category,
       treatmentId: decision.output?.rule_id,
       surfaceSlotId: decision.output?.surface?.slot_id,
@@ -6497,6 +6698,7 @@ export class RevTurbineCustomerSdk {
   private candidateCapGate(
     output: PlacementOutput,
     slotId: string | undefined,
+    chained = false,
   ): { allowed: true } | { allowed: false; reason: string } {
     const userId = this.getUserContext().user_id;
     if (userId && output.rule_id) {
@@ -6505,8 +6707,9 @@ export class RevTurbineCustomerSdk {
       if (state.suppressed) return { allowed: false, reason: state.reason ?? 'suppressed_by_dismiss_cooldown' };
     }
     if (!this.placementBehavior.enableClientCapsEnforcement) return { allowed: true };
-    const perPayload = this.applyPlacementCapsIfNeeded(output, { tick: false });
+    const perPayload = this.applyPlacementCapsIfNeeded(output, { tick: false, chained });
     if (!perPayload.allowed) return { allowed: false, reason: perPayload.reason ?? 'cap_exceeded' };
+    if (chained) return { allowed: true };
     const overall = coreEvaluatePresentationCapRules(
       this.presentationCapSettings(),
       this.presentationCapCandidate(output, slotId),
@@ -6523,13 +6726,26 @@ export class RevTurbineCustomerSdk {
   }
 
   /** @internal Charge a newly displayed slot winner, after resolving the current render race. */
-  admitSlotPresentation(decision: RevTurbinePlacementDecision, slotId: string): boolean {
+  admitSlotPresentation(decision: RevTurbinePlacementDecision, slotId: string, presentationPlacementId?: string): boolean {
     const output = decision.output;
     if (!decision.visible || !output) return false;
-    if (!this.candidateCapGate(output, slotId).allowed) return false;
-    this.applyPlacementCapsIfNeeded(output);
-    this.recordPresentationCapRules(output, slotId);
-    this.indexDecisionOutput(decision);
+    const chain = 'origin_output_id' in decision && typeof decision.origin_output_id === 'string'
+      ? {
+          origin_output_id: decision.origin_output_id,
+          ...('origin_placement_id' in decision && typeof decision.origin_placement_id === 'string'
+            ? { origin_placement_id: decision.origin_placement_id } : {}),
+          ...('origin_decision_id' in decision && typeof decision.origin_decision_id === 'string'
+            ? { origin_decision_id: decision.origin_decision_id } : {}),
+        }
+      : undefined;
+    if (!this.candidateCapGate(output, slotId, !!chain).allowed) return false;
+    this.applyPlacementCapsIfNeeded(output, { chained: !!chain });
+    if (!chain) this.recordPresentationCapRules(output, slotId);
+    this.indexDecisionOutput(decision, chain, presentationPlacementId);
+    const slot = this.placements.get(decision.placementId);
+    if (slot?.metadata?.surface_slot_category === 'fixed' && !chain) {
+      this.localDecisionsByPlacementId.set(decision.placementId, decision);
+    }
     return true;
   }
 
@@ -7409,11 +7625,7 @@ export class RevTurbineCustomerSdk {
       return;
     }
     try {
-      const resolved = await this.providerRegistry.resolveAll({
-        userContext: this.immutableProviderUserContext(),
-        contextRevision: String(this.contextRevision),
-        signal: this.providerResolutionController.signal,
-      });
+      const resolved = await this.providerRegistry.resolveAll(this.providerResolutionInput());
       this.captureAppProviderState(resolved);
     } catch {
       // Keep the last snapshot; provider-chain failures are handled on the
@@ -7565,6 +7777,21 @@ export class RevTurbineCustomerSdk {
     input: RevTurbinePlacementDecisionInput,
   ): Promise<RevTurbinePlacementDecisionExplanation> {
     const decision = await this.getPlacementDecision(input);
+    return this.describePlacementDecision(input, decision);
+  }
+
+  /** Explain the React inspector's preview without admitting a presentation. @internal */
+  async inspectPlacementDecision(
+    input: RevTurbinePlacementDecisionInput,
+  ): Promise<RevTurbinePlacementDecisionExplanation> {
+    const decision = await this.resolvePlacementDecision(input, { allowHydratedDecision: true });
+    return this.describePlacementDecision(input, decision);
+  }
+
+  private describePlacementDecision(
+    input: RevTurbinePlacementDecisionInput,
+    decision: RevTurbinePlacementDecision,
+  ): RevTurbinePlacementDecisionExplanation {
     const targeting = this.getTargeting();
     const entitlements = this.getEntitlements();
     const policy = this.getPolicy();
@@ -7769,6 +7996,9 @@ export class RevTurbineCustomerSdk {
     const slotTemplateIds: string[] = Array.isArray(placementRecord?.metadata?.surface_template_ids)
       ? (placementRecord!.metadata!.surface_template_ids as string[])
       : [];
+    const slotId = !this.localRuntime?.resolvers?.getPlacementDecision
+      ? placementRecord?.metadata?.surface_slot_id
+      : undefined;
 
     // Collect all config placements relevant to this slot.
     // 1. Exact match by decision output rule_id (the selected placement).
@@ -7825,6 +8055,10 @@ export class RevTurbineCustomerSdk {
 
     const eligiblePayloads: RevTurbinePlacementPayloadEvaluation[] = candidatePlacements.flatMap((configPlacement) => {
       const payloads = configPlacement.payloads ?? [];
+      const trigger = configPlacement.trigger;
+      const triggerSlotId = trigger && 'slot_id' in trigger && typeof trigger.slot_id === 'string'
+        ? trigger.slot_id
+        : undefined;
       return payloads.map((payload) => {
         const target = payload.target;
         const payloadPlanIds: string[] = target?.plan_ids ?? [];
@@ -7852,11 +8086,15 @@ export class RevTurbineCustomerSdk {
           { target_segment_chips: segmentChips },
           { segmentIds: targeting.segmentIds },
         ).eligible;
+        // DEC-11931: a nonempty list excludes the payload from every other slot.
+        const listedSlots = payload.surface_slot_ids ?? [];
+        const matchesSlot = typeof slotId !== 'string' || slotId.length === 0
+          || (listedSlots.length > 0 ? listedSlots.includes(slotId) : !triggerSlotId || triggerSlotId === slotId);
         // Plan 76: the stored payload status was removed — presence in a live
         // config means released, so a payload's status is always 'active'
         // (runtime status is derived control-plane side).
         const status: 'draft' | 'active' | 'disabled' = 'active';
-        const eligible = status === 'active' && matchesPlan && matchesSegment;
+        const eligible = status === 'active' && matchesPlan && matchesSegment && matchesSlot;
 
         return {
           payloadId: String(payload.id ?? ''),
@@ -8050,7 +8288,10 @@ export class RevTurbineCustomerSdk {
       && this.stableStringify(next.trial) !== this.stableStringify(this.userContext.trial ?? null)) {
       this.contextTrialWrittenAt = ++this.trialWriteClock;
     }
-    return coreMergeUserContext(this.userContext, guarded) as HeldUserContext;
+    const input = guarded.email === undefined && guarded.email_type !== undefined
+      ? { ...guarded, email: this.userContext.email }
+      : guarded;
+    return coreMergeUserContext(this.userContext, normalizeEmailType(input)) as HeldUserContext;
   }
 
   private mergePageContext(next: RevTurbinePageContext): RevTurbinePageContext {
@@ -8281,7 +8522,10 @@ export class RevTurbineCustomerSdk {
   private qualifierTimer?: ReturnType<typeof setInterval>;
   private readonly actionGateListeners = new Set<(handle: string, status: 'denied' | 'limited') => void>();
   private readonly markedMomentProperties = new WeakSet<SdkEventProperties>();
-  private readonly momentListeners = new Set<(name?: string) => void>();
+  private chainedPlacementClick = 0;
+  private readonly unpresentedChainedOutputs = new WeakMap<OutputPlacementRef, PlacementOutput>();
+  private readonly chainedPlacementListeners = new Set<(decision: RevTurbineChainedPlacementDecision, moment: string) => void>();
+  private readonly momentListeners = new Set<(name?: string, excludedFollowOn?: string) => void>();
   private readonly userContextListeners = new Set<() => void>();
   private static readonly RESOLUTION_DIAGNOSTIC_SESSION_CAP = 20;
 
@@ -9063,10 +9307,12 @@ export class RevTurbineCustomerSdk {
     if (!admission || admission.admitted && !admission.failure) void this.flushEvents();
     this.disposed = true;
     this.momentListeners.clear();
+    this.chainedPlacementListeners.clear();
     this.actionGateListeners.clear();
     this.qualifierListeners.clear();
     clearInterval(this.qualifierTimer);
     this.configProvider?.dispose?.();
+    this.resetEmailTypeSync();
     this.clientContextGeneration += 1;
     this.settlePendingUser?.();
     this.events.length = 0;
@@ -9233,6 +9479,7 @@ export class RevTurbineCustomerSdk {
     const switched = this.isIdentifiedUserSwitch(userContext.id);
     if (switched) this.dropPreviousUserState();
     this.userContext = this.mergeUserContext(userContext);
+    const emailTypeChanged = this.captureEmailTypeIntent(userContext);
     // ST-1416: `setUserContext({ id })` is the other way to name the user, so
     // it follows the user like `identify()` does: user-scoped storage and
     // impression history move to the new id, and the first valid id after an
@@ -9247,6 +9494,7 @@ export class RevTurbineCustomerSdk {
     // A client-session token is minted for one user; the switched-to user
     // gets a fresh one, exactly as identify() does.
     if (switched) this.remintClientContextForSwitch();
+    else if (emailTypeChanged) this.autoFetchClientContext(true);
     this.recalculateDerivedUsageTraits();
     this.markSegmentsDirtyFromContextChange(previousContext, this.userContext);
     this.persistLocalRuntimeState();
@@ -9424,19 +9672,29 @@ export class RevTurbineCustomerSdk {
    * @public
    */
   getRegisteredSlots(): RevTurbineRegisteredSlot[] {
-    return Array.from(this.placements.values()).map((record) => {
+    const slots = new Map<string, RevTurbineRegisteredSlot>();
+    for (const record of this.placements.values()) {
       const metadata = isRecord(record.metadata) ? record.metadata : {};
       const templateIds = Array.isArray(metadata.surface_template_ids)
         ? metadata.surface_template_ids.filter((value): value is string => typeof value === 'string')
         : [];
-      return {
-        slotId: record.placementScopeKey ?? firstStringValue(metadata.surface_slot_id) ?? record.name,
-        name: record.name,
-        route: record.route,
-        internalId: record.id,
-        surfaceTemplateIds: templateIds,
-      };
-    });
+      const slotId = record.placementScopeKey ?? firstStringValue(metadata.surface_slot_id) ?? record.name;
+      // A legacy name lookup and a concrete slot can have separate decision
+      // IDs while referring to the same discovered surface. Prefer the slot.
+      const key = record.placementScopeKey
+        ? JSON.stringify([slotId.toLowerCase(), record.name.toLowerCase(), record.route])
+        : record.id;
+      if (!slots.has(key) || firstStringValue(metadata.surface_slot_id)) {
+        slots.set(key, {
+          slotId,
+          name: record.name,
+          route: record.route,
+          internalId: record.id,
+          surfaceTemplateIds: templateIds,
+        });
+      }
+    }
+    return Array.from(slots.values());
   }
 
   /**
@@ -9510,13 +9768,13 @@ export class RevTurbineCustomerSdk {
    * @public
    */
   async registerPlacement(config: RevTurbinePlacementConfig): Promise<string> {
-    const fallbackId = String(config.placementScopeKey || config.name || '').trim();
-
-    return this.registerSurfaceSlot({
-      id: fallbackId || String(config.name || 'surface_slot').trim(),
+    const metadata = isRecord(config.metadata) ? config.metadata : undefined;
+    const slotId = firstStringValue(config.placementScopeKey, metadata?.surface_slot_id);
+    return this.registerSlot({
+      id: slotId ?? String(config.name || 'surface_slot').trim(),
       name: config.name,
-      metadata: isRecord(config.metadata) ? config.metadata : undefined,
-    });
+      metadata,
+    }, !slotId);
   }
 
   /**
@@ -9554,6 +9812,9 @@ export class RevTurbineCustomerSdk {
       return;
     }
 
+    const fingerprint = this.stableStringify(record);
+    if (this.syncedSurfaceSlotFingerprints.get(record.id) === fingerprint) return;
+
     const requestIdValue = requestId();
     const baseUrl = this.endpointFor('surfaceSlots', '').replace(/\/+$/, '');
     const slug = sanitizeSlug(record.placementScopeKey || record.id || record.name);
@@ -9590,7 +9851,7 @@ export class RevTurbineCustomerSdk {
     });
 
     if (putResponse.ok) {
-      this.syncedSurfaceSlotIds.add(record.id);
+      this.syncedSurfaceSlotFingerprints.set(record.id, fingerprint);
       return;
     }
 
@@ -9608,7 +9869,7 @@ export class RevTurbineCustomerSdk {
       throw new Error(`surface_slot_create_failed:${postResponse.status}`);
     }
 
-    this.syncedSurfaceSlotIds.add(record.id);
+    this.syncedSurfaceSlotFingerprints.set(record.id, fingerprint);
   }
 
   /**
@@ -9655,8 +9916,7 @@ export class RevTurbineCustomerSdk {
   }
 
   /**
-   * Store a surface-slot record in the local registry, marking it unsynced when
-   * it is new or has changed. Local only — never writes to the control plane.
+   * Store a surface-slot record in the local registry without a remote write.
    *
    * @internal
    */
@@ -9667,7 +9927,6 @@ export class RevTurbineCustomerSdk {
 
     this.placements.set(record.id, record);
     this.persistLocalRuntimeState();
-    this.syncedSurfaceSlotIds.delete(record.id);
   }
 
   /**
@@ -9683,6 +9942,10 @@ export class RevTurbineCustomerSdk {
    * @public
    */
   async registerSurfaceSlot(config: RevTurbineSurfaceSlotConfig): Promise<string> {
+    return this.registerSlot(config);
+  }
+
+  private async registerSlot(config: RevTurbineSurfaceSlotConfig, nameOnly = false): Promise<string> {
     const route = normalizedRoute(this.currentPathname());
     const slotId = String(config?.id || '').trim();
     const slotName = String(config?.name || slotId).trim();
@@ -9709,14 +9972,21 @@ export class RevTurbineCustomerSdk {
       });
     }
 
-    const record = await this.buildSurfaceSlotRecord(config);
+    const inventoryRecord = await this.buildSurfaceSlotRecord(config);
+    // Keep the existing discovery identity. A synthesized scope is for
+    // tracking, and the name-only decision must have its own registration ID.
+    const record = nameOnly ? {
+      ...inventoryRecord,
+      id: await this.generatePlacementId({
+        placementName: inventoryRecord.name,
+        normalizedPageRoute: inventoryRecord.route,
+      }),
+      metadata: { ...config.metadata, surface_slot_id: null },
+    } : inventoryRecord;
     const id = record.id;
 
     this.commitSurfaceSlotRecord(record);
-
-    if (!this.isLocalOnlyMode() && !this.syncedSurfaceSlotIds.has(id)) {
-      await this.upsertSurfaceSlot(record);
-    }
+    await this.upsertSurfaceSlot(inventoryRecord);
 
     if (placementIssues.length > 0) {
       await this.sendEvents([
@@ -9868,7 +10138,7 @@ export class RevTurbineCustomerSdk {
 
   private applyPlacementCapsIfNeeded(
     output: PlacementOutput,
-    options: { tick?: boolean } = {},
+    options: { tick?: boolean; chained?: boolean } = {},
   ): { allowed: boolean; reason?: string } {
     if (!this.placementBehavior.enableClientCapsEnforcement) {
       return { allowed: true };
@@ -9880,7 +10150,7 @@ export class RevTurbineCustomerSdk {
     const episode = this.qualifierEpisodes.get(output.rule_id);
     const episodeCount = episode?.counts[output.output_id] ?? 0;
     const history = { seenAt: [], ...existing, episodeCount };
-    const result = checkPlacementCaps(output, key, history, Date.now());
+    const result = checkPlacementCaps(output, key, history, Date.now(), 'impression', { chained: options.chained });
 
     if (result.updatedState && tick && result.allowed) {
       this.presentationCapsByKey.set(key, result.updatedState);
@@ -9959,7 +10229,21 @@ export class RevTurbineCustomerSdk {
     } as JsonObject;
     const resolved = this.applyPriceTokens(await resolver(input, placement, ctx), providerCtx);
     const interacting = this.gateDecisionByInteraction(resolved, input);
-    if (inspect) return interacting;
+    if (inspect) {
+      // Impression history may have removed a dismissed winner before ranking.
+      // Keep the dismissal reason when no replacement is eligible, so the
+      // rendered slot doesn't fall back to content the user already closed.
+      if (!interacting.visible && interacting.reasonCodes[0] === 'no_eligible_candidate') {
+        const last = this.localDecisionsByPlacementId.get(input.placementId);
+        if (last?.visible) {
+          const previous = this.gateDecisionByInteraction(last, input);
+          if (!previous.visible) {
+            return { ...interacting, reasonCodes: previous.reasonCodes, suppressionReason: previous.suppressionReason };
+          }
+        }
+      }
+      return interacting;
+    }
     // Interaction suppression is temporary; do not cache it as a resolver
     // result or consume presentation budget for a hidden decision.
     if (resolved.visible && !interacting.visible) return interacting;
@@ -9985,8 +10269,52 @@ export class RevTurbineCustomerSdk {
    *
    * @public
    */
-  async getPlacementDecision(input: RevTurbinePlacementDecisionInput, inspection?: { current?: PlacementOutput; retainedOnly?: boolean }): Promise<RevTurbinePlacementDecision> {
-    const placement = this.placements.get(input.placementId);
+  async getPlacementDecision(input: RevTurbinePlacementDecisionInput, inspection?: {
+    current?: PlacementOutput; retainedOnly?: boolean; excludedFollowOn?: string; allowHydratedDecision?: boolean;
+  }): Promise<RevTurbinePlacementDecision> {
+    return this.resolvePlacementDecision(input, inspection);
+  }
+
+  /** Inspect a legacy slot without charging a presentation. @internal */
+  inspectLegacySlot(
+    input: RevTurbinePlacementDecisionInput,
+    current?: PlacementOutput,
+    safeMoment = false,
+  ): Promise<RevTurbinePlacementDecision> {
+    return this.resolvePlacementDecision(input, {
+      current,
+      excludeNewOverlays: !safeMoment,
+      allowHydratedDecision: safeMoment,
+    });
+  }
+
+  private scheduledEmailSlotDecision(
+    placement: RevTurbinePlacementRecord,
+    requestId: string,
+  ): RevTurbinePlacementDecision | undefined {
+    if (this.localRuntime?.resolvers?.getPlacementDecision) return undefined;
+    const slotId = this.slotIdForRecord(placement);
+    if (!slotId || this.authoredSurfaceSlotFor({ slotId })?.channel?.kind !== 'email') return undefined;
+
+    // Scheduled Email belongs to the channel runner. Suppress the browser
+    // decision before evaluating it, charging a cap, or reading a cached winner.
+    return {
+      placementId: placement.id,
+      requestId,
+      visible: false,
+      decisionSource: 'fallback',
+      reasonCodes: ['scheduled_email_slot'],
+      suppressionReason: 'scheduled_email_slot',
+      content: decisionContent('', '', ''),
+    };
+  }
+
+  private async resolvePlacementDecision(
+    input: RevTurbinePlacementDecisionInput,
+    inspection?: { current?: PlacementOutput; retainedOnly?: boolean; excludeNewOverlays?: boolean;
+      placement?: RevTurbinePlacementRecord; chainedModal?: boolean; excludedFollowOn?: string; allowHydratedDecision?: boolean },
+  ): Promise<RevTurbinePlacementDecision> {
+    const placement = inspection?.placement ?? this.placements.get(input.placementId);
     const rid = requestId();
 
     if (this.isSdkDisabled()) {
@@ -10037,6 +10365,8 @@ export class RevTurbineCustomerSdk {
 
     // A hydrated answer cannot race ahead of compatibility admission.
     if (this.getPlaybookLoadState() === 'loading') await this.whenPlaybookSettled();
+    const emailSlotDecision = this.scheduledEmailSlotDecision(placement, rid);
+    if (emailSlotDecision) return emailSlotDecision;
     const key = this.decisionCacheKey(input, runtimeContextFingerprint);
     const cached = inspection || input.moment ? undefined : this.readDecisionCache(key);
     if (cached && !cached.reasonCodes.includes('placement_retired')
@@ -10055,17 +10385,18 @@ export class RevTurbineCustomerSdk {
     }
 
     {
-      const resolver = this.getOrBuildPlacementResolver(inspection?.current, inspection?.retainedOnly);
+      const resolver = this.getOrBuildPlacementResolver(inspection?.current, inspection?.retainedOnly, inspection?.excludeNewOverlays, inspection?.chainedModal, inspection?.excludedFollowOn);
       if (resolver) {
         return this.resolveDecisionLocally(resolver, input, placement, key, legacyCtx, providerCtx, !!inspection);
       }
 
-      const localDecision = inspection || input.moment ? undefined : this.localDecisionsByPlacementId.get(input.placementId);
+      const localDecision = (!inspection || inspection.allowHydratedDecision) && !input.moment
+        ? this.localDecisionsByPlacementId.get(input.placementId) : undefined;
       if (localDecision && !this.configProvider?.deliveryEnvironment
         && !this.playbookAdmissionRefused && !this.configProvider?.hasUnreadablePayload?.()) {
         const resolved = { ...localDecision, decisionSource: 'fallback' as const };
         const interacting = this.gateDecisionByInteraction(resolved, input);
-        if (resolved.visible && !interacting.visible) return interacting;
+        if (inspection || (resolved.visible && !interacting.visible)) return interacting;
         const decision = this.gateDecisionByCaps(interacting);
         this.writeDecisionCache(key, decision, input.ttlMs);
         this.persistLocalRuntimeState();
@@ -10083,7 +10414,9 @@ export class RevTurbineCustomerSdk {
     // empty) skips the wait and fails closed immediately, as before.
     if (this.getPlaybookLoadState() === 'loading') {
       await this.whenPlaybookSettled();
-      const settledResolver = this.getOrBuildPlacementResolver(inspection?.current, inspection?.retainedOnly);
+      const emailSlotDecision = this.scheduledEmailSlotDecision(placement, rid);
+      if (emailSlotDecision) return emailSlotDecision;
+      const settledResolver = this.getOrBuildPlacementResolver(inspection?.current, inspection?.retainedOnly, inspection?.excludeNewOverlays, inspection?.chainedModal, inspection?.excludedFollowOn);
       if (settledResolver) {
         return this.resolveDecisionLocally(settledResolver, input, placement, key, legacyCtx, providerCtx, !!inspection);
       }
@@ -10295,7 +10628,7 @@ export class RevTurbineCustomerSdk {
     }
 
     const category = input.payloadId ? this.outputPlacementIndex.get(input.payloadId)?.category : undefined;
-    if (categoryBucket(category ?? '') <= 1 && input.interactionType !== 'suppress') {
+    if (categoryBucket(category ?? '') === 0 && input.interactionType !== 'suppress') {
       delete next.suppressedUntil;
     }
     this.interactionState.set(key, next);
@@ -10452,6 +10785,7 @@ export class RevTurbineCustomerSdk {
     // user-derived fallback when the integration identified no account.
     const normalized: QueuedTreatmentInteraction = {
       ...input,
+      ...(indexed?.chain ? { metadata: { ...input.metadata, ...indexed.chain } } : {}),
       ...(decisionId ? { decisionId } : {}),
       ...(segmentHandles ? { segmentHandles: [...segmentHandles] } : {}),
       ...(segmentIds ? { segmentIds: [...segmentIds] } : {}),
@@ -10500,7 +10834,9 @@ export class RevTurbineCustomerSdk {
     const rule = normalized.ruleHandle ?? indexed?.ruleHandle;
     if (rule && (normalized.interactionType === 'cta_clicked' || normalized.interactionType === 'dismiss')) {
       const suffix = normalized.interactionType === 'dismiss' ? 'dismissed' : 'cta_clicked';
-      this.emitMoment(`${rule}_${suffix}`, undefined, 'revturbine');
+      this.emitMoment(`${rule}_${suffix}`, undefined, 'revturbine',
+        normalized.interactionType === 'cta_clicked' && typeof normalized.metadata?.cta_follow_on === 'string'
+          ? normalized.metadata.cta_follow_on : undefined);
     }
 
     // The ONE report of this interaction: the full record rides the clickstream
@@ -11156,6 +11492,7 @@ export class RevTurbineCustomerSdk {
       observed_only: false,
       account_id: this.userContext.account_id,
       email: this.userContext.email,
+      ...(this.userContext.email_type !== undefined ? { email_type: this.userContext.email_type } : {}),
       // BL-0421: the plan matching identity and the delivered built-in
       // dimensions, read-only (copies), as the RevTurbineUserContext TSDoc
       // promises.
@@ -11293,7 +11630,8 @@ export class RevTurbineCustomerSdk {
    * token (`rt_client_`, minted by the customer's backend via the server SDK's
    * `clientSessions.create`), maps the client-safe fields (trial state, coarse
    * billing health) into the UserContext, and merges them in — these fields are
-   * RevTurbine-authoritative, so they refresh the held context.
+   * RevTurbine-authoritative, so they refresh the held context. An explicitly
+   * writable email-type grant also synchronizes the current app-supplied enum.
    *
    * The token is held in memory only (never storage / URL / logs). Enrichment is
    * best-effort: a network error or non-200 never throws into the app; on 401
@@ -11302,7 +11640,52 @@ export class RevTurbineCustomerSdk {
    *
    * @param clientToken the `rt_client_` token; when omitted, reuses the last one.
    */
-  async fetchClientContext(clientToken?: string): Promise<void> {
+  fetchClientContext(clientToken?: string): Promise<void> {
+    const environment = this.configProvider?.deliveryEnvironment?.admitted;
+    const generation = this.clientContextGeneration;
+    const previous = this.clientContextRequest;
+    if (previous?.generation === generation && previous.environment === environment) {
+      if (!clientToken || previous.token === clientToken || this.clientContextToken === clientToken) return previous.task;
+      return previous.task.then(() => {
+        if (this.clientContextGeneration === generation && this.configProvider?.deliveryEnvironment?.admitted === environment) {
+          return this.fetchClientContext(clientToken);
+        }
+      });
+    }
+
+    const initialIntent = this.emailTypeIntent;
+    const task = this.fetchClientContextOnce(clientToken).finally(() => {
+      if (this.clientContextRequest?.task !== task) return;
+      this.clientContextRequest = undefined;
+      if (this.emailTypeIntent && this.emailTypeIntent !== initialIntent
+        && this.clientContextGeneration === generation && this.configProvider?.deliveryEnvironment?.admitted === environment) {
+        // An edit during I/O queues only the newest intent. A failed request with
+        // no new edit never schedules a retry.
+        void this.fetchClientContext();
+      }
+    });
+    this.clientContextRequest = { generation, environment, token: clientToken, task };
+    return task;
+  }
+
+  private resetEmailTypeSync(): void {
+    this.emailTypeIntent = undefined;
+    this.emailTypeHintSource = undefined;
+    this.emailTypeHintDisabledToken = undefined;
+    this.emailTypeRetry = undefined;
+    this.lastServerContextHash = undefined;
+  }
+
+  private captureEmailTypeIntent(input: Pick<RevTurbineUserContext, 'email' | 'email_type'>): boolean {
+    if (this.identifiedUserId === undefined || (input.email === undefined && input.email_type === undefined)) return false;
+    const value = this.userContext.email_type;
+    const environment = this.configProvider?.deliveryEnvironment?.admitted;
+    if (value === undefined || (this.emailTypeIntent?.value === value && this.emailTypeIntent?.environment === environment)) return false;
+    this.emailTypeIntent = { value, environment };
+    return true;
+  }
+
+  private async fetchClientContextOnce(clientToken?: string, retried = false): Promise<void> {
     const admission = this.configProvider?.deliveryEnvironment;
     if (this.disposed || admission && (!admission.admitted || admission.failure)) return;
     const requestedUser = this.identifiedUserId;
@@ -11329,47 +11712,75 @@ export class RevTurbineCustomerSdk {
 
     try {
       const destination = credentialDestination(this.endpointFor('clientContext', '/api/sdk/client-context'));
-      const response = await fetch(admission ? admission.selector(destination) : destination, {
+      const read = () => fetch(admission ? admission.selector(destination) : destination, {
         redirect: 'error',
         method: 'GET',
-        headers: { authorization: `Bearer ${token}` },
+        headers: { authorization: `Bearer ${token}`, accept: CLIENT_EMAIL_TYPE_CONTEXT_ACCEPT },
       });
-      if (!isCurrent()) return;
+      const isLive = () => isCurrent() && this.clientContextToken === token;
+      const remint = async () => {
+        if (!isLive()) return;
+        this.clientContextToken = undefined;
+        if (retried || !this.clientSessionProvider) return;
+        const fresh = await this.mintClientSessionToken();
+        if (fresh && isCurrent() && !this.clientContextToken) await this.fetchClientContextOnce(fresh, true);
+      };
+      const hasCurrentScope = (value: ClientSafeContextResponse) => isRecord(value)
+        && (!admission?.scoped || value.environment_id === admission.admitted)
+        && (!admission || !('environment_id' in value) || value.environment_id === admission.admitted);
+
+      let response = await read();
+      if (!isLive()) return;
       if (!response.ok) {
         const scopeCode = await environmentResponseCode(response);
         if (scopeCode) {
-          if (isCurrent() && !this.contextScopeWarnings.has(scopeCode)) {
+          if (isLive() && !this.contextScopeWarnings.has(scopeCode)) {
             this.contextScopeWarnings.add(scopeCode);
             warnInDevelopmentBuild(`[RevTurbine] Optional client context is unavailable (${scopeCode}); the admitted Playbook remains active.`);
           }
-          return;
-        }
-        if (response.status === 401) {
-          // Expired or revoked (these tokens live ~10 minutes). Re-mint ONCE
-          // and retry, so a long-lived session keeps enriching without the
-          // app tracking `expires_at` itself. `retriedAfterMint` bounds it:
-          // a backend minting bad tokens must not become a request loop.
-          this.clientContextToken = undefined;
-          if (this.clientSessionProvider && !this.retriedClientContextAfterMint) {
-            const fresh = await this.mintClientSessionToken();
-            if (fresh && isCurrent()) {
-              this.retriedClientContextAfterMint = true;
-              try {
-                await this.fetchClientContext(fresh);
-              } finally {
-                this.retriedClientContextAfterMint = false;
-              }
-            }
-          }
-        }
+        } else if (response.status === 401) await remint();
         return;
       }
-      const data = (await response.json()) as ClientSafeContextResponse; // sdk-ok: boundary-parse — client-context response
-      if (!isCurrent()) return;
-      if (admission?.scoped && (!isRecord(data) || data.environment_id !== admission.admitted)) return;
-      if (admission && isRecord(data) && 'environment_id' in data
-        && data.environment_id !== admission.admitted) return;
-      const patch = this.dropStalePostConversionPlan(this.mapClientSafeContext(data));
+      let data = (await response.json()) as ClientSafeContextResponse; // sdk-ok: boundary-parse — legacy client-context response
+      if (!isLive() || !hasCurrentScope(data)) return;
+      let negotiated = isEmailTypeContextResponse(response);
+      if (negotiated && data.subject !== requestedUser) return;
+      let hint = negotiated ? readEmailTypeHintState(data) : undefined;
+      const environment = admittedEnvironment ?? 'production';
+      const pendingIntent = this.emailTypeIntent;
+      if (pendingIntent && pendingIntent.environment === undefined) pendingIntent.environment = environment;
+      const retryAt = this.emailTypeRetry?.environment === environment ? this.emailTypeRetry.at : 0;
+      // The write always goes to the configured SDK host, never a URL returned
+      // by the server. An overridden legacy read endpoint remains read-only.
+      if (hint?.writable && pendingIntent?.environment === environment && this.emailTypeHintDisabledToken !== token
+        && Date.now() >= retryAt && !this.hasEndpointOverride('clientContext')) {
+        const writeDestination = credentialDestination(`${this.endpoint}/api/sdk/client-email-type`);
+        const url = admission ? admission.selector(writeDestination) : writeDestination;
+        for (let attempt = 0; attempt < 2 && hint?.writable && isLive(); attempt += 1) {
+          const intent = this.emailTypeIntent;
+          if (!intent || (intent.environment !== undefined && intent.environment !== environment)) break;
+          intent.environment = environment;
+          const result = await writeEmailTypeHint(url, token, hint, intent.value).catch(() => ({ kind: 'unavailable' }) as const);
+          if (!isLive()) return;
+          if (result.kind === 'expired') { await remint(); return; }
+          if (result.kind === 'disabled') this.emailTypeHintDisabledToken = token;
+          if (result.kind === 'limited') this.emailTypeRetry = { environment, at: result.retryAt };
+          if (result.kind !== 'acknowledged' && (result.kind !== 'conflict' || attempt > 0)) break;
+          if (result.kind === 'acknowledged' && this.emailTypeIntent === intent) this.emailTypeIntent = undefined;
+
+          response = await read();
+          if (!isLive()) return;
+          if (response.status === 401) { await remint(); return; }
+          if (!response.ok) break;
+          const refreshed = (await response.json()) as ClientSafeContextResponse; // sdk-ok: boundary-parse — legacy client-context response
+          if (!isLive() || !hasCurrentScope(refreshed) || refreshed.subject !== requestedUser) return;
+          data = refreshed;
+          negotiated = isEmailTypeContextResponse(response);
+          hint = negotiated ? readEmailTypeHintState(data) : undefined;
+          if (result.kind === 'acknowledged') break;
+        }
+      }
+      const patch = this.dropStalePostConversionPlan(this.mapClientSafeContext(data, !negotiated || hint !== undefined));
       if (Object.keys(patch).length === 0) return;
 
       // Surface the token-authenticated server signals into the `traits:server`
@@ -11418,7 +11829,16 @@ export class RevTurbineCustomerSdk {
         (await computeUserContextHash(serverHashInput)) +
         `:${patch.payment_at_risk === true ? 1 : 0}` +
         `:${this.stableStringify(patch.builtin_dimensions ?? null)}`;
-      if (nextHash === this.lastServerContextHash) return;
+      if (!isLive()) return;
+      // A sparse or malformed refresh carries no replacement for the last
+      // accepted email value or its provenance.
+      const source = patch.builtin_dimensions?.email_type !== undefined
+        ? hint?.source
+        : this.emailTypeHintSource;
+      const sourceChanged = this.emailTypeHintSource !== source;
+      this.emailTypeHintSource = source;
+      if (nextHash === this.lastServerContextHash && !sourceChanged) return;
+      if (sourceChanged) this.markSegmentsDirtyForFields(['rt_email_type']);
       this.lastServerContextHash = nextHash;
       this.applyUserContextPatch(patch);
     } catch {
@@ -11445,17 +11865,11 @@ export class RevTurbineCustomerSdk {
     }
   }
 
-  /**
-   * Kick off the client-context loop when — and only when — the app supplied
-   * a `clientSession` minter (plan 191 REQ-5). Fire-and-forget by design:
-   * called from the constructor and from `identify()`, neither of which may
-   * block on the network.
-   */
   /** The auto client-context fetch in flight, so overlapping triggers share one mint. */
   private clientContextFetchInFlight: Promise<void> | null = null;
 
-  private autoFetchClientContext(): void {
-    if (!this.clientSessionProvider) return;
+  private autoFetchClientContext(useHeldToken = false): void {
+    if (!this.clientSessionProvider && !(useHeldToken && this.clientContextToken)) return;
     // One fetch (and so at most one mint) at a time: init kicks one from the
     // constructor and `initRevTurbine({ user })` identifies straight after,
     // which used to mint a second token for the same session.
@@ -11483,14 +11897,14 @@ export class RevTurbineCustomerSdk {
       this.autoFetchClientContext();
       return;
     }
+    const generation = this.clientContextGeneration;
     void pending.then(() => {
-      this.clientContextToken = undefined;
-      this.autoFetchClientContext();
+      if (this.clientContextGeneration === generation && !this.clientContextToken) this.autoFetchClientContext();
     });
   }
 
   /** Map the client-safe context response into a UserContext patch (plan 157). */
-  private mapClientSafeContext(data: ClientSafeContextResponse): Partial<HeldUserContext> {
+  private mapClientSafeContext(data: ClientSafeContextResponse, acceptEmailType: boolean): Partial<HeldUserContext> {
     const patch: Partial<HeldUserContext> = {};
 
     const states = ['active', 'running_out', 'expired', 'converted', 'none'] as const;
@@ -11541,8 +11955,10 @@ export class RevTurbineCustomerSdk {
     // function does not merge against the held context. Skipped entirely when
     // the server evaluated nothing, so a context that never carried
     // `builtin_dimensions` keeps its exact shape.
-    if (data.builtin_dimensions && Object.keys(data.builtin_dimensions).length > 0) {
-      patch.builtin_dimensions = data.builtin_dimensions;
+    if (data.builtin_dimensions) {
+      const { email_type, ...otherDimensions } = data.builtin_dimensions;
+      const dimensions = acceptEmailType ? data.builtin_dimensions : otherDimensions;
+      if (Object.keys(dimensions).length > 0) patch.builtin_dimensions = dimensions;
     }
 
     return patch;
@@ -11624,6 +12040,12 @@ export class RevTurbineCustomerSdk {
     metadata?: RevTurbineImpressionMetadata,
   ): Promise<void> {
     if (this.identifiedUserId === undefined) return; // ST-1416: no user, no history.
+    const ref = payloadId ? this.outputPlacementIndex.get(payloadId) : undefined;
+    const pending = ref && this.unpresentedChainedOutputs.get(ref);
+    if (ref && pending?.rule_id === placementId) {
+      this.applyPlacementCapsIfNeeded(pending, { chained: true });
+      this.unpresentedChainedOutputs.delete(ref);
+    }
     await this.impressionHistory.recordImpression(
       placementId,
       payloadId,
@@ -11960,8 +12382,8 @@ export class RevTurbineCustomerSdk {
    *
    * It also validates the CTA paths authored on the Playbook's placements
    * (`open_checkout`, `view_plans`, `extend_trial`, …): each needs a resolver,
-   * a server action or a `registerCtaResolver()` entry, except `dismiss` and
-   * `snooze`, which the SDK handles. Those gaps are reported with
+   * a server action or a `registerCtaResolver()` entry, except actions the
+   * SDK handles: `dismiss`, `snooze`, and `open_rt_placement`. Gaps are reported with
    * `source: 'cta_path'` and the owning `placementId`. The deprecated names
    * `open_checkout_modal` and `navigate_to_plans` count as `open_checkout` and
    * `view_plans`.
@@ -12044,14 +12466,14 @@ export class RevTurbineCustomerSdk {
     }
 
     // BUG-1192: placement CTAs dispatch through the same resolver registry, so
-    // an authored CTA path with no resolver is a gap too. `dismiss` and
-    // `snooze` are handled by the SDK itself; an app server action, an init
+    // an authored CTA path with no resolver is a gap too. Built-in placement
+    // actions need no app handler; an app server action, an init
     // resolver or an explicit registerCtaResolver() entry all count as covered.
     const ctaRegistry = getDefaultCtaResolverRegistry();
     let totalCtaPaths = 0;
     let resolvedCtaPaths = 0;
     for (const cta of this.authoredPlacementCtas(playbook)) {
-      if (cta.path === 'dismiss' || cta.path === 'snooze') continue;
+      if (cta.path === 'dismiss' || cta.path === 'snooze' || cta.path === 'open_rt_placement') continue;
       totalCtaPaths += 1;
       if (
         hasResolverFor(cta.path)
@@ -12276,6 +12698,11 @@ export class RevTurbineCustomerSdk {
     const metadata: RevTurbineCheckoutMetadataBag = {
       revturbine_output_id: outputId,
       revturbine_placement_id: ref.placementId,
+      ...(ref.chain ? {
+        revturbine_origin_output_id: ref.chain.origin_output_id,
+        ...(ref.chain.origin_placement_id ? { revturbine_origin_placement_id: ref.chain.origin_placement_id } : {}),
+        ...(ref.chain.origin_decision_id ? { revturbine_origin_decision_id: ref.chain.origin_decision_id } : {}),
+      } : {}),
       ...(userId ? { revturbine_user_id: userId } : {}),
       ...(account.fallback ? {} : { revturbine_account_id: account.value }),
       ...(ref.decisionId ? { revturbine_decision_id: ref.decisionId } : {}),
@@ -12562,6 +12989,7 @@ export class RevTurbineCustomerSdk {
       id: userId,
       account_id: ctx.account_id,
       email: ctx.email,
+      email_type: ctx.email_type,
       plan_handle:
         typeof ctx.plan_handle === 'string' && ctx.plan_handle.trim() !== ''
           ? ctx.plan_handle.trim()
@@ -12573,6 +13001,7 @@ export class RevTurbineCustomerSdk {
       custom: ctx.custom,
       personalization: ctx.personalization,
     }, 'identify');
+    const emailTypeChanged = this.captureEmailTypeIntent(ctx);
     this.recalculateDerivedUsageTraits();
     this.markSegmentsDirtyFromContextChange(previousContext, this.userContext);
     // ST-1416: user-scoped storage follows the identified user. Moving to a
@@ -12597,7 +13026,7 @@ export class RevTurbineCustomerSdk {
     if (switchedUser) {
       this.remintClientContextForSwitch();
     } else {
-      this.autoFetchClientContext();
+      this.autoFetchClientContext(emailTypeChanged);
     }
     // A pending optimistic conversion belongs to the identity that converted
     // (BL-0004) — carrying it across an identify would suppress the new user's
@@ -12652,6 +13081,7 @@ export class RevTurbineCustomerSdk {
    * the context is left fully empty (hard reset).
    */
   private clearAllUserState({ reinfer }: { reinfer: boolean }): void {
+    this.resetEmailTypeSync();
     const previousContext = this.userContext;
     this.userContext = {
       usage: {},
@@ -12829,15 +13259,16 @@ export class RevTurbineCustomerSdk {
   }
 
   /** Subscribe a mounted inline or overlay slot to safe presentation moments. */
-  onMoment(listener: (name?: string) => void): () => void {
+  onMoment(listener: (name?: string, excludedFollowOn?: string) => void): () => void {
     this.momentListeners.add(listener);
     return () => { this.momentListeners.delete(listener); };
   }
 
-  private notifyMomentListeners(momentName?: string): void {
+  private notifyMomentListeners(momentName?: string, excludedFollowOn?: string): void {
     for (const listener of [...this.momentListeners]) {
       try {
-        listener(momentName);
+        if (excludedFollowOn) listener(momentName, excludedFollowOn);
+        else listener(momentName);
       } catch {
         warnInDevelopmentBuild('A slot could not evaluate the moment.');
       }
@@ -12853,7 +13284,18 @@ export class RevTurbineCustomerSdk {
     this.emitMoment(name, properties, 'app');
   }
 
-  private emitMoment(name: string | undefined, properties: SdkEventProperties | undefined, source: 'app' | 'revturbine'): void {
+  /** @internal The single mounted overlay modal lane consumes follow-on decisions. */
+  onChainedPlacement(listener: (decision: RevTurbineChainedPlacementDecision, moment: string) => void): () => void {
+    this.chainedPlacementListeners.add(listener);
+    return () => { this.chainedPlacementListeners.delete(listener); };
+  }
+
+  private emitMoment(
+    name: string | undefined,
+    properties: SdkEventProperties | undefined,
+    source: 'app' | 'revturbine',
+    excludedFollowOn?: string,
+  ): void {
     if (this.disposed) return;
     const momentName = name ? namespacePlatformCollision(normalizeEventType(name)) : undefined;
     const playbook = isDevelopmentBuild() && momentName ? this.getConfiguredPlaybook() : undefined;
@@ -12862,7 +13304,7 @@ export class RevTurbineCustomerSdk {
       warnInDevelopmentBuild('No placement in the current Playbook uses this named moment.');
     }
     if (!this.momentListeners.size) warnInDevelopmentBuild('A moment was sent with no mounted inline or overlay slot.');
-    this.notifyMomentListeners(momentName);
+    this.notifyMomentListeners(momentName, excludedFollowOn);
     const marker = momentName || 'rt_moment';
     const marked = { ...properties, moment: marker, moment_source: source };
     this.markedMomentProperties.add(marked);

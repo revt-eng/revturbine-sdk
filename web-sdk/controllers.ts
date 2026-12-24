@@ -28,6 +28,7 @@
  * ```
  */
 
+import { isOverlayProtected } from './placements/overlay-protection';
 import type { EventPayloadInput } from '@revt-eng/schema';
 import type {
   RevTurbineCustomerSdk,
@@ -68,7 +69,7 @@ import type { RevTurbineTheme, RevTurbineThemeInput } from './theme/types';
 import { baseThemeForScheme, mergeTheme } from './theme/defaults';
 import { loadTheme } from './theme/theme-loader';
 import { normalizeSlotRoute } from './slot-route';
-import { GATED_SURFACE_TEMPLATE_IDS } from './placements/surface-slot-constants';
+import { GATED_SURFACE_TEMPLATE_IDS, isModalOrToast } from './placements/surface-slot-constants';
 
 // ── Change listener type ────────────────────────────────────────────────────
 
@@ -93,7 +94,9 @@ type MessageBlockDecisionProvenance = PlacementOutput & {
  */
 export interface PlacementControllerOptions {
   /** Mounted slot policy. Omit for the legacy, imperative controller lifecycle. */
-  slotKind?: 'inline' | 'overlay';
+  slotKind?: 'inline' | 'overlay' | 'legacy';
+  /** The SDK owns the visual root for this controller. @internal */
+  renderAdmission?: boolean;
   /** Placement configuration (name, scope key, metadata). */
   placement?: RevTurbinePlacementConfig;
   /** Canonical surface slot configuration (preferred over `placement`). */
@@ -241,6 +244,13 @@ export class PlacementController {
   private _impressionTracked = false;
   private _loadSeq = 0;
   private _rendered = false;
+  private _needsRenderAdmission = false;
+  private _renderAdmissionRetry?: {
+    moment?: string;
+    cause: 'safe' | 'qualifier';
+    excludedFollowOn?: string;
+    rejectedOutputs?: ReadonlySet<string>;
+  };
   private _exposed = false;
   private _exposureBasis: ExposureBasis | null = null;
   // Dedup key for the slot lifecycle diagnostics (plan 144 TASK-10 / spec §10.1).
@@ -403,6 +413,15 @@ export class PlacementController {
     return this.options.placementExposure ?? 'legacy_resolution';
   }
 
+  /** Whether the current occurrence passed its render admission. @internal */
+  get hasRendered(): boolean {
+    return this._rendered;
+  }
+
+  private get usesRenderAdmission(): boolean {
+    return this.options.renderAdmission === true || this.options.slotKind !== undefined;
+  }
+
   /**
    * Called when the placement's visual root renders (plan 144 TASK-11). Emits
    * `placement_rendered` once, and under `placementExposure: 'render'` credits
@@ -410,9 +429,45 @@ export class PlacementController {
    */
   markRendered(): void {
     if (this._rendered) return;
+    if (this.usesRenderAdmission) {
+      const decision = this._decision;
+      if (!decision?.visible) return;
+      if (this._needsRenderAdmission) {
+        this._needsRenderAdmission = false;
+        const protectedOverlay = this.options.slotKind === 'overlay' && isOverlayProtected(this.sdk);
+        if (protectedOverlay) {
+          this.hidePresentation();
+          return;
+        }
+        if (!this.sdk.admitSlotPresentation(decision, this.options.surfaceSlot?.id ?? '', this._placementId)) {
+          const retry = this._renderAdmissionRetry;
+          this.hidePresentation();
+          // A different slot can use the allowance between selection and
+          // commit. Rank backups at the same opportunity without redrawing a
+          // rejected payload if a custom resolver keeps returning it.
+          const outputId = decision.output?.output_id;
+          if (retry && outputId && !retry.rejectedOutputs?.has(outputId)) {
+            const seq = this._loadSeq;
+            const rejectedOutputs = new Set(retry.rejectedOutputs).add(outputId);
+            queueMicrotask(() => {
+              if (seq === this._loadSeq) void this.load(retry.moment, retry.cause, {
+                excludedFollowOn: retry.excludedFollowOn,
+                rejectedOutputs,
+              });
+            });
+          }
+          return;
+        }
+        this._renderAdmissionRetry = undefined;
+      }
+    }
     this._rendered = true;
     this.emitPlacementLifecycle('placement_rendered', null);
-    if (this.exposureMode === 'render') this.fireImpression('render');
+    if (this.exposureMode === 'render' || (this.usesRenderAdmission && this.exposureMode === 'legacy_resolution')) {
+      this.fireImpression('render');
+    } else if (this.usesRenderAdmission && this.exposureMode === 'viewport' && !exposureManager.supported) {
+      this.fireImpression('render_fallback');
+    }
     this.notify();
   }
 
@@ -427,7 +482,7 @@ export class PlacementController {
    * @param basis - how exposure was established; defaults to `'viewport'`
    */
   markVisible(basis: ExposureBasis = 'viewport'): void {
-    if (this._exposed) return;
+    if (this._exposed || (this.usesRenderAdmission && !this._rendered)) return;
     this._exposed = true;
     this._exposureBasis = basis;
     this.emitPlacementLifecycle('placement_exposed', basis);
@@ -521,13 +576,15 @@ export class PlacementController {
    * identity, resolved decision facts, and the lifted `decision_id`. Best-effort
    * fields default to `null` before a decision resolves.
    */
-  // Return type inferred: the literal shape must satisfy the slot events'
-  // payload contract, which the typed emit surface checks at compile time.
-  private slotContext() {
+  private slotContext(): EventPayloadInput<'slot_evaluated'> {
     const decision = this._decision;
     const slot = this.options.surfaceSlot;
+    const mountedKind = this.options.slotKind;
+    const slotKind = mountedKind === 'inline' || mountedKind === 'overlay' ? mountedKind
+      : slot?.metadata?.surface_slot_category === 'gated' ? 'gate' : undefined;
     return {
-      surface_slot_id: decision?.output?.surface?.slot_id ?? slot?.id ?? null,
+      surface_slot_id: slot?.id ?? decision?.output?.surface?.slot_id ?? null,
+      ...(slotKind === undefined ? {} : { slot_kind: slotKind }),
       slot_name: slot?.name ?? null,
       template_ids: slot?.surfaceTemplateIds ?? null,
       template_id: decision?.output?.surface?.template ?? null,
@@ -663,11 +720,18 @@ export class PlacementController {
    * When `autoTrackImpression` is true (default), a visible decision
    * automatically records an impression event.
    */
-  async load(moment?: string, cause: 'safe' | 'qualifier' = 'safe'): Promise<RevTurbinePlacementDecision | null> {
+  async load(
+    moment?: string,
+    cause: 'safe' | 'qualifier' = 'safe',
+    options?: { followOn?: RevTurbinePlacementDecision; excludedFollowOn?: string; rejectedOutputs?: ReadonlySet<string> },
+  ): Promise<RevTurbinePlacementDecision | null> {
     const opts = this.options;
+    const followOn = options?.followOn;
     const current = this._decision?.visible ? this._decision.output : undefined;
     const passiveOverlay = opts.slotKind === 'overlay' && cause === 'qualifier';
-    const evaluationMoment = passiveOverlay ? this._presentingMoment : moment;
+    const passiveLegacySlot = opts.slotKind === 'legacy' && cause === 'qualifier';
+    const mountedSlot = this.usesRenderAdmission;
+    const evaluationMoment = passiveOverlay || passiveLegacySlot ? this._presentingMoment : moment;
     const resolvedUserId = opts.userId || this.sdk.getUserContext().user_id;
 
     if (!resolvedUserId) {
@@ -698,7 +762,7 @@ export class PlacementController {
       if (seq !== this._loadSeq) return this._decision;
 
       // Fetch decision
-      const decision = await this.sdk.getPlacementDecision({
+      const input = {
         placementId: this._placementId,
         userId: resolvedUserId,
         contextMode: opts.contextMode,
@@ -706,21 +770,38 @@ export class PlacementController {
         traits: opts.traits,
         ttlMs: opts.ttlMs,
         ...(evaluationMoment ? { moment: evaluationMoment } : {}),
-      }, ...(opts.slotKind ? [{ current, retainedOnly: passiveOverlay }] : []));
+      };
+      const inspection = {
+        current,
+        retainedOnly: passiveOverlay,
+        ...(opts.slotKind === undefined && mountedSlot ? { allowHydratedDecision: true } : {}),
+        ...(options?.excludedFollowOn ? { excludedFollowOn: options.excludedFollowOn } : {}),
+      };
+      const decision = followOn ?? (opts.slotKind === 'legacy'
+        ? await this.sdk.inspectLegacySlot(input, current, !passiveLegacySlot)
+        : await this.sdk.getPlacementDecision(input, ...(mountedSlot ? [inspection] : [])));
       if (seq !== this._loadSeq) return this._decision;
-      if (opts.slotKind) {
+      if (decision.output && options?.rejectedOutputs?.has(decision.output.output_id)) return this._decision;
+      if (mountedSlot) {
         const next = decision.visible ? decision.output : undefined;
-        const same = !!current && !!next && current.rule_id === next.rule_id && current.output_id === next.output_id;
+        const same = !followOn && !!current && !!next && current.rule_id === next.rule_id && current.output_id === next.output_id;
         if (next && this._dismissedRule === next.rule_id &&
             (cause === 'qualifier' || moment === `${next.rule_id}_dismissed`)) return this._decision;
         if (cause === 'safe') this._dismissedRule = undefined;
-        if (passiveOverlay && !same) {
-          if (current) this.hidePresentation();
+        if (!same && (passiveOverlay || (passiveLegacySlot && isModalOrToast(next?.surface.type)))) {
+          if (current && (passiveOverlay || isModalOrToast(current.surface.type))) this.hidePresentation();
           return this._decision;
         }
-        if (current && opts.slotKind === 'overlay' && !same && !(moment && next?.category === 'fixed')) return this._decision;
-        if (next && !same) {
-          if (!this.sdk.admitSlotPresentation(decision, opts.surfaceSlot?.id ?? '')) return this._decision;
+        if (current && opts.slotKind === 'overlay' && !same && !((moment || followOn) && next?.category === 'fixed')) return this._decision;
+        if (decision.visible && !same) {
+          if (opts.slotKind === 'overlay' && isOverlayProtected(this.sdk)) return this._decision;
+          this._needsRenderAdmission = next !== undefined;
+          this._renderAdmissionRetry = followOn ? undefined : {
+            moment: evaluationMoment,
+            cause,
+            excludedFollowOn: options?.excludedFollowOn,
+            rejectedOutputs: options?.rejectedOutputs,
+          };
           this._impressionTracked = false;
           this._rendered = false;
           this._exposed = false;
@@ -728,6 +809,7 @@ export class PlacementController {
           this._presentingMoment = moment;
         }
       }
+      if (opts.slotKind === 'legacy' && cause === 'safe') this._presentingMoment = moment;
       this._decision = decision;
 
       // BL-0177 — the Playbook is still loading and this decision only says so.
@@ -751,17 +833,12 @@ export class PlacementController {
       // (filled / empty / suppressed), deduped for the cache lifetime (spec §10.1).
       this.emitSlotResolution();
 
-      // Fire the resolution-time impression only for the modes that credit a
-      // presentation at resolution (plan 144 TASK-11). `legacy_resolution` (the
-      // default) always does — today's behavior, unchanged. `viewport` does too
-      // ONLY when IntersectionObserver is unavailable (Q-8 fallback: emit as we
-      // do today), tagged `render_fallback`. `render` and viewport-with-observer
-      // defer to markRendered / markVisible.
+      // Preserve resolution-time telemetry for callers drawing their own
+      // surfaces. SDK slots confirm admission at the visual root first.
       const mode = this.exposureMode;
-      if (mode === 'legacy_resolution') {
-        this.fireImpression('legacy_resolution');
-      } else if (mode === 'viewport' && !exposureManager.supported) {
-        this.fireImpression('render_fallback');
+      if (!mountedSlot) {
+        if (mode === 'legacy_resolution') this.fireImpression('legacy_resolution');
+        else if (mode === 'viewport' && !exposureManager.supported) this.fireImpression('render_fallback');
       }
 
       return decision;
@@ -785,10 +862,12 @@ export class PlacementController {
 
   /** Re-fetch the placement decision (clears impression + render + exposure tracking). */
   async refresh(): Promise<RevTurbinePlacementDecision | null> {
-    this._impressionTracked = false;
-    this._rendered = false;
-    this._exposed = false;
-    this._exposureBasis = null;
+    if (!this.usesRenderAdmission) {
+      this._impressionTracked = false;
+      this._rendered = false;
+      this._exposed = false;
+      this._exposureBasis = null;
+    }
     // An explicit refresh is a fresh load cycle, so the config-race budget
     // resets with it (BL-0177).
     this._configRetries = 0;
@@ -799,6 +878,8 @@ export class PlacementController {
   hidePresentation(): void {
     this._loadSeq++;
     this._isLoading = false;
+    this._needsRenderAdmission = false;
+    this._renderAdmissionRetry = undefined;
     if (this._decision?.visible) {
       this._decision = { ...this._decision, visible: false };
       this.notify();
@@ -896,6 +977,8 @@ export class PlacementController {
     this._exposed = false;
     this._exposureBasis = null;
     this._lastSlotKey = null;
+    this._needsRenderAdmission = false;
+    this._renderAdmissionRetry = undefined;
     this._loadSeq++;
     this.notify();
   }
@@ -907,6 +990,8 @@ export class PlacementController {
     return {
       cta_index: index, cta_label: cta.label,
       cta_target: typeof cta.path.type === 'string' ? cta.path.type : 'dismiss',
+      ...(cta.path.type === 'open_rt_placement' && typeof cta.path.placement_handle === 'string'
+        ? { cta_follow_on: cta.path.placement_handle } : {}),
       ...(cta.role === undefined ? {} : { cta_role: cta.role }), cta_role_overridden: cta.role_overridden,
     };
   }
@@ -982,6 +1067,8 @@ export interface EntitlementGateOptions {
    * a placement and one is not attached to the entitlement response.
    */
   gatePlacementRequest?: Omit<RevTurbinePlacementRequestConfig, 'entitlementHandle'>;
+  /** @internal Identity of the declarative Gate that owns this check. */
+  gateSlot?: Pick<RevTurbineSurfaceSlotConfig, 'id' | 'name'>;
 }
 
 /**
@@ -1191,6 +1278,8 @@ export class EntitlementGate {
     } else if (res.placement) {
       this._gatedPlacement = res.placement;
     } else {
+      // Let a declarative Gate arbitrate the modal lane while its denied placement is resolving.
+      if (this.options.gateSlot) this.notify();
       this._gatedPlacement = await this.resolveGatedPlacement(handle, res, gatePlacementRequest);
     }
   }
@@ -1343,10 +1432,12 @@ export class EntitlementGate {
     const key = `${handle}|${res.status}`;
     if (this._lastEvaluatedKey === key) return;
     this._lastEvaluatedKey = key;
+    const gateSlot = this.options.gateSlot;
     try {
       void this.sdk.emitPlatformEvent('gate_evaluated', {
         entitlement_handle: handle,
         outcome: res.status, // 'allowed' | 'limited' | 'denied'
+        ...(gateSlot?.id ? { gate_id: gateSlot.id, slot_name: gateSlot.name } : {}),
         gated: entitlementResultDenies(res),
         reason: res.reason ?? null,
         limit: res.limit ?? null,

@@ -482,3 +482,54 @@ describe('builtin_dimensions never enters the browser context from the app (BL-0
     expect(heldContext(sdk)).not.toHaveProperty('builtin_dimensions');
   });
 });
+
+
+describe('local runtime email storage (ST-1837)', () => {
+  const storageKey = 'revturbine:tenant_identity:local-runtime';
+
+  it('keeps the app-supplied address in memory across local storage writes', () => {
+    const store = new InMemoryStorage();
+    const sdk = makeLocalSdk({ persistentStorage: store, user: { id: 'user_1', email: 'current@example.com' } });
+    sdk.update({ plan_handle: 'starter' });
+    expect(sdk.getUserContext().email).toBe('current@example.com');
+    expect(sdk.getUserContext().email_type).toBe('business');
+    const saved = JSON.parse(store.getItem(storageKey) ?? '{}').userContext;
+    expect(saved).toMatchObject({ id: 'user_1', plan_handle: 'starter' });
+    expect(saved).not.toHaveProperty('email');
+    sdk.dispose();
+  });
+
+  it('uses a valid coarse hint when no address exists and clears it on a user switch', () => {
+    const sdk = makeLocalSdk();
+    sdk.identify('first', { email_type: 'personal' });
+    sdk.update({ plan_handle: 'starter' });
+    expect(sdk.getUserContext().email_type).toBe('personal');
+    sdk.identify('second');
+    expect(sdk.getUserContext().email_type).toBeUndefined();
+    sdk.identify('second', { email: 'buyer@example.com', email_type: 'personal' });
+    expect(sdk.getUserContext().email_type).toBe('business');
+    sdk.dispose();
+  });
+
+  it('keeps a fresh startup hint ahead of a persisted hint for the same user', () => {
+    const store = new InMemoryStorage();
+    store.setItem(storageKey, JSON.stringify({ userContext: { id: 'user_1', email_type: 'personal' } }));
+    const sdk = makeLocalSdk({ persistentStorage: store, user: { id: 'user_1', email_type: 'business' } });
+    expect(sdk.getUserContext().email_type).toBe('business');
+    sdk.dispose();
+  });
+
+  it('cleans a legacy stored address while still restoring other context', () => {
+    const store = new InMemoryStorage();
+    store.setItem(storageKey, JSON.stringify({
+      userContext: { id: 'user_1', email: 'old@example.com', plan_handle: 'starter' },
+    }));
+    const sdk = makeLocalSdk({ persistentStorage: store, user: { id: 'user_1' } });
+    expect(sdk.getUserContext().email).toBeUndefined();
+    expect(sdk.getUserContext().plan_handle).toBe('starter');
+    const saved = JSON.parse(store.getItem(storageKey) ?? '{}').userContext;
+    expect(saved).toMatchObject({ id: 'user_1', plan_handle: 'starter' });
+    expect(saved).not.toHaveProperty('email');
+    sdk.dispose();
+  });
+});

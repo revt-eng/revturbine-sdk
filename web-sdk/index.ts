@@ -24,8 +24,10 @@
  *
  * ## React Integration
  *
- * Wrap your app in `<RevTurbineProvider>` and use `usePlacement()` or
- * `<SurfaceSlotComponent>` to render server-driven placements.
+ * Wrap your app in `<RevTurbineProvider>`. Use `<InlineSlot id="…" />`
+ * for a placement in the page, mount `<OverlaySlot />` once at the app root,
+ * and use `<Gate can="…">` to guard content with an entitlement. Call
+ * `rt.moment()` when the app reaches a safe point to show an overlay.
  *
  * ## Headless (pure TypeScript)
  *
@@ -73,23 +75,17 @@ export {
   MESSAGE_SURFACE_TEMPLATE_IDS,
 } from './placements/surface-slot-constants';
 
-// Advertised names (plan 105 Q-4): the customer-facing components are just two —
-// `<Slot>` and `<Gate>`. `Slot` IS `SurfaceSlotComponent`; `Gate` IS
-// `AccessGateSurfaceSlot` (both canonical names remain exported via
-// `export * from './placements'` above).
-
 /**
- * `<Slot id="…" />` — the general placement slot component. Renders whatever
- * placement the control plane resolves for the given surface (banner, modal,
- * toast, meter, …). Advertised name for `SurfaceSlotComponent`.
+ * Legacy `<Slot id="…" />` integration using `SurfaceSlotComponent`.
+ * Use `InlineSlot` for a placement in the page and `OverlaySlot` for
+ * app-wide overlays in new integrations.
  */
 export { SurfaceSlotComponent as Slot } from './placements/SurfaceSlotComponent';
 export type { SurfaceSlotComponentProps as SlotProps } from './placements/SurfaceSlotComponent';
 
 /**
- * `<Gate check={{ entitlement: "…" }}>` — gates its children behind an
- * entitlement, rendering the resolved upsell placement when denied. Advertised
- * name for `AccessGateSurfaceSlot`.
+ * `<Gate can="…">` guards its children with an entitlement and renders the
+ * configured placement on denial.
  */
 export { AccessGateSurfaceSlot as Gate } from './placements/AccessGateSurfaceSlot';
 export type { AccessGateSurfaceSlotProps as GateProps } from './placements/AccessGateSurfaceSlot';
@@ -100,9 +96,8 @@ export type { AccessGateSurfaceSlotProps as GateProps } from './placements/Acces
 export { SurfaceSlotComponent as RTSlot } from './placements/SurfaceSlotComponent';
 export type { SurfaceSlotComponentProps as RTSlotProps } from './placements/SurfaceSlotComponent';
 
-// Advertised config type (plan 139 / Q-2): the customer-facing vocabulary is
-// `Slot` · `Gate` · `Playbook`. `Playbook` is the canonical name for the config
-// artifact the SDK evaluates against. `RevTurbineConfig` is re-exported below
+// `Playbook` is the canonical name for the configuration the SDK evaluates.
+// `RevTurbineConfig` is re-exported below
 // as an EXPLICIT alias of `Playbook` — it must not ride the
 // `export type *` schema re-export alone: names that only pass through the star
 // vanish for public-package consumers, where `@revt-eng/schema` is unresolvable

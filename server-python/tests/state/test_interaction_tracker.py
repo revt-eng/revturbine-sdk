@@ -306,8 +306,10 @@ def test_independent_windows_after_reload(
     )
     freeze_time(3.0)
     restored = InteractionTracker(storage=storage, tenant_id="t1", user_id="u1")
+    explicit_window_open = explicit_ms > 2000
+    reminder_window_open = remind_seconds * 1000 > 2000 and category != "gated"
     assert restored.check_suppression("p1", "u1", category=category)["suppressed"] is (
-        explicit_ms > 2000 or category not in {"fixed", "gated"}
+        explicit_window_open or reminder_window_open
     )
 
 

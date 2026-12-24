@@ -8,16 +8,19 @@ import type {
   RevTurbineSurfaceSlotConfig,
   RevTurbineComponentType,
 } from '../customer-side';
-import { usePlacement, type UsePlacementResult } from '../react/usePlacement';
+import { usePlacement, type UsePlacementOptions, type UsePlacementResult } from '../react/usePlacement';
 import { PlacementRenderer } from '../placements/PlacementRenderer';
 import type { PersonalizationContext, CtaFallback } from '../placements/types';
 import type { PlacementTypeRegistry } from '../placements/registry';
 import { usePlacementPersonalization } from './usePlacementPersonalization';
+import type { GateModalRenderer } from './gate-modal-presence';
 
 export type UseSurfaceSlotOptions = {
   surfaceSlot: RevTurbineSurfaceSlotConfig;
   /** Choose the mounted slot evaluation lifecycle. */
-  slotKind?: 'inline' | 'overlay';
+  slotKind?: 'inline' | 'overlay' | 'legacy';
+  /** An active Gate can win precedence over the discretionary modal lane. @internal */
+  gateModalCandidate?: UsePlacementOptions['gateModalCandidate'];
   contextMode?: RevTurbineContextMode;
   overrides?: RevTurbinePlacementDecisionOverrides;
   traits?: Record<string, string | number | boolean>;
@@ -119,12 +122,17 @@ export function useSurfaceSlot(options: UseSurfaceSlotOptions): UseSurfaceSlotRe
 
   const result = usePlacement({
     ...placementOptions,
+    renderAdmission: true,
     surfaceSlot,
   });
   const resolvedPersonalization = usePlacementPersonalization({
     personalization,
     refreshKey: result.decision?.requestId,
   });
+  const { decision: gateDecision, reportGateModalRenderer } = result;
+  const onGateModalRenderer = useCallback((renderer: GateModalRenderer) => {
+    if (gateDecision) reportGateModalRenderer?.(gateDecision, renderer);
+  }, [gateDecision, reportGateModalRenderer]);
 
   const handleCtaActivate = useCallback((index: number, metadata?: SdkMetadata) => {
     const cta = result.decision?.output?.ctas?.[index];
@@ -218,10 +226,13 @@ export function useSurfaceSlot(options: UseSurfaceSlotOptions): UseSurfaceSlotRe
   const element = useMemo(() => {
     if (!placementOutput || !result.visible) return null;
 
+    const decision = result.decision;
+    const occurrence = decision && 'origin_output_id' in decision ? decision.requestId : '';
     return (
       <PlacementRenderer
-        key={placementOutput.rule_id + '/' + placementOutput.output_id}
+        key={`${placementOutput.rule_id}/${placementOutput.output_id}/${occurrence}`}
         placement={placementOutput}
+        presentationPlacementId={result.placementId}
         personalization={resolvedPersonalization}
         registry={registry}
         acceptedComponentTypes={acceptedComponentTypes}
@@ -234,6 +245,8 @@ export function useSurfaceSlot(options: UseSurfaceSlotOptions): UseSurfaceSlotRe
         onExpire={handleExpire}
         onSnooze={handleSnooze}
         exposureRef={result.exposureRef}
+        onGateModalRenderer={placementOptions.gateModalCandidate && decision?.output?.surface.type === 'modal'
+          ? onGateModalRenderer : undefined}
         visible={result.visible}
         className={className}
         style={inlineStyle}
@@ -241,6 +254,8 @@ export function useSurfaceSlot(options: UseSurfaceSlotOptions): UseSurfaceSlotRe
     );
   }, [
     placementOutput,
+    result.placementId,
+    result.decision,
     result.visible,
     resolvedPersonalization,
     registry,
@@ -253,6 +268,8 @@ export function useSurfaceSlot(options: UseSurfaceSlotOptions): UseSurfaceSlotRe
     handleExpire,
     handleSnooze,
     result.exposureRef,
+    placementOptions.gateModalCandidate,
+    onGateModalRenderer,
     className,
     inlineStyle,
   ]);
@@ -260,9 +277,9 @@ export function useSurfaceSlot(options: UseSurfaceSlotOptions): UseSurfaceSlotRe
   // A suppression the runtime already knows about — a dismiss cooldown still in
   // force from a previous session — counts as dismissed too, so a reload does
   // not resurrect the fallback the user already closed past.
-  const suppressedByInteraction =
-    result.decision?.suppressionReason === 'suppressed_by_dismiss_cooldown'
-    || result.decision?.suppressionReason === 'suppressed_until_remind_window';
+  const suppressionReason = result.decision?.suppressionReason ?? result.decision?.reasonCodes?.[0];
+  const suppressedByInteraction = suppressionReason === 'suppressed_by_dismiss_cooldown'
+    || suppressionReason === 'suppressed_until_remind_window';
 
   const hiddenReason: SurfaceSlotHiddenReason = result.visible
     ? null

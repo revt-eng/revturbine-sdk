@@ -5,6 +5,11 @@
  * can import them without pulling in React component modules.
  */
 
+/** Modal and toast surfaces can interrupt a user outside the page layout. @internal */
+export function isModalOrToast(type: string | undefined): boolean {
+  return type === 'modal' || type === 'toast';
+}
+
 /** Default template IDs accepted by `FixedSurfaceSlot`. */
 export const FIXED_SURFACE_TEMPLATE_IDS: readonly string[] = [
   'banner_placement',

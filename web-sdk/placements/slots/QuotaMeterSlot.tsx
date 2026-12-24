@@ -159,6 +159,7 @@ export function QuotaMeterSlot({
   content,
   onCtaClick,
   visible,
+  exposureRef,
   className,
   style,
 }: QuotaMeterSlotProps) {
@@ -196,6 +197,7 @@ export function QuotaMeterSlot({
     <div
       className={className}
       style={{ ...containerStyle, ...style }}
+      ref={exposureRef}
       data-rt-placement="quota-meter"
     >
       {displayStyle === 'numeric_counter' ? (

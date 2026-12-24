@@ -65,6 +65,7 @@ export function BannerFrame<C extends ResolvedContent = ResolvedContent>({
   onCtaClick,
   onDismiss,
   visible,
+  exposureRef,
   className,
   style,
   position: positionProp,
@@ -191,6 +192,7 @@ export function BannerFrame<C extends ResolvedContent = ResolvedContent>({
       className={className}
       style={{ ...themedStyles.banner, ...style }}
       role="banner"
+      ref={exposureRef}
       data-rt-placement="banner"
     >
       {children ?? (

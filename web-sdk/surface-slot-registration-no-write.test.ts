@@ -145,6 +145,29 @@ describe('BL-0197 — the explicit surfaceSlots override still writes', () => {
     expect(requestsTo('/api/placements')).toEqual([]);
   });
 
+  it.each(['name first', 'slot first'])('syncs one inventory record for the same named surface (%s)', async (order) => {
+    const sdk = makeSdk({
+      runtimeMode: 'custom_endpoints',
+      endpointOverrides: { surfaceSlots: 'https://slots.example.com/inventory' },
+    } as unknown as Partial<RevTurbineInitOptions>);
+    const named = () => sdk.registerPlacement({ name: SLOT_ID });
+    const slot = () => sdk.registerSurfaceSlot({ id: SLOT_ID, name: SLOT_ID });
+    try {
+      const first = await (order === 'name first' ? named() : slot());
+      const second = await (order === 'name first' ? slot() : named());
+      const explicitId = order === 'name first' ? second : first;
+      expect(first).not.toBe(second);
+      const writes = requestsTo('slots.example.com/inventory');
+      expect(writes).toHaveLength(1);
+      expect(String(writes[0][0])).toBe(`https://slots.example.com/inventory/${explicitId}`);
+      expect(JSON.parse(String((writes[0][1] as RequestInit).body))).toMatchObject({
+        metadata: { surface_slot_id: SLOT_ID, registration_source: 'sdk_surface_slot' },
+      });
+    } finally {
+      sdk.dispose();
+    }
+  });
+
   it('falls through to POST on the override base when the PUT 404s', async () => {
     vi.stubGlobal(
       'fetch',

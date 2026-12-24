@@ -191,7 +191,7 @@ impl<S: ImpressionHistoryStore> ImpressionHistory<S> {
             return true;
         }
         self.explicit_suppressed_cache.remove(placement_id);
-        if category_bucket(category) <= 1 {
+        if category_bucket(category) == 0 {
             return false;
         }
         self.is_suppressed_sync(placement_id)

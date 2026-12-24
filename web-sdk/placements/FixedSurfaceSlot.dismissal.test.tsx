@@ -118,6 +118,35 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
+it.each([undefined, 0])('restores a Fixed Not now dismissal after reload (cooldown=%s)', async cooldown => {
+  const options: RevTurbineInitInputOptions = {
+    ...OPTIONS,
+    localRuntime: { playbook: { ...PLAYBOOK, placements: PLAYBOOK.placements.map(placement => ({
+      ...placement, category: 'fixed', payloads: placement.payloads.map(payload => ({
+        ...payload, ...(cooldown === undefined ? {} : { caps: { cooldown_days: cooldown } }),
+        surfaces: payload.surfaces.map(surface => ({
+          ...surface, ctas: [{ label: 'Not now', path: 'dismiss', config: {} }],
+        })),
+      })),
+    })) } },
+  };
+  const clock = vi.spyOn(Date, 'now');
+  const reload = async (key: number) => act(async () => root!.render(
+    <RevTurbineProvider key={key} options={options}><RefreshableSlot /></RevTurbineProvider>,
+  ));
+  await mount(<RevTurbineProvider key={1} options={options}><RefreshableSlot /></RevTurbineProvider>);
+  await waitForDom(() => expect(container?.textContent).toContain('More features'));
+  const notNow = Array.from(container?.querySelectorAll('button') ?? []).find(button => button.textContent === 'Not now');
+  expect(notNow).toBeInstanceOf(HTMLElement);
+  await act(async () => notNow!.click());
+  await reload(2);
+  await waitForDom(() => expect(container?.querySelector('output')?.textContent).toBe(cooldown === 0 ? 'visible' : 'dismissed'));
+
+  clock.mockReturnValue(Date.now() + 7 * 86_400_000 + 1);
+  await reload(3);
+  await waitForDom(() => expect(container?.textContent).toContain('More features'));
+});
+
 describe('AC-11 — dismissal renders neither the placement nor the fallback', () => {
   it('renders the fallback when no placement matches', async () => {
     // The behaviour that must be preserved: a fixed slot is "always present",
@@ -206,7 +235,7 @@ describe.each(['fixed', 'upsell'])('TASK-3 actual %s placement category', (categ
     expect(track.mock.calls.filter(([input]) => input.interactionType === 'cta_completed')).toHaveLength(0);
     await act(async () => root!.render(render(2)));
     await waitForDom(() => {
-      expect(container?.textContent?.includes('More features')).toBe(category !== 'upsell');
+      expect(container?.textContent).not.toContain('More features');
       expect(container?.textContent).not.toContain('FALLBACK');
       expect(container?.querySelector('output')?.textContent).not.toBe('loading');
     });
@@ -222,11 +251,11 @@ describe.each(['fixed', 'upsell'])('TASK-3 actual %s placement category', (categ
     const refresh = Array.from(container?.querySelectorAll('button') ?? []).find(el => el.textContent === 'Refresh');
     await act(async () => refresh!.click());
     await waitForDom(() => {
-      expect(container?.textContent?.includes('More features')).toBe(category !== 'upsell');
+      expect(container?.textContent).not.toContain('More features');
       expect(container?.textContent).not.toContain('FALLBACK');
       expect(container?.querySelector('output')?.textContent).not.toBe('loading');
     });
-    if (category !== 'upsell') expect(container?.querySelector('output')?.textContent).toBe('visible');
+    expect(container?.querySelector('output')?.textContent).toBe('dismissed');
   });
 });
 

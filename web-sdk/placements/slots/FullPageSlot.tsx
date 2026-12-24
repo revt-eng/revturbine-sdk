@@ -76,6 +76,7 @@ export function FullPageSlot({
   onCtaClick,
   onSecondaryCtaClick,
   visible,
+  exposureRef,
   className,
   style,
 }: FullPageSlotProps) {
@@ -85,6 +86,7 @@ export function FullPageSlot({
     <div
       className={className}
       style={{ ...containerStyle, ...style }}
+      ref={exposureRef}
       data-rt-placement="full-page"
     >
       {content.header && <h1 style={headerStyle}>{content.header}</h1>}

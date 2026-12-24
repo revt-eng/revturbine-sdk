@@ -199,7 +199,7 @@ class ImpressionHistory:
         if until and _parse_iso_to_ms(until) > int(time.time() * 1000):
             return True
         self._explicit_suppressed_cache.pop(placement_id, None)
-        if category_bucket(category or "") <= 1:
+        if category_bucket(category or "") == 0:
             return False
         return self.is_suppressed_sync(placement_id)
 

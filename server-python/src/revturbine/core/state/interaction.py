@@ -51,7 +51,7 @@ def suppression_for_state(
     if state is None or "suppressed_until" not in state:
         return SuppressionResult(suppressed=False)
     if state.get("last_interaction_type") == "cta_completed" or (
-        category_bucket(category or "") <= 1 and state.get("last_interaction_type") != "suppress"
+        category_bucket(category or "") == 0 and state.get("last_interaction_type") != "suppress"
     ):
         return SuppressionResult(suppressed=False)
     if state["suppressed_until"] <= now:

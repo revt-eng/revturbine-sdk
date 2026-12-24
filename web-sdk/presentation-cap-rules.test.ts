@@ -10,6 +10,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RevTurbineCustomerSdk } from './customer-side';
+import { InMemoryStorage } from './storage';
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async () =>
@@ -57,8 +58,13 @@ function playbook(placements: unknown[], capRules: unknown[] = [], sessionCooldo
   };
 }
 
-async function sdkWithSlot(config: ReturnType<typeof playbook>) {
+async function sdkWithSlot(
+  config: ReturnType<typeof playbook>,
+  persistentStorage = new InMemoryStorage(),
+  surfaceTemplateId = 'banner_placement',
+) {
   const sdk = new RevTurbineCustomerSdk({
+    persistentStorage,
     user: { id: 'u_test' },
     tenantId: 'tenant_caps',
     apiKey: 'sk_test',
@@ -73,7 +79,7 @@ async function sdkWithSlot(config: ReturnType<typeof playbook>) {
   const placementId = await sdk.registerSurfaceSlot({
     id: 'slot_home',
     name: 'slot_home',
-    surfaceTemplateIds: ['banner_placement'],
+    surfaceTemplateIds: [surfaceTemplateId],
   });
   return { sdk, placementId };
 }
@@ -114,6 +120,24 @@ describe('D-59 — overall presentation cap rules', () => {
     expect((await sdk.getPlacementDecision({ placementId, userId: 'u1' })).visible).toBe(true);
   });
 
+  it('honors the same slot cap on a legacy named registration', async () => {
+    const name = 'named_nudge';
+    const { sdk } = await sdkWithSlot(playbook(
+      [nudge(name, 0, 'Named offer')],
+      [{ id: 'cap_named', group: [{ kind: 'slot', id: name }], cap: { count: 1, period: 'session' } }],
+    ));
+    try {
+      const placementId = await sdk.registerPlacement({ name });
+      const input = { placementId, userId: 'u_test' };
+      expect((await sdk.getPlacementDecision(input)).visible).toBe(true);
+      const second = await sdk.getPlacementDecision(input);
+      expect(second.visible).toBe(false);
+      expect(second.reasonCodes).toContain('suppressed_by_presentation_cap');
+    } finally {
+      sdk.dispose();
+    }
+  });
+
   it('the session cooldown spaces discretionary presentations', async () => {
     const { sdk, placementId } = await sdkWithSlot(playbook([nudge('pl_a', 0, 'A'), nudge('pl_b', 1, 'B')], [], 30));
     expect((await sdk.getPlacementDecision({ placementId, userId: 'u1' })).visible).toBe(true);
@@ -134,5 +158,100 @@ describe('D-59 — overall presentation cap rules', () => {
     ));
     expect((await sdk.getPlacementDecision({ placementId, userId: 'u1' })).visible).toBe(true);
     expect((await sdk.getPlacementDecision({ placementId, userId: 'u1' })).visible).toBe(true);
+  });
+});
+
+
+describe('ST-11501 excluded candidates consume no presentation state', () => {
+  it('keeps the cancel-save offer out of Generate after the credits offer reaches its daily cap', async () => {
+    const template = 'modal_overlay';
+    const credits = nudge('credits', 0, 'Out of credits', { max_per_period: { count: 1, period: 'day' } });
+    const cancel = nudge('cancel_save', 1, 'Stay on your plan');
+    const config = playbook([
+      {
+        ...credits,
+        payloads: credits.payloads.map(payload => ({
+          ...payload,
+          surface_slot_ids: ['slot_home', 'generate'],
+          surfaces: [{ template_id: template, fields: { header: 'Out of credits' }, ctas: [] }],
+        })),
+      },
+      {
+        ...cancel,
+        category: 'fixed',
+        trigger: { type: 'surface_render', slot_id: 'generate' },
+        payloads: cancel.payloads.map(payload => ({
+          ...payload,
+          surface_slot_ids: ['cancel'],
+          surfaces: [{ template_id: template, fields: { header: 'Stay on your plan' }, ctas: [] }],
+        })),
+      },
+    ]);
+    const storage = new InMemoryStorage();
+    const writes = vi.spyOn(storage, 'setItem');
+    const userId = 'u_test';
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T12:00:00Z'));
+    const first = await sdkWithSlot(config, storage, template);
+    try {
+      const initial = await first.sdk.getPlacementDecision({ placementId: first.placementId, userId });
+      expect(initial).toMatchObject({ visible: true, output: { rule_id: credits.id, output_id: 'credits_p0' } });
+      await first.sdk.recordImpression(credits.id, 'credits_p0', template);
+      const history = await first.sdk.impressionHistory.queryHistory();
+      expect(history).toHaveLength(1);
+
+      const generate = await first.sdk.registerSurfaceSlot({ id: 'generate', surfaceTemplateIds: [template] });
+      writes.mockClear();
+      const excluded = await first.sdk.getPlacementDecision({ placementId: generate, userId });
+      expect(excluded.visible, excluded.output?.rule_id).toBe(false);
+      expect(excluded.reasonCodes).toContain('suppressed_by_payload_cap_day');
+      expect(writes.mock.calls.filter(([key]) => /presentation-cap|impression/.test(key))).toEqual([]);
+      expect(await first.sdk.impressionHistory.queryHistory()).toEqual(history);
+
+      const reloaded = await sdkWithSlot(config, storage, template);
+      try {
+        const afterReload = await reloaded.sdk.registerSurfaceSlot({ id: 'generate', surfaceTemplateIds: [template] });
+        const stillExcluded = await reloaded.sdk.getPlacementDecision({ placementId: afterReload, userId });
+        expect(stillExcluded.visible).toBe(false);
+        expect(stillExcluded.reasonCodes).toEqual(excluded.reasonCodes);
+        expect(await reloaded.sdk.impressionHistory.queryHistory()).toEqual(history);
+
+        const cancelSlot = await reloaded.sdk.registerSurfaceSlot({ id: 'cancel', surfaceTemplateIds: [template] });
+        const shown = await reloaded.sdk.getPlacementDecision({ placementId: cancelSlot, userId });
+        expect(shown).toMatchObject({ visible: true, output: { rule_id: cancel.id, output_id: 'cancel_save_p0' } });
+      } finally {
+        reloaded.sdk.dispose();
+      }
+    } finally {
+      first.sdk.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('preserves persisted caps and history before a once-a-day offer reaches its listed slot', async () => {
+    const offer = nudge('pl_listed', 0, 'Listed', { max_per_period: { count: 1, period: 'day' } });
+    const config = playbook([{ ...offer, payloads: offer.payloads.map(payload => ({ ...payload, surface_slot_ids: ['slot_listed'] })) }],
+      [{ id: 'once', group: [{ kind: 'template', id: 'banner-placement' }], cap: { count: 1, period: 'day' } }]);
+    const storage = new InMemoryStorage();
+    const writes = vi.spyOn(storage, 'setItem');
+    const { sdk, placementId } = await sdkWithSlot(config, storage);
+    const impression = vi.spyOn(sdk.impressionHistory, 'recordImpression');
+    const history = await sdk.impressionHistory.queryHistory();
+    writes.mockClear();
+    const excluded = await sdk.getPlacementDecision({ placementId, userId: 'u_test' });
+    expect(excluded.visible).toBe(false);
+    expect(excluded.reasonCodes).toContain('slot_not_listed');
+    expect(writes.mock.calls.filter(([key]) => /presentation-cap|impression/.test(key))).toEqual([]);
+    expect(impression).not.toHaveBeenCalled();
+    expect(await sdk.impressionHistory.queryHistory()).toEqual(history);
+    const explanation = await sdk.explainPlacementDecision({ placementId, userId: 'u_test' });
+    expect(explanation.decision.reasonCodes).toContain('slot_not_listed');
+    // Rehydrate from the same persisted state before requesting the listed slot.
+    const reloaded = await sdkWithSlot(config, storage);
+    const listed = await reloaded.sdk.registerSurfaceSlot({ id: 'slot_listed', name: 'slot_listed', surfaceTemplateIds: ['banner_placement'] });
+    const shown = await reloaded.sdk.getPlacementDecision({ placementId: listed, userId: 'u_test' });
+    expect(shown.visible).toBe(true);
+    expect(shown.content.header).toBe('Listed');
+    expect((await reloaded.sdk.getPlacementDecision({ placementId: listed, userId: 'u_test' })).visible).toBe(false);
   });
 });

@@ -140,12 +140,14 @@ export const MessageSurfaceSlot = React.forwardRef<
   const {
     element,
     visible,
+    rendered,
     decision,
     refresh,
     dismiss,
   } = useSurfaceSlot({
     ...options,
     autoLoad: shouldAutoLoad,
+    slotKind: 'legacy',
     surfaceSlot,
     // Plan 233 TASK-9: this used to be built into a local handler that was
     // immediately discarded (`void handleDismissWrap`), so the prop was
@@ -170,19 +172,22 @@ export const MessageSurfaceSlot = React.forwardRef<
     return () => clearInterval(timer);
   }, [trigger, intervalMs, refresh]);
 
-  // Fire onPresented when a placement becomes visible.
-  const presentedRef = useRef(false);
+  // The decision alone does not mean a visual root passed cap admission.
+  const presentedRef = useRef<string | null>(null);
   const onPresentedRef = useRef(onPresented);
   onPresentedRef.current = onPresented;
   useEffect(() => {
-    if (visible && decision?.output && !presentedRef.current) {
-      presentedRef.current = true;
-      onPresentedRef.current?.(decision.output);
-    }
     if (!visible) {
-      presentedRef.current = false;
+      presentedRef.current = null;
+      return;
     }
-  }, [visible, decision]);
+    const output = decision?.output;
+    if (!rendered || !output) return;
+    const occurrence = `${output.rule_id}/${output.output_id}`;
+    if (presentedRef.current === occurrence) return;
+    presentedRef.current = occurrence;
+    onPresentedRef.current?.(output);
+  }, [visible, rendered, decision]);
 
   if (!visible || !element) return null;
   return <>{element}</>;

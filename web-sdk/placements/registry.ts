@@ -183,6 +183,9 @@ export function resolveTokens(template: string, context: PersonalizationContext)
     remaining_usage: 'usage_remaining',
   };
 
+  const readToken = (key: string) =>
+    Object.prototype.hasOwnProperty.call(context, key) ? context[key] : undefined;
+
   const coerceNumber = (value: unknown): number | undefined => { // sdk-ok: boundary-parse
     if (typeof value === 'number' && Number.isFinite(value)) return value;
     if (typeof value === 'string' && value.trim().length > 0) {
@@ -196,8 +199,8 @@ export function resolveTokens(template: string, context: PersonalizationContext)
     const suffix = '_usage_remaining';
 
     if (token === 'usage_remaining') {
-      const current = coerceNumber(context.usage_current ?? context.current_usage);
-      const limit = coerceNumber(context.usage_limit);
+      const current = coerceNumber(readToken('usage_current') ?? readToken('current_usage'));
+      const limit = coerceNumber(readToken('usage_limit'));
       if (current !== undefined && limit !== undefined) {
         return Math.max(0, limit - current);
       }
@@ -209,20 +212,20 @@ export function resolveTokens(template: string, context: PersonalizationContext)
     const usageUnit = token.slice(0, -suffix.length);
     if (!usageUnit) return undefined;
 
-    const current = coerceNumber(context[`${usageUnit}_usage_current`]);
-    const limit = coerceNumber(context[`${usageUnit}_usage_limit`]);
+    const current = coerceNumber(readToken(`${usageUnit}_usage_current`));
+    const limit = coerceNumber(readToken(`${usageUnit}_usage_limit`));
 
     if (current === undefined || limit === undefined) return undefined;
     return Math.max(0, limit - current);
   };
 
-  return template.replace(/\{\{(\w+)\}\}/g, (_match, token: string) => {
-    const canonicalToken = tokenAliases[token] ?? token;
-    const value = context[canonicalToken];
+  return template.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (match, token: string) => {
+    const canonicalToken = Object.prototype.hasOwnProperty.call(tokenAliases, token) ? tokenAliases[token] : token;
+    const value = readToken(canonicalToken);
     if (value != null) return String(value);
 
     const derived = deriveUsageRemaining(canonicalToken);
-    return derived != null ? String(derived) : `{{${token}}}`;
+    return derived != null ? String(derived) : match;
   });
 }
 

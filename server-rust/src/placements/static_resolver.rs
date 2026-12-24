@@ -939,6 +939,26 @@ impl StaticPlacementResolver {
             .map(|a| a.iter().filter_map(Value::as_str).collect())
             .filter(|v: &Vec<&str>| !v.is_empty());
 
+        let slot_id = meta
+            .and_then(|m| m.get("surface_slot_id"))
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty());
+        let slot_refusal = |candidate: &CandidateOutput| -> Option<&'static str> {
+            let slot_id = slot_id?;
+            if !candidate.target_slot_ids.is_empty() {
+                let listed = candidate
+                    .target_slot_ids
+                    .iter()
+                    .any(|target| target == slot_id);
+                return (!listed).then_some("slot_not_listed");
+            }
+            candidate
+                .trigger_slot_id
+                .as_deref()
+                .filter(|target| !target.is_empty() && *target != slot_id)
+                .map(|_| "no_eligible_candidate")
+        };
+
         // D-60 (Kent, 2026-10-06): an Access Gate placement appears only in
         // an Access Gate slot, and only while its entitlement is denied or
         // limited. The slot's own check result (`entitlement_status`, set by
@@ -1076,10 +1096,6 @@ impl StaticPlacementResolver {
             let slot_category = meta
                 .and_then(|m| m.get("surface_slot_category"))
                 .and_then(Value::as_str);
-            let slot_id = meta
-                .and_then(|m| m.get("surface_slot_id"))
-                .and_then(Value::as_str);
-
             // D-59 (2026-10-06): a slot that asks for an entitlement is
             // answered only by placements for THAT entitlement. With none
             // authored the decision is an explicit miss the SDK renders as an
@@ -1100,18 +1116,15 @@ impl StaticPlacementResolver {
                     );
                 }
             }
-            if let Some(sid) = slot_id {
-                idxs.retain(|i| {
-                    let c = &self.candidates[*i];
-                    if c.entry_category.as_deref() == Some("fixed") {
-                        if let Some(target) = &c.trigger_slot_id {
-                            return target == sid;
-                        }
-                    }
-                    c.target_slot_ids.is_empty()
-                        || c.target_slot_ids.iter().any(|target| target == sid)
-                });
-            }
+            idxs.retain(|i| {
+                let refusal = slot_refusal(&self.candidates[*i]);
+                if refusal == Some("slot_not_listed")
+                    && !reason_codes.iter().any(|code| code == "slot_not_listed")
+                {
+                    reason_codes.push("slot_not_listed".into());
+                }
+                refusal.is_none()
+            });
 
             idxs.retain(|i| {
                 (slot_category != Some("gated")
@@ -1162,13 +1175,13 @@ impl StaticPlacementResolver {
             // a converted placement stayed visible in this port alone.
             if let Some(history) = impression_history.as_deref_mut() {
                 idxs.retain(|i| {
-                    let rid = s(&self.candidates[*i].output, "rule_id").unwrap_or_default();
-                    !history.is_hidden_for_category_sync(
-                        &rid,
-                        s(&self.candidates[*i].output, "category")
-                            .as_deref()
-                            .unwrap_or(""),
-                    )
+                    let output = &self.candidates[*i].output;
+                    let category = s(output, "category").unwrap_or_default();
+                    category_bucket(&category) == 1
+                        || !history.is_hidden_for_category_sync(
+                            &s(output, "rule_id").unwrap_or_default(),
+                            &category,
+                        )
                 });
             }
 
@@ -1278,8 +1291,22 @@ impl StaticPlacementResolver {
             }
             // Server ports carry no presentation (cap) state, so the TS
             // `candidateGate` hook (§1 stage 4) has no equivalent here: the
-            // first ranked candidate wins.
-            if let Some(&i) = ranked.first() {
+            // first ranked candidate outside a dismissal window wins.
+            let mut fixed_dismissed = false;
+            let winner = ranked.iter().find(|&&i| {
+                let output = &self.candidates[i].output;
+                let category = s(output, "category").unwrap_or_default();
+                let dismissed = category_bucket(&category) == 1
+                    && impression_history.as_deref_mut().is_some_and(|history| {
+                        history.is_hidden_for_category_sync(
+                            &s(output, "rule_id").unwrap_or_default(),
+                            &category,
+                        )
+                    });
+                fixed_dismissed |= dismissed;
+                !dismissed
+            });
+            if let Some(&i) = winner {
                 let mut out = self.candidates[i].output.clone();
                 // Attach the supersession diagnostic only when the winner
                 // is the one actually selected.
@@ -1301,11 +1328,16 @@ impl StaticPlacementResolver {
                         "No eligible placement for this entitlement",
                     );
                 }
-                reason_codes.push(if saw_segment_mismatch {
+                reason_codes = vec![if fixed_dismissed {
+                    "suppressed_by_dismiss_cooldown".into()
+                } else if saw_segment_mismatch {
                     "segment_target_mismatch".into()
                 } else {
-                    "no_eligible_candidate".into()
-                });
+                    reason_codes
+                        .first()
+                        .cloned()
+                        .unwrap_or_else(|| "no_eligible_candidate".into())
+                }];
             }
         } else {
             // Direct lookup: the registered slot name first, then the raw
@@ -1333,6 +1365,8 @@ impl StaticPlacementResolver {
                     // `None` when this candidate may be served; else its reason.
                     let refusal: Option<&str> = if !matches_moment(c) {
                         Some("moment_mismatch")
+                    } else if let Some(refusal) = slot_refusal(c) {
+                        Some(refusal)
                     } else if impression_history.as_mut().is_some_and(|h| {
                         h.is_hidden_for_category_sync(
                             &rid,
@@ -1391,6 +1425,11 @@ impl StaticPlacementResolver {
                             break;
                         }
                         Some(reason) => {
+                            if reason == "slot_not_listed"
+                                && !reason_codes.iter().any(|code| code == reason)
+                            {
+                                reason_codes.push(reason.into());
+                            }
                             if first_refusal.is_none() {
                                 first_refusal = Some(reason.to_string());
                             }
@@ -1400,8 +1439,8 @@ impl StaticPlacementResolver {
                 // No candidate served: report the FIRST payload's refusal, the
                 // reason the single-payload path has always reported.
                 if selected.is_none() {
-                    reason_codes
-                        .push(first_refusal.unwrap_or_else(|| "no_eligible_candidate".into()));
+                    reason_codes =
+                        vec![first_refusal.unwrap_or_else(|| "no_eligible_candidate".into())];
                 }
             }
         }
@@ -1414,7 +1453,9 @@ impl StaticPlacementResolver {
             return self.not_visible(placement_id, &code, "Placement not configured");
         };
 
-        self.shape_decision(placement_id, selected_output, providers)
+        let mut decision = self.shape_decision(placement_id, selected_output, providers);
+        decision["reason_codes"] = json!(reason_codes);
+        decision
     }
 
     /// Overlay content-linked copy onto the winner, resolved against the

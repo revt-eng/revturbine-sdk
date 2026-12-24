@@ -52,6 +52,7 @@ function priv(sdk: RevTurbineCustomerSdk) {
     userContext: RevTurbineUserContext & { builtin_dimensions?: Record<string, string> };
     clientContextToken?: string;
     synthesizeProviderContext(): { plan?: { paymentAtRisk?: boolean } } | undefined;
+    buildTargetingState(context: RevTurbineUserContext): { segmentTraits: Record<string, unknown> };
   };
 }
 
@@ -312,5 +313,245 @@ describe('web-SDK fetchClientContext (plan 157 T5)', () => {
     await sdk.fetchClientContext('rt_client_secret_value');
     spies.forEach((s) => s.mockRestore());
     expect(logs.join('\n')).not.toContain('rt_client_secret_value');
+  });
+});
+
+const EMAIL_HINT_ROUTE = '/api/sdk/client-email-type';
+const EMAIL_CONTEXT_ROUTE = '/api/sdk/client-context';
+const EMAIL_CONTEXT_MEDIA_TYPE = 'application/vnd.revturbine.client-email-type.v1+json';
+type EmailType = NonNullable<RevTurbineUserContext['email_type']>;
+type EmailHintSource = 'server' | 'browser_hint' | 'none';
+
+function hintContext(
+  source: EmailHintSource,
+  value: EmailType,
+  revision = 0,
+  writable = true,
+  subject = 'u_test',
+) {
+  return Response.json({
+    ...CLIENT_CTX,
+    subject,
+    builtin_dimensions: { email_type: value },
+    email_type_hint_state: { source, hint_revision: revision, writable },
+  }, { headers: { 'content-type': EMAIL_CONTEXT_MEDIA_TYPE } });
+}
+
+function captureEmailHintFetch(respond: (url: string, init?: RequestInit) => Response | Promise<Response>) {
+  const requests: { url: string; init?: RequestInit }[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (input: string | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (!url.includes(EMAIL_HINT_ROUTE) && !url.includes(EMAIL_CONTEXT_ROUTE)) return Response.json({});
+    requests.push({ url, init });
+    return respond(url, init);
+  }));
+  return {
+    requests,
+    writes: () => requests.filter(({ url }) => url.includes(EMAIL_HINT_ROUTE)),
+  };
+}
+
+describe('browser email-type synchronization', () => {
+  it('writes only the local enum with the admitted scope, then refreshes the resolved context', async () => {
+    const sdk = await makeSdk({ user: { id: 'u_test', email: 'private.name@example.invalid' } });
+    let stored = false;
+    const capture = captureEmailHintFetch((url) => {
+      if (url.includes(EMAIL_HINT_ROUTE)) {
+        stored = true;
+        return Response.json({ hint_revision: 1 });
+      }
+      return stored ? hintContext('browser_hint', 'business', 1) : hintContext('none', 'unknown');
+    });
+
+    await sdk.fetchClientContext('rt_client_test');
+    expect(capture.requests.map(({ url }) => new URL(url).pathname)).toEqual([
+      EMAIL_CONTEXT_ROUTE, EMAIL_HINT_ROUTE, EMAIL_CONTEXT_ROUTE,
+    ]);
+    for (const { init } of capture.requests.filter(({ url }) => url.includes(EMAIL_CONTEXT_ROUTE))) {
+      expect(new Headers(init?.headers).get('accept'))
+        .toBe('application/vnd.revturbine.client-email-type.v1+json, application/json');
+    }
+    expect(capture.writes()[0]).toEqual({
+      url: 'https://edge.example.com/api/sdk/client-email-type?environment_id=staging',
+      init: {
+        method: 'PUT',
+        redirect: 'error',
+        credentials: 'omit',
+        cache: 'no-store',
+        headers: { authorization: 'Bearer rt_client_test', 'content-type': 'application/json', 'if-match': '"0"' },
+        body: '{"email_type":"business"}',
+      },
+    });
+    expect(JSON.stringify(capture.requests)).not.toMatch(/private\.name|example\.invalid|u_test/);
+    sdk.update({ custom: { level: 'gold' } });
+    await sdk.fetchClientContext();
+    expect(capture.writes()).toHaveLength(1);
+    sdk.dispose();
+  });
+
+  it('preserves authoritative server classification after a local update and acknowledgement', async () => {
+    const sdk = await makeSdk();
+    const capture = captureEmailHintFetch((url) => url.includes(EMAIL_HINT_ROUTE)
+      ? Response.json({ hint_revision: 2 })
+      : hintContext('server', 'personal', 1));
+    await sdk.fetchClientContext('rt_client_test');
+    sdk.update({ email: 'private.name@example.invalid' });
+    await sdk.fetchClientContext();
+    expect(capture.writes().map(({ init }) => init?.body)).toEqual(['{"email_type":"business"}']);
+    expect(priv(sdk).userContext.builtin_dimensions?.email_type).toBe('personal');
+    expect(priv(sdk).buildTargetingState(sdk.getUserContext()).segmentTraits.rt_email_type).toBe('personal');
+    sdk.dispose();
+  });
+
+  it.each([
+    ['legacy response', () => Response.json({ ...CLIENT_CTX, subject: 'u_test' })],
+    ['legacy media with writable metadata', async () => Response.json(await hintContext('none', 'unknown').json())],
+    ['read-only response', () => hintContext('none', 'unknown', 0, false)],
+    ['different subject', () => hintContext('none', 'unknown', 0, true, 'somebody_else')],
+    ['invalid revision', () => hintContext('none', 'unknown', -1)],
+  ])('stays read-only for %s', async (_name, response) => {
+    const sdk = await makeSdk({ user: { id: 'u_test', email_type: 'personal' } });
+    const capture = captureEmailHintFetch(() => response());
+    await sdk.fetchClientContext('rt_client_test');
+    expect(capture.writes()).toHaveLength(0);
+    sdk.dispose();
+  });
+
+  it('does not hydrate a foreign subject or turn an invalid negotiated hint into authority', async () => {
+    const sdk = await makeSdk();
+    let respond = () => hintContext('browser_hint', 'business', 1, true, 'somebody_else');
+    captureEmailHintFetch(() => respond());
+    await sdk.fetchClientContext('rt_client_test');
+    expect(priv(sdk).userContext.builtin_dimensions?.email_type).toBeUndefined();
+    respond = () => hintContext('browser_hint', 'business', -1);
+    await sdk.fetchClientContext();
+    expect(priv(sdk).userContext.builtin_dimensions?.email_type).toBeUndefined();
+    expect(priv(sdk).userContext.trial?.state).toBe('active');
+    sdk.dispose();
+  });
+
+  it('refreshes once on a conflict and retries the newest intent with its current revision', async () => {
+    const sdk = await makeSdk({ user: { id: 'u_test', email_type: 'business' } });
+    const firstWrite = Promise.withResolvers<Response>();
+    let revision = 2;
+    const capture = captureEmailHintFetch((url) => {
+      if (!url.includes(EMAIL_HINT_ROUTE)) return hintContext('browser_hint', 'business', revision);
+      if (revision === 2) return firstWrite.promise;
+      revision += 1;
+      return Response.json({ hint_revision: revision });
+    });
+
+    const original = sdk.fetchClientContext('rt_client_test');
+    await vi.waitFor(() => expect(capture.writes()).toHaveLength(1));
+    sdk.update({ email_type: 'personal' });
+    revision = 3;
+    firstWrite.resolve(Response.json({ hint_revision: 999 }, { status: 412 }));
+    await original;
+    expect(capture.writes().map(({ init }) => [new Headers(init?.headers).get('if-match'), init?.body])).toEqual([
+      ['"2"', '{"email_type":"business"}'],
+      ['"3"', '{"email_type":"personal"}'],
+    ]);
+    sdk.dispose();
+  });
+
+  it('keeps a new local enum ahead of a browser hint when a write is disabled', async () => {
+    const sdk = await makeSdk();
+    const capture = captureEmailHintFetch((url) => url.includes(EMAIL_HINT_ROUTE)
+      ? new Response(null, { status: 403 })
+      : hintContext('browser_hint', 'business', 1));
+    await sdk.fetchClientContext('rt_client_test');
+    expect(priv(sdk).buildTargetingState(sdk.getUserContext()).segmentTraits.rt_email_type).toBe('business');
+    sdk.update({ email_type: 'personal' });
+    await sdk.fetchClientContext();
+    expect(priv(sdk).buildTargetingState(sdk.getUserContext()).segmentTraits.rt_email_type).toBe('personal');
+    sdk.update({ email_type: 'unknown' });
+    await sdk.fetchClientContext();
+    expect(capture.writes()).toHaveLength(1);
+    expect(priv(sdk).buildTargetingState(sdk.getUserContext()).segmentTraits.rt_email_type).toBe('unknown');
+    sdk.dispose();
+  });
+
+  it('stops after one remint when the replacement token also receives 401', async () => {
+    const capture = captureEmailHintFetch((url) => url.includes(EMAIL_HINT_ROUTE)
+      ? new Response(null, { status: 401 })
+      : hintContext('none', 'unknown'));
+    const mint = vi.fn()
+      .mockResolvedValueOnce('rt_client_expired')
+      .mockResolvedValueOnce('rt_client_replacement');
+    const sdk = await makeSdk({ user: { id: 'u_test', email_type: 'personal' }, clientSession: mint });
+    await sdk.fetchClientContext();
+    expect(mint).toHaveBeenCalledTimes(2);
+    expect(capture.writes().map(({ init }) => new Headers(init?.headers).get('authorization'))).toEqual([
+      'Bearer rt_client_expired', 'Bearer rt_client_replacement',
+    ]);
+    expect(priv(sdk).clientContextToken).toBeUndefined();
+    sdk.dispose();
+  });
+
+  it('stops retrying after a second conflict without queuing background work', async () => {
+    const sdk = await makeSdk({ user: { id: 'u_test', email_type: 'business' } });
+    let revision = 1;
+    const capture = captureEmailHintFetch((url) => {
+      if (!url.includes(EMAIL_HINT_ROUTE)) return hintContext('none', 'unknown', revision);
+      revision += 1;
+      return new Response(null, { status: 412 });
+    });
+
+    await sdk.fetchClientContext('rt_client_test');
+    expect(capture.requests.map(({ url }) => new URL(url).pathname)).toEqual([
+      EMAIL_CONTEXT_ROUTE, EMAIL_HINT_ROUTE, EMAIL_CONTEXT_ROUTE, EMAIL_HINT_ROUTE,
+    ]);
+    expect(capture.writes().map(({ init }) => new Headers(init?.headers).get('if-match'))).toEqual(['"1"', '"2"']);
+    sdk.dispose();
+  });
+
+  it('uses the bounded rate window across new tokens and only retries on a later refresh', async () => {
+    const sdk = await makeSdk({ user: { id: 'u_test', email_type: 'unknown' } });
+    const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
+    try {
+      const capture = captureEmailHintFetch((url) => url.includes(EMAIL_HINT_ROUTE)
+        ? new Response(null, { status: 429, headers: { 'retry-after': '2' } })
+        : hintContext('none', 'unknown'));
+
+      await sdk.fetchClientContext('rt_client_old');
+      await sdk.fetchClientContext('rt_client_fresh');
+      expect(capture.writes()).toHaveLength(1);
+      now.mockReturnValue(12_000);
+      await Promise.resolve();
+      expect(capture.writes()).toHaveLength(1);
+      await sdk.fetchClientContext();
+      expect(capture.writes()).toHaveLength(2);
+      expect(capture.writes()[1]?.init?.body).toBe('{"email_type":"unknown"}');
+    } finally {
+      now.mockRestore();
+      sdk.dispose();
+    }
+  });
+
+  it('does not apply or replay an old subject’s in-flight intent after identify', async () => {
+    const sdk = await makeSdk({ user: { id: 'u_test', email_type: 'business' } });
+    const firstWrite = Promise.withResolvers<Response>();
+    const capture = captureEmailHintFetch((url, init) => {
+      const nextUser = new Headers(init?.headers).get('authorization') === 'Bearer rt_client_next';
+      if (!url.includes(EMAIL_HINT_ROUTE)) {
+        return hintContext('none', 'unknown', 0, true, nextUser ? 'next_user' : 'u_test');
+      }
+      return nextUser ? Response.json({ hint_revision: 1 }) : firstWrite.promise;
+    });
+
+    const original = sdk.fetchClientContext('rt_client_old');
+    await vi.waitFor(() => expect(capture.writes()).toHaveLength(1));
+    sdk.identify('next_user');
+    await sdk.fetchClientContext('rt_client_next');
+    expect(capture.writes()).toHaveLength(1);
+    firstWrite.resolve(Response.json({ hint_revision: 1 }));
+    await original;
+    expect(capture.requests).toHaveLength(3);
+    sdk.update({ email_type: 'personal' });
+    await sdk.fetchClientContext();
+    expect(capture.writes().map(({ init }) => init?.body)).toEqual([
+      '{"email_type":"business"}', '{"email_type":"personal"}',
+    ]);
+    sdk.dispose();
   });
 });

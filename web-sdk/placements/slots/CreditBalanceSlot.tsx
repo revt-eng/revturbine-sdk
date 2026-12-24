@@ -93,6 +93,7 @@ export function CreditBalanceSlot({
   content,
   onCtaClick,
   visible,
+  exposureRef,
   className,
   style,
 }: CreditBalanceSlotProps) {
@@ -117,6 +118,7 @@ export function CreditBalanceSlot({
     <div
       className={className}
       style={{ ...containerStyle, ...style }}
+      ref={exposureRef}
       data-rt-placement="credit-balance"
     >
       <div style={balanceRowStyle}>

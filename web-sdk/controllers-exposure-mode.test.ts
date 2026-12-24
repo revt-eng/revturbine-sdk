@@ -36,10 +36,12 @@ import type { PlacementControllerOptions } from './controllers';
 type AnySdk = any;
 
 function mkSdk(): AnySdk {
-  return {
+  const sdk = {
     getUserContext: vi.fn().mockReturnValue({ user_id: 'user_1' }),
     registerSurfaceSlot: vi.fn().mockResolvedValue('pl_1'),
+    admitSlotPresentation: vi.fn().mockReturnValue(true),
     registerPlacement: vi.fn().mockResolvedValue('pl_1'),
+    inspectLegacySlot: vi.fn().mockImplementation(() => sdk.getPlacementDecision()),
     getPlacementDecision: vi.fn().mockResolvedValue({
       visible: true,
       placementId: 'pl_1',
@@ -50,6 +52,7 @@ function mkSdk(): AnySdk {
     trackTreatmentInteraction: vi.fn().mockResolvedValue(undefined),
     emitPlatformEvent: vi.fn().mockResolvedValue(undefined),
   };
+  return sdk;
 }
 
 async function loadCtrl(sdk: AnySdk, opts: Partial<PlacementControllerOptions>): Promise<PlacementController> {
@@ -302,5 +305,48 @@ describe('message attribution flows from the decision (plan 182 AC-1)', () => {
     };
     expect(call.messageBlockHandle).toBeUndefined();
     expect(call.messageBlockId).toBeUndefined();
+  });
+});
+
+describe('SDK-drawn slot presentation caps', () => {
+  it.each(['inline', 'overlay', 'legacy'] as const)('charges %s only when the visible root renders', async slotKind => {
+    const sdk = mkSdk();
+    const ctrl = await loadCtrl(sdk, { slotKind });
+    expect(ctrl.visible).toBe(true);
+    expect(sdk.admitSlotPresentation).not.toHaveBeenCalled();
+    expect(impressions(sdk)).toHaveLength(0);
+
+    ctrl.markRendered();
+    ctrl.markRendered();
+    expect(sdk.admitSlotPresentation).toHaveBeenCalledTimes(1);
+    expect(impressions(sdk)).toHaveLength(1);
+    expect(basisOf(sdk)).toEqual('render');
+
+    await ctrl.refresh();
+    ctrl.markRendered();
+    expect(sdk.admitSlotPresentation).toHaveBeenCalledTimes(1);
+    expect(impressions(sdk)).toHaveLength(1);
+  });
+
+  it('loses a cap race at render without reporting a presentation', async () => {
+    const sdk = mkSdk();
+    const ctrl = await loadCtrl(sdk, { slotKind: 'inline', placementExposure: 'viewport' });
+    sdk.admitSlotPresentation.mockReturnValue(false);
+
+    ctrl.markRendered();
+    ctrl.markVisible();
+    expect(ctrl.visible).toBe(false);
+    expect(semantic(sdk, 'placement_rendered')).toHaveLength(0);
+    expect(semantic(sdk, 'placement_exposed')).toHaveLength(0);
+    expect(impressions(sdk)).toHaveLength(0);
+  });
+
+  it('never consumes a decision dismissed or hidden before the visual root mounts', async () => {
+    const sdk = mkSdk();
+    const ctrl = await loadCtrl(sdk, { slotKind: 'overlay' });
+    ctrl.hidePresentation();
+    ctrl.markRendered();
+    expect(sdk.admitSlotPresentation).not.toHaveBeenCalled();
+    expect(impressions(sdk)).toHaveLength(0);
   });
 });

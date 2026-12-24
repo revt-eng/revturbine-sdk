@@ -10,6 +10,8 @@ revturbine-scaffold/src/placements/controllers/local-resolver.ts.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -38,6 +40,25 @@ from revturbine.core.state.impression_history_stores import (
 )
 
 # ── Fixtures / builders ─────────────────────────────────────────────────────
+
+_SLOT_LIST_FALLBACK = (
+    Path(__file__).resolve().parents[3] / "tests/parity/slot-list-reasons/direct-fallback.json"
+)
+
+
+def test_direct_slot_fallback_reason_matches_shared_fixture() -> None:
+    fixture = json.loads(_SLOT_LIST_FALLBACK.read_text(encoding="utf-8"))
+    playbook = fixture["playbook"]
+    resolver = create_static_placement_resolver({"placements": playbook["placements"]}, playbook)
+    for scenario in fixture["cases"]:
+        decision = resolver(
+            {"placement_id": scenario["placement_id"], "user_id": "user_1"},
+            _rec(name=scenario["placement_id"], metadata={"surface_slot_id": scenario["slot_id"]}),
+            _ctx(),
+        )
+        assert decision["visible"] is scenario["visible"]
+        assert (decision.get("output") or {}).get("output_id") == scenario["output_id"]
+        assert decision["reason_codes"] == scenario["reason_codes"]
 
 
 def _rec(**fields: Any) -> PlacementRecord:

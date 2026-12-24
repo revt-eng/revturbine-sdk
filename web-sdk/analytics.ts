@@ -86,7 +86,7 @@ export interface AnalyticsProviderOptions {
    * When provided, only events whose `type` matches one of these
    * strings are forwarded. All others are silently dropped.
    *
-   * @example ['placement_interaction', 'placement_dismissed']
+   * @example ['placement_interaction']
    */
   filter?: string[];
 
@@ -229,7 +229,7 @@ class AnalyticsConsumer implements EventConsumer {
  *   handler: (eventName, properties) => {
  *     heap.track(eventName, properties);
  *   },
- *   filter: ['placement_interaction', 'placement_dismissed', 'placement_converted'],
+ *   filter: ['placement_interaction'],
  * });
  * ```
  *
