@@ -43,6 +43,6 @@ A live, editable example. The user below is **not** entitled, so the gate render
 
 <LiveExample code={code} height={420} />
 
-The `ModalSlot` renders automatically when the decision engine selects a `modal_overlay` template. Blocking modals have no dismiss option — the user must take action. Optional modals include a secondary CTA or close button.
+A Gate with a modal payload opens that modal itself. Lifecycle modals (trial ending, payment recovery) belong on the app-root `<OverlaySlot />` at a safe moment — not on a legacy `<Slot>`. Blocking modals have no dismiss option — the user must take action. Optional modals include a secondary CTA or close button.
 
 **Related:** [Playground → Data Export Gate](/guides/entitlements/#gate-modal) · [API Reference](/api/)

@@ -9,14 +9,14 @@ sidebar:
 import ToastSlotGallery from '../../../components/galleries/ToastSlotGallery';
 import LiveExample from '../../../components/LiveExample.astro';
 
-export const code = `import { Slot } from "@revturbine/sdk";
+export const code = `import { OverlaySlot } from "@revturbine/sdk";
 import { DemoApp } from "./DemoApp";
 
-// Bob is on Professional — the engine serves him a trial-welcome toast.
+// Bob is on Professional — the overlay toast lane may fill on page load.
 export default function App() {
   return (
     <DemoApp user="user_bob">
-      <Slot id="global_toast" surfaceTemplateIds={["toast_message"]} />
+      <OverlaySlot />
     </DemoApp>
   );
 }
@@ -34,6 +34,6 @@ A live, editable example — edit the code (or switch the demo user) and the pre
 
 <LiveExample code={code} />
 
-The `ToastSlot` renders automatically when the decision engine selects a toast template. `toast` and its older name `toast_message` are the same template: a slot asking for either shows payloads saved under either. Toasts auto-dismiss after `duration` **seconds** (default `5`; set to `0` to disable auto-dismiss). Position is controlled by the `position` content field.
+Mount one `<OverlaySlot />` at the app root. The toast lane fills when a toast payload wins at a safe moment (page load, `rt.moment()`, or `update(…, { moment: true })`). `toast` and its older name `toast_message` are the same template. Toasts auto-dismiss after `duration` **seconds** (default `5`; set to `0` to disable auto-dismiss). Position is controlled by the `position` content field. `<Slot>` is a deprecated inline alias — do not mount it for toast templates.
 
 **Related:** [Playground → Trial Toast](/playground/#msg-toast) · [API Reference](/api/)

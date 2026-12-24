@@ -356,22 +356,19 @@ initRevTurbine({
 
 A throwing integration never blocks RevTurbine ingest, and an ingest failure never blocks a configured mirror.
 
-## Trigger events
+## Moments vs events
 
-Trigger events are semantic lifecycle signals the SDK uses to re-evaluate targeting. Emit one and all active placements re-evaluate:
+`rt.moment()` tells mounted slots that now is a safe time to present. `track()` records analytics and **never** opens the overlay. `emitTrigger()` is a deprecated alias of the semantic/analytics lane — do not use it to fire placements.
 
 ```ts
-await sdk.emitTrigger('trial_expiring', { days_remaining: 2 });
-await sdk.emitTrigger('usage_limit_approaching', {
-  entitlement_handle: 'api_calls', usage_percent: 95,
-});
+rt.moment();                   // nameless safe moment
+rt.moment('export_completed'); // named moment; overlay and inline slots evaluate
+await rt.track('ai_generation_completed', { credits: 3 }); // analytics only
 ```
 
-Built-in triggers: `trial_midpoint` · `trial_expiring` · `trial_expired` · `usage_limit_approaching` · `usage_limit_reached` · `credit_balance_low` · `seat_limit_reached` · `feature_gated` · `cancel_intent` · `payment_failed` · `auto_renewal_reminder` · `onboarding_complete` · `invite_teammate_prompt` · `referral_offer` · `plan_upgrade_nudge`. The compiler rejects any other name.
+Page load is already a safe moment. A plain `update({ usage })` refreshes facts and rechecks Gates and inline slots; it does not open the overlay unless you pass `{ moment: true }`. Action wrappers (`useGatedAction`, `useTrackedAction`) emit `${action}_completed` as a moment.
 
-:::tip
-Triggers are the primary way to activate message-type placements (toasts, banners, modals). Dashboard targeting rules reference them to decide when to show a placement.
-:::
+Billing facts such as `payment_failed` and `trial_expired` arrive from RevTurbine as user-state updates. They are qualifiers, not moments — do not emit them from the app. See [Moments](/guides/placements/#moments) and [Billing facts and application events](#billing-facts-and-application-events).
 
 ## Marking test traffic
 

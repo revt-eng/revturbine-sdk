@@ -124,7 +124,6 @@ const { allowed, denied, gatedPlacement } = useEntitlement({
   autoGate: true,
   gatePlacementRequest: {
     slotId: 'export_gate',
-    componentType: 'modal',
   },
 });
 
@@ -206,6 +205,11 @@ sdk.update({
 `update()` accepts a widened session-context patch, so the same call can also
 refresh plan, traits, or page context. Usage balances always belong under the
 `usage` key; a bare entitlement handle is not interpreted as usage.
+
+A plain `update()` rechecks Gates and inline slots. It never opens the overlay.
+Pass `{ moment: true }` only when the update is also a safe time to present:
+`rt.update({ usage: { api_calls: 950 } }, { moment: true })`. See
+[Moments](/guides/placements/#moments).
 
 ## Generate Entitlement Handle Types
 
@@ -389,8 +393,7 @@ accepts exactly that shape; it no longer asks for `entitlement_id` or
 For mirrored access grants, `UserContext.entitlements` and `entitlementMerge`
 control how application facts combine with Playbook evaluation. The default
 gives application mirrors precedence. A result with `entitlement_mirrored`
-therefore need not have a Playbook `rule_handle`. See
-[SDK upgrades](/guides/sdk-upgrades/) before copying old rule-only assertions.
+therefore need not have a Playbook `rule_handle`. Read `allowed`, not `status`, because a `limited` outcome can permit or deny work.
 
 ## Per-call `cost`
 

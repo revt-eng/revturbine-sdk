@@ -9,14 +9,14 @@ sidebar:
 import BannerSlotGallery from '../../../components/galleries/BannerSlotGallery';
 import LiveExample from '../../../components/LiveExample.astro';
 
-export const code = `import { Slot } from "@revturbine/sdk";
+export const code = `import { InlineSlot } from "@revturbine/sdk";
 import { DemoApp } from "./DemoApp";
 
 // Bob is on Professional — the engine serves him an annual-upgrade banner.
 export default function App() {
   return (
     <DemoApp user="user_bob">
-      <Slot id="dashboard_top_banner" surfaceTemplateIds={["banner_placement"]} />
+      <InlineSlot id="dashboard_top_banner" />
     </DemoApp>
   );
 }

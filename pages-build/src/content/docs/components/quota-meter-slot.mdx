@@ -9,14 +9,14 @@ sidebar:
 import QuotaMeterSlotGallery from '../../../components/galleries/QuotaMeterSlotGallery';
 import LiveExample from '../../../components/LiveExample.astro';
 
-export const code = `import { Slot } from "@revturbine/sdk";
+export const code = `import { InlineSlot } from "@revturbine/sdk";
 import { DemoApp } from "./DemoApp";
 
 // Alice has consumed 20 of her 30 core credits — the meter renders her usage.
 export default function App() {
   return (
     <DemoApp user="user_alice">
-      <Slot id="sidebar_usage_widget" surfaceTemplateIds={["usage_counter"]} />
+      <InlineSlot id="sidebar_usage_widget" />
     </DemoApp>
   );
 }

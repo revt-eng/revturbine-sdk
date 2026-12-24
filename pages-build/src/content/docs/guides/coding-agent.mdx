@@ -55,7 +55,7 @@ entitlements, usage limits and upgrade prompts.
 3. Run `npx revturbine validate ./revturbine.playbook.json` after every Playbook
    change and fix every error and warning.
 4. Start in local_only mode with the bundled Playbook. Use <Gate> or can() for
-   access, <Slot> for prompts, and update() to report usage as the running total
+   access, <InlineSlot> for in-page prompts, one <OverlaySlot /> at the app root, rt.moment() after user actions, and update() to report usage as the running total
    for the current period (your app keeps that count).
 5. Re-check every paid or billable action on the server with
    @revturbine/sdk/headless before it runs, and answer a denial with 402. Client

@@ -50,7 +50,7 @@ const sdkVersion = await resolveSdkVersion();
 // /docs). Post-build, prefix every internal root-absolute href/src that isn't already
 // under the base. Base-aware (uses whatever `base` the build ran with), so it fixes
 // both the GitHub Pages and the /docs (Vercel) builds. No trailing-slash dependency.
-function baseAbsoluteInternalLinks(base) {
+function baseAbsoluteInternalLinks(base, site) {
   const b = base.replace(/\/+$/, ''); // '/docs' or '/revturbine-sdk' (or '' at root)
   return {
     name: 'base-absolute-internal-links',
@@ -62,6 +62,16 @@ function baseAbsoluteInternalLinks(base) {
           p === b || p.startsWith(b + '/') ? null : b + p; // null = already based
         const rewrite = (html) =>
           html
+            // Astro's redirect template uses an absolute canonical URL. Update it
+            // only when it matches the same root-relative redirect destination.
+            .replace(
+              /(<meta http-equiv="refresh" content="\d+;url=(\/(?!\/)[^"]*)">\s*<meta name="robots" content="noindex">\s*<link rel="canonical" href=")([^"]*)"/g,
+              (m, pre, destination, canonical) => {
+                const based = prefix(destination);
+                if (!based || canonical !== new URL(destination, site).href) return m;
+                return `${pre}${new URL(based, site).href}"`;
+              },
+            )
             // href/src links
             .replace(/(href|src)="(\/(?!\/)[^"]*)"/g, (m, attr, p) => {
               const np = prefix(p);
@@ -119,6 +129,9 @@ export default defineConfig({
     '/api/': '/api/readme/',
     // The Quickstart merged into Start (one happy path); keep old links working.
     '/getting-started/quickstart/': '/',
+    // ST-447: standalone upgrade article retired; closest current guide is Placements.
+    '/guides/sdk-upgrades/': '/guides/placements/',
+    '/guides/paywall-host/': '/guides/placements/',
   },
   vite: {
     define: {
@@ -134,7 +147,7 @@ export default defineConfig({
     },
   },
   integrations: [
-    baseAbsoluteInternalLinks(base),
+    baseAbsoluteInternalLinks(base, site),
     starlight({
       title: 'RevTurbine Docs',
       description: 'Placement decisioning, entitlement checks, and usage tracking for web applications.',
@@ -284,7 +297,6 @@ export default defineConfig({
             { label: 'Provider Architecture', slug: 'concepts/providers' },
             { label: 'Custom Slot Types', slug: 'guides/custom-slots' },
             { label: 'Theming', slug: 'guides/theming' },
-            { label: 'Paywall Host Pattern', slug: 'guides/paywall-host' },
           ],
         },
         {

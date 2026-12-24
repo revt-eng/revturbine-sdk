@@ -19,7 +19,7 @@ RevTurbine sits between your app and Stripe, and the single biggest question a t
 | **Feature-access policy** — what each plan entitles | ✅ **Authoritative** (entitlement rules) | — | — |
 | **Usage counts** | evaluates them against limits | ✅ **reports** usage (`rt.update`) | — |
 | **Checkout & payment** | starts it (a CTA opens checkout) | hosts the flow | ✅ **Processes** payment |
-| **When to show a placement / upsell** | ✅ **Decides** (decision engine) | renders the `<Slot>` | — |
+| **When to show a placement / upsell** | ✅ **Decides** (decision engine) | renders `<InlineSlot>`, `<OverlaySlot />`, or `<Gate>` | — |
 | **Billing-critical enforcement** — actually granting a paid action | advises (policy) | ✅ **Enforces** (server-side) | — |
 
 ## Reading the map

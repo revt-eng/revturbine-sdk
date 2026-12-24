@@ -267,7 +267,7 @@ placements locally from its current inputs, without a decision HTTP request.
 // components/Dashboard.tsx
 'use client';
 
-import { RevTurbineProvider, Slot, RuntimeMode } from '@revturbine/sdk';
+import { RevTurbineProvider, InlineSlot, RuntimeMode } from '@revturbine/sdk';
 import playbook from './revturbine.playbook.json';
 import { useMemo } from 'react';
 
@@ -284,10 +284,7 @@ export default function Dashboard({ user }) {
 
   return (
     <RevTurbineProvider options={options}>
-      <Slot
-        id="dashboard_banner"
-        surfaceTemplateIds={["banner_placement"]}
-      />
+      <InlineSlot id="dashboard_banner" />
       {/* rest of your dashboard */}
     </RevTurbineProvider>
   );

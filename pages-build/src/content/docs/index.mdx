@@ -26,7 +26,7 @@ Plain-English definitions, how initialization and context changes drive a decisi
 
 Use these focused guides when moving beyond the first gate:
 
-- [SDK upgrade behavior](/guides/sdk-upgrades/): mirrors, denial reasons, gates, and presentation changes.
+- [Placements and moments](/guides/placements/): Gate, InlineSlot, OverlaySlot, and `rt.moment()`.
 - [Plans without subscriptions](/guides/plans-without-subscriptions/): explicit free-plan policy and connected-mode context precedence.
 - [Visitor, user, and account identity](/guides/identity-lifecycle/): sign-in, sign-out, and account switches.
 - [Usage periods and resets](/guides/usage-periods/): application accounting and atomic enforcement.
@@ -145,19 +145,20 @@ function ExportMenu() {
 
 `can()` returns `{ status, allowed, reason }` — plus `limit` / `used` / `remaining` when a usage or credit rule matched. See [Entitlements](/guides/entitlements/).
 
-## 5. Add a slot
+## 5. Add slots
 
-A `<Slot>` is a spot where RevTurbine may show something — a banner, a modal, a toast, a button. Which placement fills it, for which user, with what copy and how often, is decided from the Playbook: targeting, caps, cooldowns and priority between competing prompts are the engine's job, not yours.
+`<InlineSlot>` is a spot in the page where RevTurbine may show a banner, button, or meter. Mount **one** `<OverlaySlot />` at the app root for toasts and modals. Call `rt.moment()` after a user action when it is safe to interrupt. Which placement fills a slot, for which user, with what copy and how often, is decided from the Playbook.
 
 ```tsx title="src/components/Dashboard.tsx"
-import { Slot } from '@revturbine/sdk';
+import { InlineSlot, OverlaySlot } from '@revturbine/sdk';
 
 export function Dashboard() {
   return (
     <div>
+      <OverlaySlot />
       <h1>Dashboard</h1>
       {/* An upgrade banner for the users the Playbook targets — or nothing */}
-      <Slot id="dashboard_top_banner" surfaceTemplateIds={["banner_placement"]} />
+      <InlineSlot id="dashboard_top_banner" />
     </div>
   );
 }
@@ -248,10 +249,10 @@ That loop — see what converted, change the Playbook, launch — is the product
 
 <CardGrid>
   <Card title="Decisions, not just rendering">
-    Caps, cooldowns, eligibility, and priority across competing placements are decided for you. One `<Slot>` returns the winner. No client-side orchestration, no homegrown segment logic.
+    Caps, cooldowns, eligibility, and priority across competing placements are decided for you. One `<InlineSlot>` or the overlay lane returns the winner. No client-side orchestration, no homegrown segment logic.
   </Card>
   <Card title="Entitlements and prompts in one engine, tied to billing">
-    A `<Slot>` surfaces usage warnings, trial nudges and lifecycle prompts tied to billing state; `rt.can()` confirms or denies access. Gate a feature and show the upgrade prompt that converts it, from one Playbook.
+    An `<InlineSlot>` or `<OverlaySlot />` surfaces usage warnings, trial nudges and lifecycle prompts tied to billing state; `rt.can()` confirms or denies access. `<Gate>` wraps a feature and shows the upgrade prompt that converts it, from one Playbook.
   </Card>
   <Card title="Changed by product, not by a deploy">
     Drop a slot once. Copy, targeting, limits, offers and prices change in the dashboard or through the CLI; resolvers keep navigation in your code. Every launch is a versioned release you can roll back.
@@ -269,7 +270,7 @@ That loop — see what converted, change the Playbook, launch — is the product
 | Run checks without React | [TypeScript / Node](/guides/headless-api/), [Python](/getting-started/python/), [Rust](/getting-started/rust/) |
 | Choose Playbook delivery and optional wiring | [Runtime Modes](/guides/runtime-modes/), [Configuration](/reference/configuration/) |
 | Match your app's colors | [Theming](/guides/theming/) |
-| Route blocked actions to a paywall | [Paywall Host Pattern](/guides/paywall-host/) |
+| Route blocked actions to a paywall | [Gate](/guides/placements/#gate) |
 | Explain a missing placement or denied check | [Troubleshooting](/guides/troubleshooting/), [Debugging Decisions](/operate/debugging/) |
 | Check release changes before upgrading | [SDK changelog](https://github.com/revt-eng/revturbine-sdk/blob/main/CHANGELOG.md) |
 
@@ -277,7 +278,7 @@ Coding agents can fetch individual pages from this index. [llms-small.txt](/llms
 
 ## Next steps
 
-- [Recommended API Path](/getting-started/api-overview/) — `can()` vs `gate()` vs `<Gate>`, and the vocabulary
+- [Recommended API Path](/getting-started/api-overview/) — `can()` vs `gate()` vs `<Gate>`, plus InlineSlot, OverlaySlot, and `rt.moment()`
 - [Entitlements](/guides/entitlements/) — feature gates, usage limits, credits, seats, tiers
 - [Placements](/guides/placements/) — targeting, caps, cooldowns, priority, and UI paths
 - [Runtime Modes](/guides/runtime-modes/) — local mode, connected mode, and what is cached

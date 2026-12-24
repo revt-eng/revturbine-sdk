@@ -54,7 +54,7 @@ Related terms you will meet:
 
 - An **add-on** is something a customer buys on top of a plan.
 - A **gate** is where your app asks an entitlement question (`<Gate>`, `gate()`,
-  `can()`); a **slot** is where your app can show a placement (`<Slot>`). Both
+  `can()`); a **slot** is where your app can show a placement (`<InlineSlot>`, `<OverlaySlot />`, or `<Gate>`). Both
   are covered in [Core Concepts](/concepts/core-concepts/).
 
 ## The Runtime
@@ -101,7 +101,7 @@ page will describe them as shipped when they are.
 3. **Change the context.** `identify()`, `update()` and a client-session refresh
    change the Runtime. The SDK re-evaluates against the Playbook it already
    holds. No Playbook is fetched for that.
-4. **Decide.** `can()` returns an entitlement result; a `<Slot>` returns the one
+4. **Decide.** `can()` returns an entitlement result; an `<InlineSlot>` (or overlay lane) returns the one
    placement that won, after eligibility, caps, cooldowns and priority.
 
 Local evaluation is what keeps this fast and independent of RevTurbine's
@@ -126,7 +126,7 @@ a month on Starter.
   Starter user has used 8.
 - **Runtime:** Maya is on Starter and has used 8 (UserContext and usage).
 - **Decision:** `can('batch_export')` returns allowed, with 2 remaining. The
-  banner placement is eligible, so the `<Slot>` shows it.
+  banner placement is eligible, so the `<InlineSlot>` shows it.
 - **Change:** Maya upgrades. Stripe tells RevTurbine; the client session brings
   the new plan to the SDK; the Runtime changes, and the same Playbook now says
   unlimited. Nothing was redeployed.

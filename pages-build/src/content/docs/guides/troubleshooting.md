@@ -44,7 +44,7 @@ on an initialized SDK when delivery fails. A once-per-session warning may not
 repeat on every render; fix the cause and rerun the relevant transition. Do not
 disable validation globally to hide a warning. See
 [identity lifecycle](/guides/identity-lifecycle/) and
-[SDK upgrades](/guides/sdk-upgrades/).
+[Placements](/guides/placements/) and the [SDK changelog](https://github.com/revt-eng/revturbine-sdk/blob/main/CHANGELOG.md).
 
 ## Nothing renders, and nothing explains why
 

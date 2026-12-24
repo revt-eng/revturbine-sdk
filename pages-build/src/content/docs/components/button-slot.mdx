@@ -9,7 +9,7 @@ sidebar:
 import ButtonSlotGallery from '../../../components/galleries/ButtonSlotGallery';
 import LiveExample from '../../../components/LiveExample.astro';
 
-export const code = `import { Slot } from "@revturbine/sdk";
+export const code = `import { InlineSlot } from "@revturbine/sdk";
 import { DemoApp } from "./DemoApp";
 
 // Carol is on Starter with an active trial, so the engine serves her an upgrade
@@ -18,7 +18,7 @@ import { DemoApp } from "./DemoApp";
 export default function App() {
   return (
     <DemoApp user="user_carol">
-      <Slot id="nav_bar_right" surfaceTemplateIds={["button"]} />
+      <InlineSlot id="nav_bar_right" />
     </DemoApp>
   );
 }
@@ -32,7 +32,7 @@ A standalone CTA button suitable for persistent nav CTAs or inline upgrade promp
 
 ## Usage
 
-A live, editable example. The `<Slot>` renders whatever `button` placement the decision engine picks for the current user — or nothing. Edit the code (or switch the demo user) and the preview re-runs:
+A live, editable example. The `<InlineSlot>` renders whatever `button` placement the decision engine picks for the current user — or nothing. Edit the code (or switch the demo user) and the preview re-runs:
 
 <LiveExample code={code} />
 

@@ -1,39 +1,20 @@
 ---
 title: Architecture
-description: SDK architecture, directory structure, and key concepts.
+description: How the SDK evaluates the Playbook and renders placements in your app.
 sidebar:
   order: 1
 ---
 
-## Directory Structure
+## Placement components
 
-```text
-sdk/
-├── index.ts                  # Barrel export (entry point for @revturbine/sdk)
-├── customer-side.ts          # Core SDK class — identity, placements, entitlements, events
-├── generated.ts              # Re-exports the bundled schema types (generated)
-├── react/                    # React integration layer
-│   ├── RevTurbineProvider    # Context provider — wraps app for SDK access
-│   ├── usePlacement          # Hook — load decision + manage interactions
-│   └── Placement             # Render-prop alternative to usePlacement
-├── placements/               # Placement rendering system
-│   ├── types.ts              # Slot type interfaces
-│   ├── registry.ts           # PlacementTypeRegistry — resolves outputs → slot components
-│   ├── builtin.ts            # Registers all 9 built-in slot types
-│   ├── PlacementRenderer     # Core renderer — resolves slot type, expands tokens, renders
-│   ├── Slot                  # Drop-in component (decision + render in one step); exported as SurfaceSlotComponent too
-│   ├── useSurfaceSlot        # Hook variant of <Slot>
-│   └── slots/                # Built-in slot components
-│       ├── BannerSlot        # Full-width sticky banner (top/bottom)
-│       ├── ModalSlot         # Centered overlay dialog
-│       ├── InlineEmbedSlot   # Inline card in page flow
-│       ├── ToastSlot         # Ephemeral auto-dismiss notification
-│       ├── ButtonSlot        # Single CTA button
-│       ├── FullPageSlot      # Dedicated full-page (plans/upgrade)
-│       ├── QuotaMeterSlot    # Usage meter (bar/gauge/numeric)
-│       ├── CliSlot           # CLI-style monospace message
-│       └── CreditBalanceSlot # Depleting credit balance display
-```
+Use [`<Gate>`, `<InlineSlot>`, and `<OverlaySlot />`](/guides/placements/) to
+integrate placements. A Gate wraps content protected by an entitlement. An
+Inline Slot marks a location in the page. An Overlay Slot hosts app-wide
+placements from the root of your app.
+
+The TypeScript SDK declares these public components in `web-sdk/index.ts`.
+Internally, the placement renderer chooses a template renderer such as a
+banner, dialog, or button.
 
 ## Where decisions run
 
@@ -51,11 +32,10 @@ See [Runtime Modes](/guides/runtime-modes/) for setup and cache lifetimes.
 
 ## Placement Type Registry
 
-The SDK uses a registry pattern to map decision engine outputs to React components:
-
-1. Built-in slot types (banner, modal, toast, etc.) are registered at init.
-2. Customers can register custom slot types via `useRegisterPlacementType`.
-3. `PlacementRenderer` resolves outputs → slot types via template → surface type → fallback chain.
+The SDK maps placement decisions to React renderers. It registers built-in
+renderers at initialization. `useRegisterPlacementType` registers a custom
+renderer. The renderer lookup tries the template, then the surface type, then
+the fallback.
 
 ## Personalization Tokens
 
@@ -72,10 +52,11 @@ const personalization = {
 
 ## Decision Lifecycle
 
-1. `registerPlacement()` → deterministic placement ID
-2. `getPlacementDecision()` → visibility + content + reason codes
-3. `trackTreatmentInteraction()` → impression/dismiss/CTA tracking
-4. Suppression rules prevent re-showing dismissed placements
+1. Mount the appropriate slot. Use `rt.moment()` when your app reaches a
+   presentation opportunity, such as completing onboarding.
+2. The SDK evaluates the Playbook, the slot, and the current user context.
+3. The winning payload renders. The SDK records the impression and subsequent
+   interactions and applies the configured dismissal rules.
 
 ## Provider Pattern
 

@@ -1,27 +1,31 @@
 ---
 title: Core Concepts
-description: The smallest mental model for RevTurbine — three primitives (entitlements, gates, placements), the Playbook that configures them, user context, and where decisions run.
+description: The smallest mental model for RevTurbine — entitlements, gates, placements, slots, and moments, plus the Playbook that configures them.
 sidebar:
   order: 1
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-RevTurbine has a small vocabulary. Learn three primitives and you can read the rest of the docs.
+RevTurbine has a small vocabulary. Learn these primitives and you can read the rest of the docs.
 
-## The three primitives
+## The primitives
 
-- **Entitlements — *who can do what*.** An entitlement answers "is this user allowed to do X, and how much is left?" Feature access, usage limits, credits, and seats are all entitlements. You check them with [`can()`](/getting-started/api-overview/) / `checkEntitlement`.
+- **Entitlements — *who can do what*.** An entitlement answers "is this user allowed to do X, and how much is left?" Feature access, usage limits, credits, and seats are all entitlements. You check them with [`can()`](/getting-started/api-overview/) / `checkEntitlement`. `can()` is a **state check**. It does not open a paywall and it is not a Gate.
 
-- **Gates — *where your app asks*.** A gate is the checkpoint in your code or UI where you consult an entitlement before letting something happen — a `<Gate>` around a subtree, a `gate('export', …)` around an action, or a bare `can()` check. Same question, different shapes.
+- **Gates — *where your app asks*.** A gate is the checkpoint in your code or UI where you consult an entitlement before letting something happen — a [`<Gate>`](/guides/placements/) around a feature, or `gate('export', …)` around an action. On denial, the Gate shows that entitlement's upgrade placement (RevTurbine's paywall). `can()` is not this.
 
-- **Placements — *what to show when it matters*.** A placement is authored presentation that the SDK selects locally: an upgrade prompt when a gate denies, a "running low" banner near a limit, a trial-ending toast. You render one with a [`<Slot>`](/getting-started/api-overview/).
+- **Placements — *the configured message*.** A placement is authored presentation in the Playbook: an upgrade prompt when a gate denies, a "running low" banner near a limit, a trial-ending toast. Superwall, RevenueCat, and Adapty call the named point in the app a "placement". In RevTurbine that point is a **slot** or a **moment**; the **placement** is the message the Playbook puts there.
 
-That's the whole loop: an **entitlement** defines the policy, a **gate** asks the question in your app, and a **placement** is what RevTurbine shows when the answer should change behavior.
+- **Slots — *where a placement may appear*.** Three components: [`<Gate>`](/guides/placements/), [`<InlineSlot>`](/guides/placements/), and [`<OverlaySlot />`](/guides/placements/). You declare the location; the Playbook decides what fills it.
+
+- **Moments — *when it is safe to show something*.** [`rt.moment()`](/guides/placements/#moments) tells mounted slots that now is a safe time to present. Page load is also a safe moment. `track()` is analytics only and never opens an overlay.
+
+That's the loop: an **entitlement** defines the policy, a **gate** asks the question in your app, a **slot** is where a message may appear, a **moment** is when it is safe to show one, and a **placement** is the message itself.
 
 ## What configures them: the Playbook
 
-All three primitives are driven by your **Playbook** — the portable config RevTurbine evaluates. It holds the plans, entitlement rules (feature / usage-limit / credits / seats), trials, segments (targeting), and placements. A PM edits the Playbook in the RevTurbine dashboard and republishes; your app code doesn't change.
+All of this is driven by your **Playbook** — the portable config RevTurbine evaluates. It holds the plans, entitlement rules (feature / usage-limit / credits / seats), trials, segments (targeting), and placements. A PM edits the Playbook in the RevTurbine dashboard and republishes; your app code doesn't change.
 
 ## User context
 
@@ -49,25 +53,27 @@ A check that can't justify a grant returns no access rather than guessing, so a 
 
 ## Glossary
 
-| Term | Meaning |
-|---|---|
-| **Entitlement** | What a user is allowed to do / how much is left (feature, usage limit, credits, seats) |
-| **Gate** | A checkpoint where your app consults an entitlement (`<Gate>`, `gate()`, `can()`) |
-| **Placement** | The UI the decision engine shows at the right moment (rendered by `<Slot>`) |
-| **Playbook** | The portable config RevTurbine evaluates (plans, entitlements, segments, placements) |
-| **Segment** | A named rule over user traits used for targeting and experiments |
-| **Slot** | The component that renders a placement (`<Slot>`) |
-| **User** | An application-identified person; `user.id` is distinct from their account |
-| **Account** | An organization or billing scope identified by `account_id`; membership is enforced by your app |
-| **Trigger** | A supported event or condition that makes a placement eligible for consideration |
+This table is the vocabulary source for the public docs. Industry columns exist for agents as much as people: the same English word often names a different object.
 
-"Moment" can describe when your app asks for a decision, but the SDK has no
-public `moment()` function. Use the documented trigger, `Gate`, `Slot`, and
-headless APIs. Likewise, proposed `InlineSlot`/`OverlaySlot` names are not current
-exports. A slot is a place to render; an overlay is a presentation choice of the
-selected component/template, not a separate SDK decision service.
+| RevTurbine term | Meaning | Superwall / RevenueCat / Adapty |
+|---|---|---|
+| **Entitlement** | What a user is allowed to do / how much is left (feature, usage limit, credits, seats) | Entitlement |
+| **Gate** | A checkpoint wrapping a feature (`<Gate>`, `gate()`). On denial it shows that entitlement's upgrade placement — the paywall. `can()` is not a Gate | Paywall (the access attempt) |
+| **Placement** | The configured message in the Playbook (category, moment, qualifier, payloads) | Campaign / paywall template. Those vendors call the *named point in the app* a "placement" |
+| **Inline slot** | `<InlineSlot id="…">` — a place in the page layout | Placement (the named point) |
+| **Overlay slot** | `<OverlaySlot />` — one app-root host for modal, toast, and app-wide banner lanes | Placement (the named point) |
+| **Moment** | A safe time to present: page load, `rt.moment()`, `rt.moment('name')`, or `update(…, { moment: true })` | Trigger / event used to fire a placement |
+| **Playbook** | The portable config RevTurbine evaluates (plans, entitlements, segments, placements) | Offering / dashboard config |
+| **Segment** | A named rule over user traits used for targeting and experiments | Audience |
+| **User** | An application-identified person; `user.id` is distinct from their account | App user id |
+| **Account** | An organization or billing scope identified by `account_id`; membership is enforced by your app | Customer / org |
+| **`can()`** | A state check. It returns whether access is allowed; it does not render a Gate | Entitlement check |
+| **`track()`** | Analytics. It never opens an overlay | Analytics event |
+| **`<Slot>` / `RTSlot`** | Names for the legacy surface component. New integrations use `<InlineSlot>` or `<OverlaySlot />` | — |
 
-For the component/config name aliases (`SurfaceSlotComponent`, `Playbook`, …), see the [Recommended API Path](/getting-started/api-overview/#the-vocabulary-slot--gate--playbook).
+Code fallbacks (`fallback` on an inline slot, `deniedFallback` / `limitedFallback` on a Gate) stay available but optional — the Playbook covers empty and denied states.
+
+For the component/config name aliases (`SurfaceSlotComponent`, `Playbook`, …), see the [Recommended API Path](/getting-started/api-overview/#the-vocabulary).
 
 ## Related
 

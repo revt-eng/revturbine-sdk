@@ -116,7 +116,7 @@ A usage tracking flow that:
 
    ```tsx
    // src/components/Sidebar.tsx
-   import { Slot } from '@revturbine/sdk';
+   import { InlineSlot } from '@revturbine/sdk';
 
    export function Sidebar() {
      return (
@@ -125,10 +125,8 @@ A usage tracking flow that:
          <nav>{/* ... nav links ... */}</nav>
 
          <div style={{ marginTop: 24 }}>
-           <Slot
-             id="sidebar_usage"
-             surfaceTemplateIds={['usage_counter']}
-           />
+           <InlineSlot
+             id="sidebar_usage" />
          </div>
        </aside>
      );
@@ -139,16 +137,14 @@ A usage tracking flow that:
 
    ```tsx
    // src/components/DashboardLayout.tsx
-   import { Slot } from '@revturbine/sdk';
+   import { InlineSlot } from '@revturbine/sdk';
 
    export function DashboardLayout({ children }) {
      return (
        <div>
          {/* Warning banner appears when usage > 80% */}
-         <Slot
-           id="dashboard_banner"
-           surfaceTemplateIds={['banner_warning']}
-         />
+         <InlineSlot
+           id="dashboard_banner" />
 
          <div style={{ display: 'flex' }}>
            <Sidebar />
@@ -236,26 +232,12 @@ A usage tracking flow that:
 
 ## Triggering Programmatic Alerts
 
-For more control, emit trigger events:
+Report the new usage total. Inline slots and Gates re-evaluate immediately. The overlay opens only at a safe moment — page load, `rt.moment()`, or `update(…, { moment: true })`. `emitTrigger()` is deprecated and does not fire placements.
 
 ```ts
-// When usage approaches limit
+await sdk.update({ usage: { api_calls: currentCalls } });
 if (usagePercent >= 80) {
-  await sdk.emitTrigger('usage_limit_approaching', {
-    entitlement_handle: 'api_calls',
-    current_usage: currentCalls,
-    usage_limit: 1000,
-    usage_percent: usagePercent,
-  });
-}
-
-// When usage reaches the limit
-if (usagePercent >= 100) {
-  await sdk.emitTrigger('usage_limit_reached', {
-    entitlement_handle: 'api_calls',
-    current_usage: currentCalls,
-    usage_limit: 1000,
-  });
+  sdk.moment('usage_limit_approaching');
 }
 ```
 

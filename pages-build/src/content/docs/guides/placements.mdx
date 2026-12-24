@@ -1,6 +1,6 @@
 ---
 title: Placements
-description: Slot-based and entitlement-based placement patterns — how the SDK decides what to show, where, and when.
+description: Gate, inline slot, overlay slot, and moments — how the SDK decides what to show, where, and when.
 sidebar:
   order: 6
 ---
@@ -9,7 +9,7 @@ import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 import LiveExample from '../../../components/LiveExample.astro';
 import LivePlayground from '../../../components/LivePlayground.astro';
 
-export const fixedCode = `import { Slot } from "@revturbine/sdk";
+export const fixedCode = `import { InlineSlot } from "@revturbine/sdk";
 import { DemoApp } from "./DemoApp";
 
 // Carol is on Starter with an active trial — the engine serves her an upgrade
@@ -17,7 +17,7 @@ import { DemoApp } from "./DemoApp";
 export default function App() {
   return (
     <DemoApp user="user_carol">
-      <Slot id="nav_bar_right" surfaceTemplateIds={["button"]} />
+      <InlineSlot id="nav_bar_right" />
     </DemoApp>
   );
 }
@@ -33,7 +33,6 @@ export default function App() {
     <DemoApp user="user_dan">
       <Gate
         id="editor_export_action"
-        surfaceTemplateIds={["modal_overlay"]}
         can="data_export"
       >
         <button>Export Video</button>
@@ -43,15 +42,19 @@ export default function App() {
 }
 `;
 
-export const messageCode = `import { Slot } from "@revturbine/sdk";
+export const overlayCode = `import { OverlaySlot, useRevTurbine } from "@revturbine/sdk";
 import { DemoApp } from "./DemoApp";
 
-// A message slot renders nothing until a targeting rule fires. Alice's usage
-// trips the warning rule, so the engine serves her a banner here.
+function SaveButton() {
+  const { sdk } = useRevTurbine();
+  return <button onClick={() => sdk?.moment("saved")}>Save changes</button>;
+}
+
 export default function App() {
   return (
     <DemoApp user="user_alice">
-      <Slot id="global_banner" surfaceTemplateIds={["banner_placement"]} />
+      <SaveButton />
+      <OverlaySlot />
     </DemoApp>
   );
 }
@@ -63,72 +66,139 @@ Run `pnpm storybook` in the SDK repo to browse them, or see the
 [Playground](/playground/) for live Sandpack demos.
 </Aside>
 
-Placements are the SDK's core output — they're the decisions about what content to render in which slot, for which user, at what moment. This guide covers placement configuration, resolution, lifecycle, and chaining.
+A **placement** is a configured message in the Playbook: a category (why it exists), a **moment** (when it may show), a **qualifier** (the condition that must hold), a segment (who), and one or more **payloads** (what the user sees). The app declares *where* a placement may appear (slots) and reports *what happened* (moments and user-state updates); the Playbook decides *what* shows.
 
-## How Placements Work
+Industry SDKs (Superwall, RevenueCat, Adapty) call the named point in the app a "placement". In RevTurbine that point is a **slot** or a **moment**; the **placement** is the message. The [glossary](/concepts/core-concepts/#glossary) is the vocabulary source.
 
-1. You define **slots** in your UI — named positions where placements can appear
-2. The SDK evaluates **targeting rules** against the current user context
-3. If a rule matches, the SDK resolves a **placement decision** with content, surface template, and CTA path
-4. The slot component renders the decision using a built-in or custom template
+<a id="how-placements-work"></a>
+<a id="slot-configuration"></a>
+<a id="slot-types"></a>
 
-## Slot Configuration
+## Three slots
 
-Every slot needs an `id` and optionally a list of accepted `surfaceTemplateIds`:
+| Slot | Where it renders | How many | What it shows | Evaluates when |
+|---|---|---|---|---|
+| **Gate** — `<Gate can="…">` | Wraps a feature | One per gated feature | Denied: that entitlement's gate placement (the paywall), in place of the feature or as a modal the Gate opens. Limited: the feature, with a warning payload beside it | An access attempt (the Gate rendering, or `gate(action, fn)`); a user-state update; the timer. **Never a moment** |
+| **Inline slot** — `<InlineSlot id="…">` | In the page layout | Many | The highest-ranked eligible placement, or the slot default | On every change: page load, any moment, any user-state update, the timer |
+| **Overlay slot** — `<OverlaySlot />` | On top of the page, mounted once at the app root. Slot id is `overlay`. No template filter | One, with one **lane** per overlay style (modal, toast, app-wide banner) | Per lane, the winner at the moment. Keeps it until dismiss or expiry | **Moments only:** page load, `rt.moment()`, `rt.moment('name')`, `update(…, { moment: true })`. A plain `update()` or the timer only *closes* what it shows when the qualifier stops holding. A Gate's modal takes the modal lane |
 
-```tsx
-<Slot
-  id="dashboard_banner"
-  surfaceTemplateIds={['banner_placement', 'banner_announcement']}
-/>
-```
+Rules that apply to all three:
 
-| Field | Type | Description |
-|---|---|---|
-| `id` | `string` | Unique slot identifier. Your app defines the slot; RevTurbine discovers it, and placements target it by this id |
-| `surfaceTemplateIds` | `string[]` | Templates this slot accepts (filters available placements) |
+- A placement shows once per slot. Pin it to a slot to show it in one place.
+- The app never calls a slot to make it check. It reports what happened; every mounted slot that evaluates on that signal re-evaluates on its own. A placement that does not win is dropped, not queued.
+- Existing `<Slot>` and `RTSlot` integrations still use the legacy surface component. Use `<InlineSlot>` for new in-page placements and `<OverlaySlot />` for new toast and modal placements.
+- Code fallbacks (`fallback` on an inline slot, `deniedFallback` / `limitedFallback` on a Gate) stay available but optional. The Playbook covers empty and denied states; prefer a slot default and a catch-all gate.
+- If you render your own UI, use the [headless decision APIs](/guides/headless-api/) and manage when and where your app presents the result.
 
-:::tip[Design for the empty state]
-A slot renders nothing whenever no placement matches the current user — targeting, frequency caps and cooldowns all produce that outcome. Lay the page out so it holds up with the slot empty, and don't reserve space that only looks right when it's filled. Where that isn't possible, give the slot a `fallback` so there is baseline UI when nothing renders.
-:::
+What the three components take:
 
-## Slot Types
+| Component | Props |
+|---|---|
+| `<InlineSlot>` | `id` (required); `accepts` (component types; optional); `fixedOnly`; `fallback` (optional); `planHandle` |
+| `<OverlaySlot />` | None. Mount once at the app root |
+| `<Gate>` | `id` (required); `can` or `check` (one entitlement per Gate); `cost` for usage-limit and credit checks; `deniedFallback` / `limitedFallback` (optional) |
 
-### Fixed Slots
+<a id="access-gate-slots"></a>
 
-Always-visible inline placements — buttons, cards, meters:
+### Gate
 
-<LiveExample code={fixedCode} />
-
-A fixed (inline) slot shows the highest-ranked placement that qualifies. If nothing else qualifies, it shows the slot's **default**: a Fixed placement marked `slot_default: true`, which always ranks last. With no default it renders nothing (or your `fallback`), so your layout stays intact. A slot has at most one default. The overlay slot has no default: a placement marked `slot_default: true` there does not rank last but competes as an ordinary Fixed placement. `VAL-PLC-17` warns when a default can never show as one, because its slot is the overlay or because the slot accepts none of its payload templates. A second default for the same slot warns too (`VAL-PLC-18`). A Playbook that uses a slot default needs an SDK that reads bundle schema 19.
-
-> [Try it live → Upgrade Button](/guides/placements/#fixed-button)
-
-### Access Gate Slots
-
-Wrap premium content and show an upgrade prompt when access is denied:
+Wrap premium content. While access is granted, children render. While denied, the Gate shows the configured upgrade placement — copy, offer, and CTA authored in the Playbook, not in your app.
 
 <LiveExample code={gateCode} height={420} />
 
-If the entitlement is granted, children render normally. If denied, the gate renders an **upgrade placement** in their place.
+That denial UI is itself a placement. `deniedFallback` is shown only when no placement matches; then the SDK's built-in `AccessDeniedPlaceholder`. A Gate with a modal payload opens that modal itself — it is not the overlay.
 
-That denial UI is itself a placement, not hardcoded markup: the decision engine picks the winning placement for the gate (scoped by `surfaceTemplateIds`) and renders its content — modal or banner, headline, offer, and CTA. So *what a denied user sees* is controlled by your monetization config and can be changed, targeted, or A/B-tested in the dashboard without a code deploy. `deniedFallback` is shown only when no placement matches.
+`can()` is a state check. It does not render a Gate and does not open an overlay. Use `<Gate>` or `gate(action, fn)` when you want the paywall.
+
+If a backend returns a payment-required response, map its known entitlement to the same feature's Gate. Surface an ordinary error for an unknown entitlement.
 
 > [Try it live → Data Export Gate](/guides/entitlements/#gate-modal)
 
-### Message Slots
+<a id="fixed-slots"></a>
 
-Page-level overlays triggered by targeting rules — toasts, modals, banners:
+### Inline slot
 
-<LiveExample code={messageCode} />
+Use `<InlineSlot>` for buttons, cards, meters, and banners that are part of your page layout. It evaluates Fixed placements alongside other eligible placements. Set `fixedOnly` to consider only Fixed placements.
 
-A message slot shows RevTurbine-initiated placements when their targeting rule fires, and Fixed placements that target the slot. It never shows Access Gate content. Place message slots at the top level of your layout.
+When the SDK enforces payload slot lists, a nonempty `surface_slot_ids` list is the complete set of slots where a Fixed payload is eligible. An empty or omitted list falls back to the placement's Surface Slot. The payload must also be compatible with the slot and meet the placement’s targeting and Moment conditions.
 
-:::caution[Modals only at safe moments]
-A modal takes over the screen. Request one only when the user has just performed an action, completed a task, or reached a natural transition — never on passive page render. Banners, inline cards, buttons and toasts are safe on render.
-:::
+<LiveExample code={fixedCode} />
 
-> [Try it live → Usage Warning Banner](/playground/#msg-banner)
+An inline slot shows the highest-ranked placement that qualifies. If nothing else qualifies, it shows the slot's **default**: a Fixed placement marked `slot_default: true`, which always ranks last. With no default it renders nothing (or your `fallback`). A slot has at most one default. The overlay slot has no default: a placement marked `slot_default: true` there does not rank last but competes as an ordinary Fixed placement. `VAL-PLC-17` warns when a default can never show as one. A second default for the same slot warns too (`VAL-PLC-18`). A Playbook that uses a slot default needs an SDK that reads bundle schema 19.
+
+> [Try it live → Upgrade Button](/guides/placements/#fixed-button)
+
+<a id="message-slots"></a>
+
+### Overlay slot
+
+Toasts, modals, and an app-wide banner live on **one** `<OverlaySlot />` at the app root. Do not mount a `<Slot>` (or `<InlineSlot>`) for toast or modal templates.
+
+If your installed version of `@revturbine/sdk` exports `<Protected>`, use it
+inside the provider to hide the root overlay during a critical flow such as
+checkout. Gates still respond inside the flow. After the last protected flow
+unmounts, overlays can return at the next safe moment. Use
+[server-side entitlement checks](/concepts/enforcement/) for actions that
+require authorization.
+
+<LiveExample code={overlayCode} />
+
+An overlay stays up until the user dismisses it or it expires: a toast expires on its own; a blocking modal stays until the user acts. Page load is a safe moment — a modal may open on first paint when the Playbook says so. Treat that as **authoring advice** (prefer a named moment after an action for interruptive modals), not an SDK prohibition.
+
+> [Try it live → Usage Warning Banner](/playground/#msg-banner) · [Trial Welcome Toast](/playground/#msg-toast)
+
+## Moments
+
+A placement has a **qualifier** (the facts that must hold: usage at 80%, trial day 10, payment failed, always on) and a **moment** (when it may show). Every category except Access Gates picks one of two moments:
+
+| Moment | Meaning | Candidate when |
+|---|---|---|
+| **Any safe moment** (default) | Whenever it is safe to show this | Page load and every `rt.moment…` call for both slot kinds, plus every user-state update and timer tick for **inline** slots |
+| **Named moment(s)** | When this happened — e.g. `export_completed` | Only when the app sends one of those names. At that moment it ranks ahead of any-safe-moment placements in the same category |
+
+An Access Gate has no moment: it answers the access attempt, and only that.
+
+Scheduled Email uses a named Email slot in the Playbook. Give the slot a valid
+schedule, target it with a compatible Email payload, and set an explicit positive
+per-payload cap with a non-session period such as `week`. When scheduled delivery
+is enabled and the schedule is due, Channel Orchestration evaluates the slot
+with the shared Core resolver and server-held context. A due evaluation has no
+named app moment, so choose
+**Any safe moment** for placements intended to qualify on the schedule.
+
+### What makes a slot look again
+
+| What happened | Who reports it | Inline slots | Overlay slot | Gates |
+|---|---|---|---|---|
+| **Page load** — a route entered, or a slot mounted | The SDK, on its own | Evaluate | Evaluate (page load is a safe moment) | A Gate mounting is its access attempt |
+| **A moment** — `rt.moment()`, `rt.moment('name')`, a `_completed` moment from an action wrapper, `update(…, { moment: true })` | The app | Evaluate | Evaluate | Nothing |
+| **A user-state update** — `update({ usage })`, `identify()`, billing changes from RevTurbine (`payment_failed`, trial transitions) | The app, or RevTurbine | Evaluate at once | Does **not** open anything. Closes what it shows if the qualifier stopped holding | Re-check the entitlement |
+
+A plain `update()` never opens an overlay. Pass `{ moment: true }` only when the update is also a safe time to interrupt.
+
+### Where moments come from (hardest to lose first)
+
+The authoring agent picks the most robust source and uses `rt.moment()` only for a point the SDK cannot see:
+
+| Source | Examples | Why it survives |
+|---|---|---|
+| Things the SDK sees on its own | Page load, a Gate mounting, billing facts RevTurbine already knows | No app code to forget |
+| Things the app must send for its own features | `update({ usage })`, `can()`, `gate(action, fn)` | Dropping them breaks the product, so it gets noticed |
+| Action wrappers | `useGatedAction('export', fn)`, `useTrackedAction('export', fn)` emit `export_completed` as a moment | The moment is part of the function |
+| `rt.moment()` | Named and nameless moments | A RevTurbine-named call a rebuild is unlikely to touch |
+
+`track()` is analytics. It never triggers a placement. `emitTrigger()` is a **deprecated** alias of the analytics/semantic lane — do not use it to fire placements.
+
+**Reserved names.** `payment_failed` and `trial_expired` are billing facts. They arrive from RevTurbine as user-state updates; they are qualifiers, never moments. `feature_gated` is an access attempt, which belongs to Gates. The SDK renames any app event that collides with a platform name on the way in.
+
+```ts
+// rt is your initialized SDK instance.
+rt.moment();                      // nameless safe moment
+rt.moment('export_completed');    // named moment
+rt.update({ usage: { api_calls: 950 } });                 // facts only; overlay stays closed
+rt.update({ usage: { api_calls: 950 } }, { moment: true }); // facts + safe moment
+await rt.track('ai_generation_completed', { credits: 3 }); // analytics only
+```
 
 ## Placement Output
 
@@ -171,7 +241,7 @@ interface PlacementOutput {
                      │            │  snooze    │
                      │            │  ctaClick  │
                      │            │ ctaComplete│
-                     │            └───────────┘
+                     │            └─────────┘
                      │
                      ▼
               (auto-tracked impression)
@@ -217,31 +287,23 @@ const capPolicy = {
 };
 ```
 
-`cooldown_days` is how long a placement stays hidden after a **dismissal**. `0` means no cooldown, and leaving it out gives the 7-day default. A bare CTA click starts no cooldown (0.16.0): only a dismissal, remind-me-later or suppression hides the placement.
+`cooldown_days` controls how long a dismissal suppresses an eligible placement. The browser SDK defaults to seven days for any-safe-moment placements and zero for named moments. Set `0` for no cooldown. Clicking a CTA by itself starts no cooldown. A dismissed Fixed card stays hidden across reloads until its cooldown expires.
 
 Authoring a cap in the Playbook enables client-side cap enforcement for that placement. The decision API returns `visible: false` with a `cap_exceeded` reason when capped; the convenience `getPlacement()` API returns `null`.
 
 ## Placement Chaining
 
-A CTA can point to another placement via `cta_path.placement_handle`:
+Set the opening button's action to `open_rt_placement` and select a separate Fixed placement on the overlay. Give the target a modal payload with its own title, body and buttons, and set its named Moment to the opening placement's CTA click.
 
-```ts
-import { parseUiPath } from '@revturbine/sdk';
+With one app-root `<OverlaySlot />`, the React SDK opens the authored dialog when the opening button is clicked. An app-registered `open_rt_placement` resolver takes precedence. In a custom renderer, call `rt.dispatchChainedPlacement(path, context)` for the clicked action, render the returned decision, and record its impression after rendering.
 
-// First placement decides: show upgrade banner
-const banner = await sdk.getPlacement({ slotId: 'dashboard_banner' });
-// banner.cta_path = { type: 'open_rt_placement', placement_handle: 'checkout_offer' }
-
-// On CTA click, resolve the follow-up placement
-const path = banner?.cta_path ? parseUiPath(banner.cta_path) : undefined;
-const followUp = path?.placement_handle
-  ? await sdk.getPlacement({ placementHandle: path.placement_handle })
-  : null;
-```
+The follow-on uses its own payload limits and shares the overall presentation allowance of the opening offer. For checkout from the dialog, forward `rt.checkoutMetadata(outputId)`. It carries both the opening and closing decisions so purchase attribution can credit the opening offer.
 
 ## CTA actions
 
-Every placement carries a `cta_path` — the action its button triggers. Its `type` is delivered exactly as you authored it in the Playbook: one of the built-in types (`open_checkout`, `view_plans`, `book_demo`, `contact_sales`, `complete_onboarding`, `invite_teammate`, `refer_friend`, `verify_work_email`, `update_payment_method`, `enable_auto_renewal`, `manage_subscription`, `switch_billing_period`, `extend_trial`, `open_rt_placement`, `dismiss`, `snooze`) or a name you define — a `custom` action flows through under its own name. That is the one vocabulary to register resolvers under.
+A placement decision lists up to five actions in `output.ctas`, in authored order. Use the clicked CTA's `path`. The legacy `output.cta_path` represents the primary CTA, or the first CTA when none is primary.
+
+The clicked CTA's `path.type` is delivered exactly as you authored it in the Playbook: one of the built-in types (`open_checkout`, `view_plans`, `book_demo`, `contact_sales`, `complete_onboarding`, `invite_teammate`, `refer_friend`, `verify_work_email`, `update_payment_method`, `enable_auto_renewal`, `manage_subscription`, `switch_billing_period`, `extend_trial`, `open_rt_placement`, `dismiss`, `snooze`) or a name you define — a `custom` action flows through under its own name. That is the one vocabulary to register resolvers under.
 
 :::note
 Earlier versions renamed `open_checkout` to `open_checkout_modal` and `view_plans` to `navigate_to_plans` before delivery. Those two legacy names still work as registrations — a resolver under either one runs for the authored CTA — but they are deprecated: the SDK logs a one-time warning. Register `open_checkout` and `view_plans` instead.
@@ -249,7 +311,7 @@ Earlier versions renamed `open_checkout` to `open_checkout_modal` and `view_plan
 
 On click, the SDK calls the registered resolver with the action path and the clicked button's context. For checkout, `path.plan_handle` identifies the target plan. Read the button's authored string settings from `context.config`, including any `fit`, `billing_period`, or `promotion_id` setting. A decision exposes the same settings on each `output.ctas[index].config`. The renderer supplies an empty map for older decisions. Your app can use the settings to present choices, and the shopper's selection determines the price at checkout.
 
-If no resolver is registered, the SDK tracks the click and calls the slot's `onCtaClick` fallback. `snooze` has a built-in resolver.
+The SDK handles `dismiss`, `snooze`, and `open_rt_placement`. An action without a handler falls through to the slot's `onCtaClick` callback after the click is tracked.
 
 Register resolvers once, at init, keyed by action type:
 
@@ -261,11 +323,6 @@ Register resolvers once, at init, keyed by action type:
     uiPathResolvers: {
       view_plans: () => router.push('/pricing'),
       open_checkout: (path, context) => openCheckout(path.plan_handle, context?.config?.promotion_id),
-      open_rt_placement: async (path) => {
-        if (typeof path.placement_handle !== 'string') return;
-        const next = await rt.getPlacement({ placementHandle: path.placement_handle });
-        if (next) showPlacement(next);
-      },
     },
   }}
 >
@@ -273,7 +330,7 @@ Register resolvers once, at init, keyed by action type:
 </RevTurbineProvider>
 ```
 
-At init the SDK checks that every `action_type` in `content_ui_paths` has a resolver and warns about gaps; `rt.validateUiPathResolvers({ throwOnMissing: true })` turns the warning into an error, which is useful in tests. That method also covers the CTA paths authored on your placements (`dismiss` and `snooze` are handled by the SDK), reporting each gap with the placement it belongs to. Actions that must run on your server — `extend_trial`, for example — go in `serverActions` instead: see [Server-owned CTA actions](/getting-started/server-side/#server-owned-cta-actions).
+At init the SDK checks the `action_type` values in `content_ui_paths` for missing resolvers. `rt.validateUiPathResolvers({ throwOnMissing: true })` also checks app-handled paths authored on placement buttons and reports each gap with its placement. Put server-owned actions such as `extend_trial` in `serverActions`. See [Server-owned CTA actions](/getting-started/server-side/#server-owned-cta-actions).
 
 ## Using the Hook
 
@@ -305,7 +362,7 @@ One scenario runs here; the full gallery — every built-in slot type, editable,
 
 <a id="fixed-button"></a>
 
-**Upgrade Button** — an always-visible CTA in a nav slot.
+**Upgrade Button** — an upgrade CTA that can render in a nav slot.
 
 <LivePlayground scenarioId="fixed-button" />
 

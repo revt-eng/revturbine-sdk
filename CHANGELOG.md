@@ -45,15 +45,46 @@ Built-in decision reason values have a separate reviewed
 protect those values independently of `@public` method tags; baseline changes
 also require a changelog entry.
 
----
-
 ## Unreleased
+
+- A button with the `open_rt_placement` path can open its authored follow-on in
+  the React modal lane. Headless apps can call `dispatchChainedPlacement` for
+  the decision. Registered CTA resolvers take precedence. Follow-on decisions
+  and checkout metadata carry the originating placement and payload IDs.
+- SDK-rendered React slots charge a placement cap when the placement's visual
+  root renders. A discarded decision uses no budget, and refreshing a slot
+  that retains the same placement does not charge it again.
+
+- React adds `<Protected>` to pause the root overlay during critical flows. Gate responses remain available, and the overlay can show again at the next safe moment after the flow ends.
+- A payload with a non-empty slot list is eligible only in its listed slots,
+  including on Fixed placements. An empty list uses the placement's trigger
+  slot when one is set. If no payload qualifies for the requested slot, the
+  decision contains no visible placement. Check that each Fixed payload lists
+  every intended slot. The validator warns when a list omits the trigger slot.
+  Verify listed and unlisted slots with this behavior before removing any
+  app-side guard that only duplicates the SDK's slot-list check.
+- A Fixed placement dismissed with Not now stays hidden through reloads for
+  its payload's cooldown. Existing dismissal records apply until their
+  windows expire. Fixed placements remain exempt from presentation caps.
+- Checkout from a follow-on dialog keeps the original placement, payload and
+  decision IDs. The follow-on uses its own payload cap and shares the overall
+  presentation allowance already charged by the opening offer.
 
 - The React SDK adds `InlineSlot`, `OverlaySlot` and `moment()`. Migrate manual
   message-slot polling and trigger calls to one app-root overlay and explicit
   safe moments. Ordinary `track()` calls continue to send analytics.
 - Register a Studio custom action with `custom:<handle>`. An explicitly closed
   toast records a dismissal. An expired toast does not start a cooldown.
+- A legacy `Slot` or `MessageSurfaceSlot` waits for a safe moment or its explicit
+  trigger before opening a modal or toast. User-state updates can close a
+  placement whose qualifier no longer holds.
+
+## 0.19.4
+
+### Fixed
+
+- Keep app-supplied email addresses in memory and remove previously saved addresses
+  from the browser SDK’s local runtime state when it reloads.
 
 ## 0.19.2
 
@@ -183,8 +214,8 @@ message slot now shows there (see *Changed*).
   release reads schema 19 (browser SDK through `@revt-eng/core`; Python and Rust
   `BUNDLE_SCHEMA_VERSION = 19`). An SDK that reads only schema 18 refuses a
   schema 19 Playbook rather than ranking the default wrongly, so upgrade every
-  SDK that loads a Playbook before you launch a slot default. Docs: the SDK
-  upgrades guide (`pages-build/src/content/docs/guides/sdk-upgrades.mdx`).
+  SDK that loads a Playbook before you launch a slot default. See the Placements
+  guide (`pages-build/src/content/docs/guides/placements.mdx`).
   **Proving test:** parity fixture
   `tests/parity/fixtures/placement_slot_default_ranks_last.json` (ts == py == rs);
   `server-rust/tests/version_refusal.rs`.
@@ -225,7 +256,7 @@ used to show nothing there and now shows that placement. If you relied on the
 slot staying empty, remove the Fixed placement's targeting of that slot. Docs:
 the Placements guide, *Message Slots*
 (`pages-build/src/content/docs/guides/placements.mdx`), and the SDK upgrades
-guide (`pages-build/src/content/docs/guides/sdk-upgrades.mdx`).
+guide (`pages-build/src/content/docs/guides/placements.mdx`).
 
 **Landed in:** this release. **Fail-closed in:** not applicable; nothing is
 refused.

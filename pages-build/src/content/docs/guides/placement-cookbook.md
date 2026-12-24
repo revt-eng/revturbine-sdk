@@ -5,68 +5,62 @@ sidebar:
   order: 3
 ---
 
-This guide provides ready-to-use patterns for each surface type supported by the SDK.
+Mount `<InlineSlot id="…" />` where the page has room. Mount one `<OverlaySlot />` under the SDK provider for app-wide invitations. A page entry is a safe moment. After an action completes, call `sdk.moment("setup_completed")`. Use `sdk.track()` for events that should leave the overlay alone.
+
+The templates below are what a payload may use. The host components are still the three slot kinds in [Placements](/guides/placements/).
 
 ## Surface Types at a Glance
 
-| Surface Type | Component | Use Case |
+| Surface Type | Host | Use Case |
 |---|---|---|
-| `banner` | `BannerSlot` | Full-width sticky banner (top/bottom) |
-| `modal` | `ModalSlot` | Centered overlay dialog |
-| `in_page` | `InlineEmbedSlot` | Inline card in page flow |
-| `toast` | `ToastSlot` | Ephemeral auto-dismiss notification |
-| `button` | `ButtonSlot` | Single CTA button |
-| `full_page` | `FullPageSlot` | Dedicated full-page (plans/upgrade) |
-| `cli` | `CliSlot` | CLI-style monospace message |
-| `in_page` (quota) | `QuotaMeterSlot` | Usage meter (bar/gauge/numeric) |
-| `in_page` (credits) | `CreditBalanceSlot` | Depleting credit balance display |
+| `banner` | `<InlineSlot>` or overlay banner lane | Full-width sticky banner (top/bottom) |
+| `modal` | `<OverlaySlot />` or a Gate's own modal | Centered overlay dialog |
+| `in_page` | `<InlineSlot>` | Inline card in page flow |
+| `toast` | `<OverlaySlot />` | Ephemeral auto-dismiss notification |
+| `button` | `<InlineSlot>` | Single CTA button |
+| `full_page` | `<InlineSlot>` | Dedicated full-page (plans/upgrade) |
+| `cli` | CLI surface (not these React slots) | CLI-style monospace message |
+| `in_page` (quota) | `<InlineSlot>` | Usage meter (bar/gauge/numeric) |
+| `in_page` (credits) | `<InlineSlot>` | Depleting credit balance display |
 
 ## Banner
 
 ```tsx
-<Slot
-  id="upgrade_banner"
-/>
+<InlineSlot id="upgrade_banner" />
 ```
 
 > [Try it live → Usage Warning Banner](/playground/#msg-banner)
 
 ## Modal
 
+Gate a feature with `<Gate>` when the modal is the paywall. For a lifecycle modal, mount `<OverlaySlot />` once and call `rt.moment('name')` after the action. Page load is a safe moment; prefer a named moment for interruptive modals as authoring advice.
+
 ```tsx
-<Slot
-  id="mp4_download_gate"
-/>
+<Gate id="mp4_download_gate" can="mp4_download">
+  <DownloadButton />
+</Gate>
 ```
 
 > [Try it live → Data Export Gate](/guides/entitlements/#gate-modal)
 
-:::caution[Modal safety rule]
-Only request a modal at **safe moments**: after a user action (clicked a button, hit a feature gate), completed a task, or reached a natural transition. Never on passive page render.
-:::
-
 ## In-Page
 
 ```tsx
-<Slot
-  id="brand_kit_inline"
-/>
+<InlineSlot id="brand_kit_inline" />
 ```
 
 ## Toast
 
 ```tsx
-<Slot
-  id="trial_countdown_toast"
-/>
+<OverlaySlot />
 ```
+
+Call `rt.moment('trial_ending')` (or rely on page load) so the toast lane may fill.
 
 ## Button
 
 ```tsx
-<Slot
-  id="nav_upgrade_button"
-/>
+<InlineSlot id="nav_upgrade_button" />
 ```
 
 > [Try it live → Upgrade Button](/guides/placements/#fixed-button)
@@ -74,25 +68,17 @@ Only request a modal at **safe moments**: after a user action (clicked a button,
 ## Full-Page
 
 ```tsx
-<Slot
-  id="plans_page_surface"
-/>
+<InlineSlot id="plans_page_surface" />
 ```
 
 ## CLI
 
-```tsx
-<Slot
-  id="cli_usage_warning"
-/>
-```
+CLI and agent connectors are their own surfaces; they are not `<InlineSlot>` or `<OverlaySlot />`.
 
 ## Quota Meter (In-Page)
 
 ```tsx
-<Slot
-  id="core_credits_quota_meter"
-/>
+<InlineSlot id="core_credits_quota_meter" />
 ```
 
 > [Try it live → Quota Meter](/playground/#fixed-usage-counter)
@@ -100,9 +86,7 @@ Only request a modal at **safe moments**: after a user action (clicked a button,
 ## Credit Balance (In-Page)
 
 ```tsx
-<Slot
-  id="credit_balance_panel"
-/>
+<InlineSlot id="credit_balance_panel" />
 ```
 
 ## Lifecycle Callbacks

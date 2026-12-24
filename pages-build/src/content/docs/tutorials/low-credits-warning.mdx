@@ -139,12 +139,12 @@ A credits flow that:
    Place the slot where the banner should appear. It stays hidden until consumption crosses 80%, then renders the warning with the balance interpolated into the copy via `{{usage_remaining}}`.
 
    ```tsx title="src/components/AppHeader.tsx"
-   import { Slot } from '@revturbine/sdk';
+   import { InlineSlot } from '@revturbine/sdk';
 
    export function AppHeader() {
      return (
        <header>
-         <Slot id="app_header_banner" surfaceTemplateIds={['banner_placement']} />
+         <InlineSlot id="app_header_banner" />
          <nav>{/* ... */}</nav>
        </header>
      );

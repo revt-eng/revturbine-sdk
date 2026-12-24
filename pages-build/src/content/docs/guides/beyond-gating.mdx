@@ -15,22 +15,21 @@ Every entitlement rule and placement can be scoped to a **segment** — a rule o
 
 ## Priority across competing placements
 
-Multiple placements can be eligible for the same moment. `getPlacementDecision()` picks **one winner** using eligibility, presentation caps, cooldowns, and priority — so a user never gets three upsells stacked on top of each other. You render the winner with a `<Slot>`; the arbitration happens in the engine.
+For each inline slot or overlay lane, the SDK picks at most one placement using eligibility, presentation caps, cooldowns, and priority. Different inline slots and overlay lanes can show placements at the same time when those rules allow. Mount an `<InlineSlot>` for each in-page location and one app-root `<OverlaySlot />` for the modal, toast, and banner lanes. See [Placements](/guides/placements/) for the slot and lane rules.
 
-## Lifecycle triggers
+## Lifecycle moments
 
-Beyond "is this allowed?", you can tell the engine *what just happened* with `emitTrigger()` — canonical lifecycle events it recognizes and can respond to with the right placement:
+Beyond "is this allowed?", tell the engine *what just happened* at a safe time to present. Report facts with `update()`, and mark a moment with `rt.moment()` (or `update(…, { moment: true })`) so the overlay may open. `track()` is analytics only. `emitTrigger()` is deprecated and does not fire placements.
 
 ```ts
 import { useRevTurbine } from '@revturbine/sdk';
 
 const { sdk: rt } = useRevTurbine(); // with a headless session: `session.sdk`
-await rt.emitTrigger('usage_limit_approaching', { usage_percent: 85, threshold: 80 });
-await rt.emitTrigger('trial_expiring', { days_remaining: 2 });
-await rt.emitTrigger('feature_gated', { feature: 'advanced_automation' });
+rt.update({ usage: { api_calls: 850 } });
+rt.moment('export_completed');
 ```
 
-The engine attaches standard context (user, plan, timestamp) and decides whether — and which — placement to surface, so a "trial ending" nudge or a "running low" banner appears at the right moment without you hard-coding the timing.
+Qualifiers (usage at 80%, trial day 10, payment failed) live in the Playbook. The app reports facts and moments; the engine decides whether — and which — placement to surface. See [Moments](/guides/placements/#moments).
 
 ## Explainability
 

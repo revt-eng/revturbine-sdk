@@ -1,6 +1,6 @@
 ---
 title: Recommended API Path
-description: The small, blessed surface to reach for first — can() and gate() to check and protect, <Slot> and <Gate> to render, and the Slot / Gate / Playbook vocabulary. Everything else is Advanced.
+description: The small, blessed surface to reach for first — can() and gate() to check and protect, Gate, InlineSlot, OverlaySlot, and rt.moment() to present. Everything else is Advanced.
 sidebar:
   order: 2
 ---
@@ -13,10 +13,10 @@ The SDK has a large surface, but most integrations only need a handful of calls.
 
 Almost every monetization decision is one of two questions:
 
-- **"Can this user do X?"** → *check* it with `can()` (or the `useEntitlement` hook).
+- **"Can this user do X?"** → *check* it with `can()` (or the `useEntitlement` hook). `can()` is a **state check**. It does not render a Gate and does not open an overlay.
 - **"Only let them do X if they're entitled — and show an upsell if not."** → *protect* it with `gate()` (imperative) or `<Gate>` (declarative React).
 
-And when you just want to render whatever the control plane decides for a spot in your UI, drop in a **`<Slot>`**.
+Declare **where** a message may appear with **`<InlineSlot>`** (in the page) and **one `<OverlaySlot />`** (at the app root). Tell the SDK **when** it is safe to present with **`rt.moment()`**. The Playbook decides *what* shows.
 
 ## What to reach for
 
@@ -26,9 +26,12 @@ And when you just want to render whatever the control plane decides for a spot i
 | Check access in React | `useEntitlement({ handle })` / `useCan(handle)` | hook |
 | Run an action only if entitled | `rt.gate(action, fn)` → `{ ran, entitlement }` | verb |
 | Gate a React subtree + show an upsell | `<Gate can="…">…</Gate>` | component |
-| Render a control-plane placement | `<Slot id="…" />` | component |
-| Track an event | `rt.track(name, data)` | verb |
+| Render an in-page placement | `<InlineSlot id="…" />` | component |
+| Host toasts, modals, and an app-wide banner | `<OverlaySlot />` once at the app root | component |
+| Mark a safe time to present | `rt.moment()` / `rt.moment('name')` | verb |
+| Track an event (never opens an overlay) | `rt.track(name, data)` | verb |
 | Report usage | `rt.update({ usage })` | verb |
+| Report usage *and* a safe moment | `rt.update({ usage }, { moment: true })` | verb |
 
 ## `can()` vs `gate()` vs `<Gate>`
 
@@ -43,14 +46,14 @@ They sound alike but do different jobs:
 
   It returns the rich `EntitlementResult` (`allowed`, `status`, `reason`, and — for limit-bearing entitlements — `limit` / `used` / `remaining`). `can()` is asynchronous by design, so custom resolvers can be injected.
 
-- **`gate(action, fn)`** *asks and acts* — it runs `fn` only when the user is entitled, and hands back the entitlement so you can open a paywall otherwise.
+- **`gate(action, fn)`** *asks and acts*. It runs the action when access is granted. In an app mounted under the SDK's React provider, a denial can open the configured Gate modal.
 
   ```ts
-  import { useRevTurbine } from '@revturbine/sdk';
+  import type { RevTurbineCustomerSdk } from '@revturbine/sdk';
 
-  const { sdk: rt } = useRevTurbine(); // the browser SDK; `gate()` lives here, not on a headless session
-  const gated = await rt.gate('export_pdf', () => exportPdf());
-  if (!gated.ran) openPaywall(gated.entitlement);
+  function gatePdfExport(sdk: RevTurbineCustomerSdk, exportPdf: () => Promise<void>) {
+    return sdk.gate('export_pdf', exportPdf);
+  }
   ```
 
 - **`<Gate>`** is the declarative React version — it renders its children when access is granted and the resolved upsell placement when it isn't.
@@ -65,26 +68,41 @@ They sound alike but do different jobs:
 `can()`, `gate()`, and `<Gate>` run in the browser, where a determined user can tamper with the result. For **billing-critical or abuse-sensitive** actions, treat the client check as a UX convenience and **re-run the same entitlement check on your server** (or via a server SDK) before you actually grant access. See [Client vs Server Enforcement](/concepts/enforcement/) for the authoritative placement, entitlement, and outage behavior; your server owns the money-safe decision.
 </Aside>
 
-## The vocabulary: Slot · Gate · Playbook
+<span id="the-vocabulary-slot--gate--playbook"></span>
 
-Three names cover the customer-facing surface:
+## The vocabulary
 
-- **`<Slot>`** — the general placement slot. It renders whatever placement the control plane resolves for a spot (banner, modal, toast, meter, …).
+Four names cover the customer-facing presentation surface. The [glossary](/concepts/core-concepts/#glossary) is the source for how these map to Superwall, RevenueCat, and Adapty.
+
+- **`<Gate>`** — wrap a feature. Denied access shows that entitlement's upgrade placement (the paywall).
+- **`<InlineSlot>`** — a place in the page layout for banners, buttons, meters, and cards.
 
   ```tsx
-  <Slot id="pricing_banner" />
+  <InlineSlot id="pricing_banner" />
   ```
 
-- **`<Gate>`** — the entitlement gate (above): render children when entitled, an upsell when not.
+- **`<OverlaySlot />`** — mount once at the app root. Modal, toast, and app-wide banner lanes live here.
+
+  ```tsx
+  <OverlaySlot />
+  ```
+
+- **`rt.moment()`** — now is a safe time to present. Page load is also a safe moment. `track()` never opens the overlay.
+
 - **`Playbook`** — the portable monetization config the SDK evaluates against: plans, entitlements, segments, and placements. In local mode you load it (typically `revturbine.playbook.json`) at init; in connected mode the SDK fetches it.
 
-Each has an older name that stays exported — prefer the canonical one:
+Older names stay exported — prefer the canonical one:
 
 | Canonical | Also exported as | What it is |
 |---|---|---|
-| `<Slot>` | `SurfaceSlotComponent`, `RTSlot` | general placement slot component |
 | `<Gate>` | `AccessGateSurfaceSlot` | entitlement-gate component |
 | `Playbook` | `RevTurbineConfig` | the portable monetization config; the alias is deprecated |
+
+The legacy surface component is exported as `<Slot>`, `SurfaceSlotComponent`, and `RTSlot`.
+A legacy `<Slot>` used for toast or modal templates logs a development warning.
+See [Placements](/guides/placements/) for wiring `<InlineSlot>` and `<OverlaySlot />` in a new integration.
+
+`can()` is not in this table on purpose: it is a state check, not a Gate.
 
 ## Everything else is Advanced
 
@@ -92,6 +110,6 @@ Provider architecture, custom slot types, headless controllers (`usePlacement` a
 
 ## Related
 
-- [Quickstart](/) — gate one action end to end
+- [Start](/) — gate one action end to end
 - [Entitlements](/guides/entitlements/) — the full entitlement model behind `can()` / `gate()`
-- [Placements](/guides/placements/) — what `<Slot>` renders and how decisions resolve
+- [Placements](/guides/placements/) — Gate, InlineSlot, OverlaySlot, and moments

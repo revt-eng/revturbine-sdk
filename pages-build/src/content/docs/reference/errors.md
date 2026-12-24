@@ -45,6 +45,7 @@ Returned in `decision.reasonCodes[]` to explain why a placement was or wasn't sh
 | `qualifier_trigger_unmet` | The candidate's qualifier trigger condition was not satisfied for the user's plan or category. |
 | `sdk_disabled_provider_failure` | The SDK disabled itself after its configured providers failed, so it fails closed rather than risk showing something wrong. |
 | `segment_target_mismatch` | The user doesn't belong to any of the candidate's target segments. |
+| `slot_not_listed` | The requested slot is outside the payload's authored slot list or its fallback trigger slot. |
 | `suppressed_by_dismiss_cooldown` | The user dismissed this placement and its cooldown window has not elapsed. |
 | `suppressed_by_payload_cap_day` | The payload's per-day impression cap has been reached. |
 | `suppressed_by_payload_cap_lifetime` | The payload's lifetime impression cap has been reached. |

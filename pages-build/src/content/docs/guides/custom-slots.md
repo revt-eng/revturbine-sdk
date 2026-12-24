@@ -1,39 +1,25 @@
 ---
 title: Custom Slot Types
-description: Register custom placement components beyond the built-in slots.
+description: Choose a React placement slot or render your own UI with the headless SDK.
 sidebar:
   order: 7
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+For new React integrations, choose the component that matches where the placement appears.
 
-The SDK ships with 11 built-in slot components (banner, modal, toast, etc.). When those don't fit your use case, you can register custom slot types.
+- [`Gate`](/guides/placements/#gate) wraps a feature and shows its configured placement when access is denied.
+- [`InlineSlot`](/guides/placements/#inline-slot) shows a placement at a named position in your page layout.
+- [`OverlaySlot`](/guides/placements/#overlay-slot) shows toasts, modals, and app-wide banners. Mount it once at the app root.
+
+If your application renders its own placement UI, use the headless [`PlacementController`](/guides/headless-api/#placementcontroller) to resolve placements and report impressions and interactions.
 
 ## Built-In Slot Types
 
-| ID | Component | Component Type |
-|---|---|---|
-| `banner` | `BannerSlot` | `banner` |
-| `modal` | `ModalSlot` | `modal` |
-| `toast` | `ToastSlot` | `toast` |
-| `inline_embed` | `InlineEmbedSlot` | `inline_embed` |
-| `button` | `ButtonSlot` | `button` |
-| `quota_meter` | `QuotaMeterSlot` | `quota_meter` |
-| `full_page` | `FullPageSlot` | `full_page` |
-| `cli` | `CliSlot` | `cli` |
-| `credit_balance` | `CreditBalanceSlot` | `credit_balance` |
-| `tooltip` | `TooltipSlot` | `tooltip` |
-| `agent_connector` | `AgentConnectorSlot` | `agent_connector` |
-
-:::tip[Visual gallery]
-Every built-in slot has a co-located `.stories.tsx` file in `web-sdk/placements/slots/`.
-Run `pnpm storybook` in the SDK repo to preview all variants, or try the
-[Playground](/playground/) for live Sandpack demos.
-:::
+See the [Component Gallery](/components/) for built-in renderers and examples. The [Playground](/playground/) has live demos.
 
 ## Registering a Custom Slot
 
-Create a `PlacementSlotType` definition and register it:
+Existing `<Slot>` integrations can register custom renderers with a `PlacementSlotType` definition.
 
 ```tsx
 import { PlacementTypeRegistry, useRevTurbineTheme } from '@revturbine/sdk';
@@ -60,7 +46,7 @@ registry.register({
   id: 'custom:feedback-widget',
   label: 'Feedback Widget',
   description: 'In-app feedback collection prompt',
-  // One of the SDK's component types — see the table below.
+  // in_page is the component type for an inline renderer.
   componentType: 'in_page',
   component: FeedbackWidget,
   priority: 10,
@@ -84,7 +70,7 @@ registry.register({
 
 ## PlacementSlotProps Contract
 
-All slot components (built-in and custom) receive the same props:
+Legacy registry renderers receive these props:
 
 ```ts
 interface PlacementSlotProps {
@@ -112,7 +98,7 @@ Never narrow the `PlacementSlotProps` interface — only extend it. Custom slots
 
 ## Using the Registry
 
-Pass your registry to `<Slot>`:
+The legacy `<Slot>` component, also exported as `SurfaceSlotComponent`, accepts the registry as a prop.
 
 ```tsx
 <Slot
@@ -126,7 +112,7 @@ The SDK evaluates registered types by priority, calling `accepts()` on each unti
 
 ## Theme Integration
 
-Custom slots obtain the active theme with `useRevTurbineTheme()`:
+Legacy registry renderers obtain the active theme with `useRevTurbineTheme()`:
 
 ```tsx
 function CustomCard({ content, onCtaClick }: PlacementSlotProps) {
@@ -163,4 +149,4 @@ function CustomCard({ content, onCtaClick }: PlacementSlotProps) {
 
 - [Theming Guide](/guides/theming/) — customize colors, typography, and shapes
 - [Component Gallery](/components/) — built-in slot demos
-- [API Reference](/api/) — `PlacementTypeRegistry` and `PlacementSlotProps` docs
+- [API Reference](/api/) — legacy `PlacementTypeRegistry` and `PlacementSlotProps` reference

@@ -266,28 +266,28 @@ function ThemedCard({ children }) {
 
 ## Drop-In Components
 
-For the simplest integration, use `<Slot>` — it resolves the placement and renders the matching built-in slot:
+Mount the three slot kinds. `<InlineSlot>` fills a place in the layout. `<OverlaySlot />` hosts toasts and modals once at the app root. `<Gate>` wraps a feature and shows the paywall on denial.
 
 ```tsx
-import { Slot } from '@revturbine/sdk';
+import { Gate, InlineSlot, OverlaySlot } from '@revturbine/sdk';
 
 export function Surfaces() {
   return (
     <>
-      {/* Banner */}
-      <Slot id="hero_banner" />
-
-      {/* Modal gate */}
-      <Slot id="export_gate" />
-
-      {/* Inline card */}
-      <Slot id="pricing_card" />
+      <OverlaySlot />
+      <InlineSlot id="hero_banner" />
+      <InlineSlot id="pricing_card" />
+      <Gate id="export_gate" can="data_export">
+        <ExportButton />
+      </Gate>
     </>
   );
 }
 ```
 
-See the [Component Gallery](/components/) for interactive demos of every built-in slot component.
+After a user action, call `rt.moment('name')` so the overlay may present. Pass `{ moment: true }` to `update()` only when the update is also a safe time to interrupt. Use `<OverlaySlot />` for new toast and modal placements.
+
+See the [Placements](/guides/placements/) guide and the [Component Gallery](/components/) for interactive demos of every built-in slot component.
 
 ## Dynamic Context Updates
 

@@ -22,7 +22,7 @@ Every method is optional. Implement only the domains you need to customize — t
 
 ### `getPlacement`
 
-Resolves a placement for a given slot and surface type. Called by `<Slot>` (and its `FixedSurfaceSlot` / `MessageSurfaceSlot` variants), `<Gate>`, and the headless API.
+Resolves a placement for a given slot and surface type. Called by `<InlineSlot>`, `<OverlaySlot />`, `<Gate>`, and the headless API.
 
 ```ts
 const analyticsProvider: RevTurbineSdkProvider = {
@@ -235,25 +235,22 @@ The analytics provider receives every SDK event, including:
 
 | Event | When |
 |---|---|
-| `placement_interaction` | A placement is shown, clicked, or dismissed |
-| `placement_dismissed` | User closes a placement |
-| `placement_converted` | User completes a CTA |
-| `placement_snoozed` | User clicks "remind me later" |
+| `placement_interaction` | A placement is presented or a user interacts with it. Read `interaction_type` to distinguish `impression`, `dismiss`, `remind_me_later`, `cta_clicked`, `cta_completed`, and `suppress`. |
 | `page_view` | Page navigation |
 | Trigger events | `trial_expiring`, `usage_limit_reached`, etc. |
 
-Each event includes `user_id` (the identified user), `anonymous_id` (a per-SDK-instance correlation id, never a user identity), `session_id`, `placement_id`, `interaction_type`, `url`, `page_title`, and the full event properties.
+The callback receives shared context such as `user_id` (the identified user), `anonymous_id` (a per-SDK-instance correlation id), `session_id`, `url`, and `page_title`. Placement interactions also carry fields such as `placement_id` and `interaction_type`. See [Events & Analytics](/guides/events/#automatic-tracking) for the placement event contract.
 
 ### Filtering Events
 
-Only forward the events you care about:
+Forward placement interactions by filtering on their canonical event name. Use `properties.interaction_type` in your handler to select a specific action.
 
 ```ts
 const analytics = createAnalyticsProvider({
   handler: (eventName, properties) => {
     heap.track(eventName, properties);
   },
-  filter: ['placement_interaction', 'placement_dismissed', 'placement_converted'],
+  filter: ['placement_interaction'],
 });
 ```
 
@@ -290,7 +287,7 @@ const analytics = createAnalyticsProvider({
   handler: (eventName, properties) => {
     heap.track(eventName, properties);
   },
-  filter: ['placement_interaction', 'placement_dismissed', 'placement_converted'],
+  filter: ['placement_interaction'],
 });
 ```
 
