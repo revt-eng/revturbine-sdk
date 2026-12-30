@@ -324,7 +324,9 @@ type EmailHintSource = 'server' | 'browser_hint' | 'none';
 
 function hintContext(
   source: EmailHintSource,
-  value: EmailType,
+  // A string, not EmailType: an older control plane may still deliver the
+  // retired `unknown` (ST-1810).
+  value: string,
   revision = 0,
   writable = true,
   subject = 'u_test',
@@ -464,10 +466,19 @@ describe('browser email-type synchronization', () => {
     sdk.update({ email_type: 'personal' });
     await sdk.fetchClientContext();
     expect(priv(sdk).buildTargetingState(sdk.getUserContext()).segmentTraits.rt_email_type).toBe('personal');
-    sdk.update({ email_type: 'unknown' });
+    sdk.update({ email_type: 'business' });
     await sdk.fetchClientContext();
     expect(capture.writes()).toHaveLength(1);
-    expect(priv(sdk).buildTargetingState(sdk.getUserContext()).segmentTraits.rt_email_type).toBe('unknown');
+    expect(priv(sdk).buildTargetingState(sdk.getUserContext()).segmentTraits.rt_email_type).toBe('business');
+    sdk.dispose();
+  });
+
+  it('reads the retired unknown an older control plane delivers as business (ST-1810)', async () => {
+    const sdk = await makeSdk();
+    captureEmailHintFetch(() => hintContext('server', 'unknown', 1, false));
+    await sdk.fetchClientContext('rt_client_test');
+    expect(sdk.getUserContext().builtin_dimensions?.email_type).toBe('business');
+    expect(priv(sdk).buildTargetingState(sdk.getUserContext()).segmentTraits.rt_email_type).toBe('business');
     sdk.dispose();
   });
 
@@ -506,7 +517,7 @@ describe('browser email-type synchronization', () => {
   });
 
   it('uses the bounded rate window across new tokens and only retries on a later refresh', async () => {
-    const sdk = await makeSdk({ user: { id: 'u_test', email_type: 'unknown' } });
+    const sdk = await makeSdk({ user: { id: 'u_test', email_type: 'business' } });
     const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
     try {
       const capture = captureEmailHintFetch((url) => url.includes(EMAIL_HINT_ROUTE)
@@ -521,7 +532,7 @@ describe('browser email-type synchronization', () => {
       expect(capture.writes()).toHaveLength(1);
       await sdk.fetchClientContext();
       expect(capture.writes()).toHaveLength(2);
-      expect(capture.writes()[1]?.init?.body).toBe('{"email_type":"unknown"}');
+      expect(capture.writes()[1]?.init?.body).toBe('{"email_type":"business"}');
     } finally {
       now.mockRestore();
       sdk.dispose();

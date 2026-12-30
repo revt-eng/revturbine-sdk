@@ -506,7 +506,29 @@ describe('local runtime email storage (ST-1837)', () => {
     expect(sdk.getUserContext().email_type).toBe('personal');
     sdk.identify('second');
     expect(sdk.getUserContext().email_type).toBeUndefined();
-    sdk.identify('second', { email: 'buyer@example.com', email_type: 'personal' });
+    sdk.dispose();
+  });
+
+  it('lets the app-supplied email type win over the classifier (ST-1810)', () => {
+    const sdk = makeLocalSdk();
+    // The classifier reads this address as business; the customer says personal.
+    sdk.identify('first', { email: 'buyer@example.com', email_type: 'personal' });
+    expect(sdk.getUserContext().email_type).toBe('personal');
+    // And the other way round: a consumer mailbox the customer calls business.
+    sdk.identify('second', { email: 'founder@gmail.com', email_type: 'business' });
+    expect(sdk.getUserContext().email_type).toBe('business');
+    // With no value from the customer the classifier decides.
+    sdk.identify('third', { email: 'person@gmail.com' });
+    expect(sdk.getUserContext().email_type).toBe('personal');
+    sdk.identify('fourth', { email: 'not-an-address' });
+    expect(sdk.getUserContext().email_type).toBe('business');
+    sdk.dispose();
+  });
+
+  it('reads a persisted retired unknown as business (ST-1810)', () => {
+    const store = new InMemoryStorage();
+    store.setItem(storageKey, JSON.stringify({ userContext: { id: 'user_1', email_type: 'unknown' } }));
+    const sdk = makeLocalSdk({ persistentStorage: store, user: { id: 'user_1' } });
     expect(sdk.getUserContext().email_type).toBe('business');
     sdk.dispose();
   });

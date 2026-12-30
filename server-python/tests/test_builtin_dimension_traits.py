@@ -42,6 +42,17 @@ def test_every_in_vocabulary_value_stamps() -> None:
             assert traits == {"rt_registration_state": "unregistered", f"rt_{key}": value}
 
 
+def test_email_type_is_business_or_personal_and_retired_unknown_reads_as_business() -> None:
+    # ST-1810: the vocabulary has two values; a stored row or an older control
+    # plane may still deliver `unknown`, which stamps `business`.
+    assert BUILTIN_DIMENSION_VOCABULARIES["email_type"] == ("business", "personal")
+    traits = derive_builtin_dimension_traits({"builtin_dimensions": {"email_type": "unknown"}})
+    assert traits == {"rt_registration_state": "unregistered", "rt_email_type": "business"}
+    # Only Email Type retired its `unknown`: Device Type still lists it.
+    traits = derive_builtin_dimension_traits({"builtin_dimensions": {"device_type": "unknown"}})
+    assert traits == {"rt_registration_state": "unregistered", "rt_device_type": "unknown"}
+
+
 def test_out_of_vocabulary_and_wrong_type_values_drop() -> None:
     traits = derive_builtin_dimension_traits(
         {

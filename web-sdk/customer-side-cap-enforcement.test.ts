@@ -3,19 +3,23 @@
  *
  * Pins the wiring: when `enableClientCapsEnforcement` is true and a
  * placement's output carries a `max_per_period: { count: 1, period:
- * 'lifetime' }` policy, the FIRST decision returns visible:true and the
- * subsequent calls return visible:false with a `cap_exceeded` reason.
+ * 'lifetime' }` policy, the FIRST decision returns visible:true and is
+ * counted once. A repeat call for the slot that holds it returns it again,
+ * uncounted (DEC-11935: a decision the app draws counts once for each new
+ * winner in a slot, never on every call). The next presentation, after a
+ * page load, returns visible:false with a `cap_exceeded` reason.
  *
  * The AC scenario in the plan: 3 trial_progress placements with
  * `max_per_period: 1 lifetime`, walk a user through 25→50→70%, assert
- * exactly one placement fires per step + no re-fires on subsequent
- * decisions for the same placement. Each placement has its own cap key
+ * exactly one placement fires per step + no re-fires on a later
+ * presentation of the same placement. Each placement has its own cap key
  * (output.output_id differs), so they're independent.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RevTurbineCustomerSdk } from './customer-side';
 import type { RevTurbineInitOptions } from './customer-side';
 import type { PlacementOutput } from '@revt-eng/core';
+import { InMemoryStorage } from './storage';
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async () =>
@@ -102,25 +106,32 @@ function makeSdk(
 }
 
 describe('Plan 43 TASK-14 — cap.v1 enforcement in getPlacementDecision', () => {
-  it('first decision allows; second returns visible:false with cap_exceeded reason', async () => {
-    const sdk = makeSdk({
-      pl_trial_50: outputWithLifetimeCap('pay_50', 'pl_trial_50'),
-    });
+  it('first decision allows; a repeat keeps it; the next presentation returns visible:false with cap_exceeded reason', async () => {
+    const persistentStorage = new InMemoryStorage();
+    const decisions = { pl_trial_50: outputWithLifetimeCap('pay_50', 'pl_trial_50') };
+    const sdk = makeSdk(decisions, { persistentStorage });
 
     const first = await sdk.getPlacementDecision({ placementId: 'pl_trial_50', userId: 'u1' });
     expect(first.visible, 'first call should fire').toBe(true);
 
-    const second = await sdk.getPlacementDecision({ placementId: 'pl_trial_50', userId: 'u1' });
-    expect(second.visible, 'second call should be suppressed by cap').toBe(false);
+    const repeat = await sdk.getPlacementDecision({ placementId: 'pl_trial_50', userId: 'u1' });
+    expect(repeat.visible, 'the slot keeps the winner it already counted').toBe(true);
+
+    // A page load is a new presentation, and the one allowance is spent.
+    const reloaded = makeSdk(decisions, { persistentStorage });
+    const second = await reloaded.getPlacementDecision({ placementId: 'pl_trial_50', userId: 'u1' });
+    expect(second.visible, 'the next presentation should be suppressed by cap').toBe(false);
     expect(second.reasonCodes).toEqual(expect.arrayContaining([expect.stringContaining('cap')]));
   });
 
   it('walks 25 → 50 → 70 milestones with one fire per step and no re-fires', async () => {
-    const sdk = makeSdk({
+    const persistentStorage = new InMemoryStorage();
+    const decisions = {
       pl_trial_25: outputWithLifetimeCap('pay_25', 'pl_trial_25'),
       pl_trial_50: outputWithLifetimeCap('pay_50', 'pl_trial_50'),
       pl_trial_70: outputWithLifetimeCap('pay_70', 'pl_trial_70'),
-    });
+    };
+    const sdk = makeSdk(decisions, { persistentStorage });
 
     // Step 1 — 25% milestone: only pl_trial_25 is asked for in real flow,
     // but we exercise the cap-state isolation between siblings by walking
@@ -132,10 +143,11 @@ describe('Plan 43 TASK-14 — cap.v1 enforcement in getPlacementDecision', () =>
     expect(d50_a.visible).toBe(true);
     expect(d70_a.visible).toBe(true);
 
-    // Step 2 — repeat: all three should now be capped (lifetime=1 each).
-    const d25_b = await sdk.getPlacementDecision({ placementId: 'pl_trial_25', userId: 'u1' });
-    const d50_b = await sdk.getPlacementDecision({ placementId: 'pl_trial_50', userId: 'u1' });
-    const d70_b = await sdk.getPlacementDecision({ placementId: 'pl_trial_70', userId: 'u1' });
+    // Step 2 — the next page load: all three are capped (lifetime=1 each).
+    const reloaded = makeSdk(decisions, { persistentStorage });
+    const d25_b = await reloaded.getPlacementDecision({ placementId: 'pl_trial_25', userId: 'u1' });
+    const d50_b = await reloaded.getPlacementDecision({ placementId: 'pl_trial_50', userId: 'u1' });
+    const d70_b = await reloaded.getPlacementDecision({ placementId: 'pl_trial_70', userId: 'u1' });
     expect(d25_b.visible).toBe(false);
     expect(d50_b.visible).toBe(false);
     expect(d70_b.visible).toBe(false);

@@ -229,7 +229,7 @@ describe.each([
     expect(ingestCalls()).toHaveLength(0);
   });
 
-  it('still enforces a session cap on the next decision', async () => {
+  it('still enforces a session cap on the next presentation', async () => {
     const { sdk, placementId } = await connectedSdk(over, [
       { id: 'cap_banner', group: [{ kind: 'template', id: 'banner-placement' }], cap: { count: 1, period: 'session' } },
     ]);
@@ -237,7 +237,10 @@ describe.each([
     await sdk.trackTreatmentInteraction(interaction(placementId, 'impression'));
     await sdk.flushEvents();
 
-    const second = await sdk.getPlacementDecision({ placementId, userId: USER });
+    // The slot keeps its winner on a repeat call (DEC-11935), so the cap is
+    // met by the next presentation: the same offer in a second slot.
+    const otherSlot = await sdk.registerSurfaceSlot({ id: 'slot_other', name: 'slot_other', surfaceTemplateIds: ['banner_placement'] });
+    const second = await sdk.getPlacementDecision({ placementId: otherSlot, userId: USER });
     expect(second.visible).toBe(false);
     expect(second.reasonCodes).toContain('suppressed_by_presentation_cap');
     expect(ingestCalls()).toHaveLength(0);

@@ -4,6 +4,10 @@
  *
  * - A capped winner yields to the next-ranked candidate instead of blanking
  *   the slot, on a fresh resolve and on a decision-cache hit.
+ * - A decision the app draws counts once for each new winner in a slot
+ *   (DEC-11935), so each limit below is met by the next presentation: the
+ *   same offer in a second slot, or after a page load. A repeat call for the
+ *   slot that holds the winner returns it again, uncounted.
  * - `placement_settings[].global_frequency_cap.capRules` caps discretionary
  *   placements per template / slot; `sessionCooldownMinutes` spaces any two
  *   discretionary presentations in one session.
@@ -84,8 +88,15 @@ async function sdkWithSlot(
   return { sdk, placementId };
 }
 
+/** A second place the same offers can appear: asking there is a new presentation. */
+const secondSlot = (sdk: RevTurbineCustomerSdk) => sdk.registerSurfaceSlot({
+  id: 'slot_second',
+  name: 'slot_second',
+  surfaceTemplateIds: ['banner_placement'],
+});
+
 describe('D-59 — caps before the pick', () => {
-  it('a per-payload-capped winner yields to the next candidate on the next decision', async () => {
+  it('a per-payload-capped winner yields to the next candidate on the next presentation', async () => {
     const { sdk, placementId } = await sdkWithSlot(playbook([
       nudge('pl_a', 0, 'A', { max_per_period: { count: 1, period: 'day' } }),
       nudge('pl_b', 1, 'B'),
@@ -93,7 +104,7 @@ describe('D-59 — caps before the pick', () => {
     const first = await sdk.getPlacementDecision({ placementId, userId: 'u1' });
     expect(first.visible).toBe(true);
     expect(first.content.header).toBe('A');
-    const second = await sdk.getPlacementDecision({ placementId, userId: 'u1' });
+    const second = await sdk.getPlacementDecision({ placementId: await secondSlot(sdk), userId: 'u1' });
     expect(second.visible).toBe(true);
     expect(second.content.header).toBe('B');
   });
@@ -106,7 +117,7 @@ describe('D-59 — overall presentation cap rules', () => {
       [{ id: 'cap_banner', group: [{ kind: 'template', id: 'banner-placement' }], cap: { count: 1, period: 'day' } }],
     ));
     expect((await sdk.getPlacementDecision({ placementId, userId: 'u1' })).visible).toBe(true);
-    const second = await sdk.getPlacementDecision({ placementId, userId: 'u1' });
+    const second = await sdk.getPlacementDecision({ placementId: await secondSlot(sdk), userId: 'u1' });
     expect(second.visible).toBe(false);
     expect(second.reasonCodes).toContain('suppressed_by_presentation_cap');
   });
@@ -122,26 +133,31 @@ describe('D-59 — overall presentation cap rules', () => {
 
   it('honors the same slot cap on a legacy named registration', async () => {
     const name = 'named_nudge';
-    const { sdk } = await sdkWithSlot(playbook(
+    const config = playbook(
       [nudge(name, 0, 'Named offer')],
-      [{ id: 'cap_named', group: [{ kind: 'slot', id: name }], cap: { count: 1, period: 'session' } }],
-    ));
+      [{ id: 'cap_named', group: [{ kind: 'slot', id: name }], cap: { count: 1, period: 'day' } }],
+    );
+    const storage = new InMemoryStorage();
+    const { sdk } = await sdkWithSlot(config, storage);
+    const { sdk: reloaded } = await sdkWithSlot(config, storage);
     try {
       const placementId = await sdk.registerPlacement({ name });
       const input = { placementId, userId: 'u_test' };
       expect((await sdk.getPlacementDecision(input)).visible).toBe(true);
-      const second = await sdk.getPlacementDecision(input);
+      // The same named registration after a page load is the next presentation.
+      const second = await reloaded.getPlacementDecision({ placementId: await reloaded.registerPlacement({ name }), userId: 'u_test' });
       expect(second.visible).toBe(false);
       expect(second.reasonCodes).toContain('suppressed_by_presentation_cap');
     } finally {
       sdk.dispose();
+      reloaded.dispose();
     }
   });
 
   it('the session cooldown spaces discretionary presentations', async () => {
     const { sdk, placementId } = await sdkWithSlot(playbook([nudge('pl_a', 0, 'A'), nudge('pl_b', 1, 'B')], [], 30));
     expect((await sdk.getPlacementDecision({ placementId, userId: 'u1' })).visible).toBe(true);
-    const second = await sdk.getPlacementDecision({ placementId, userId: 'u1' });
+    const second = await sdk.getPlacementDecision({ placementId: await secondSlot(sdk), userId: 'u1' });
     expect(second.visible).toBe(false);
     expect(second.reasonCodes).toContain('suppressed_by_system_cooldown');
   });
@@ -252,6 +268,10 @@ describe('ST-11501 excluded candidates consume no presentation state', () => {
     const shown = await reloaded.sdk.getPlacementDecision({ placementId: listed, userId: 'u_test' });
     expect(shown.visible).toBe(true);
     expect(shown.content.header).toBe('Listed');
-    expect((await reloaded.sdk.getPlacementDecision({ placementId: listed, userId: 'u_test' })).visible).toBe(false);
+    // The slot keeps the offer it counted; the next page load meets the daily cap.
+    expect((await reloaded.sdk.getPlacementDecision({ placementId: listed, userId: 'u_test' })).visible).toBe(true);
+    const next = await sdkWithSlot(config, storage);
+    const again = await next.sdk.registerSurfaceSlot({ id: 'slot_listed', name: 'slot_listed', surfaceTemplateIds: ['banner_placement'] });
+    expect((await next.sdk.getPlacementDecision({ placementId: again, userId: 'u_test' })).visible).toBe(false);
   });
 });

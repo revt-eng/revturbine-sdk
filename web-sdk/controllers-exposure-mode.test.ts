@@ -40,6 +40,7 @@ function mkSdk(): AnySdk {
     getUserContext: vi.fn().mockReturnValue({ user_id: 'user_1' }),
     registerSurfaceSlot: vi.fn().mockResolvedValue('pl_1'),
     admitSlotPresentation: vi.fn().mockReturnValue(true),
+    reportAppDrawnRender: vi.fn(),
     registerPlacement: vi.fn().mockResolvedValue('pl_1'),
     inspectLegacySlot: vi.fn().mockImplementation(() => sdk.getPlacementDecision()),
     getPlacementDecision: vi.fn().mockResolvedValue({

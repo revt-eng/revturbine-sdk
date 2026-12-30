@@ -222,6 +222,7 @@ Each flag is derived from the loaded Playbook; an explicit value in `placementBe
 | `enableClientCapsEnforcement` | `boolean` | `true` when any placement payload authors a cap, cooldown, or remind-later | Client-side cap enforcement |
 | `enableAutoGatedPlacement` | `boolean` | `true` when the Playbook has a `gated` placement | Auto-render gated placements |
 | `enableTrialAutoTriggers` | `boolean` | `true` when the Playbook has a `trials` placement | Auto-derive trial lifecycle triggers |
+| `enableRenderReporting` | `boolean` | `false`, never derived | Count a decision your app draws itself only when the app reports the render (`recordImpression()`, an `impression` interaction or `PlacementController.markRendered()`). Off, such a decision counts when it is decided, once for each new winner in a slot. SDK-drawn slots always count when they render. See [When a presentation counts](/guides/placements/#when-a-presentation-counts) |
 
 ---
 

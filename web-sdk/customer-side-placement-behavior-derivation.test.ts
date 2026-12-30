@@ -90,6 +90,7 @@ describe('placementBehavior derivation from the Playbook (AC-2)', () => {
       enableClientCapsEnforcement: true,
       enableAutoGatedPlacement: false,
       enableTrialAutoTriggers: false,
+      enableRenderReporting: false,
     });
   });
 
@@ -137,6 +138,7 @@ describe('placementBehavior derivation from the Playbook (AC-2)', () => {
       enableClientCapsEnforcement: false,
       enableAutoGatedPlacement: true,
       enableTrialAutoTriggers: false,
+      enableRenderReporting: false,
     });
   });
 
@@ -163,6 +165,7 @@ describe('placementBehavior derivation from the Playbook (AC-2)', () => {
       enableClientCapsEnforcement: false,
       enableAutoGatedPlacement: false,
       enableTrialAutoTriggers: false,
+      enableRenderReporting: false,
     });
   });
 
@@ -172,6 +175,7 @@ describe('placementBehavior derivation from the Playbook (AC-2)', () => {
       enableClientCapsEnforcement: false,
       enableAutoGatedPlacement: false,
       enableTrialAutoTriggers: false,
+      enableRenderReporting: false,
     });
   });
 

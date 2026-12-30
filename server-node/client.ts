@@ -28,6 +28,7 @@
 
 import createClient, { type Client } from 'openapi-fetch';
 import type { paths } from '../web-sdk/generated/openapi';
+import { readBuiltinDimensions, writeBuiltinDimensions } from '../web-sdk/legacy-email-type';
 import type {
   ClientSessionResult,
   CreateClientSessionInput,
@@ -336,13 +337,14 @@ export class RevTurbineServer {
     options: AssignSeatTypeOptions = {},
   ): Promise<ServerUserContextAssignment> {
     const requestId = generateRequestId();
-    const withDimensions = options.builtinDimensions !== undefined;
     // @revturbine-graph source:revturbine-sdk-internal:server-node/client.ts#assignSeatType
     const { data, error, response } = await this.api.POST('/api/sdk/user-contexts', {
       body: {
         user_id: userId,
         seat_type_handle: seatTypeHandle,
-        ...(withDimensions ? { builtin_dimensions: options.builtinDimensions, override: options.override === true } : {}),
+        ...(options.builtinDimensions !== undefined
+          ? { builtin_dimensions: writeBuiltinDimensions(options.builtinDimensions), override: options.override === true }
+          : {}),
       },
       headers: { 'x-request-id': requestId },
     });
@@ -350,7 +352,7 @@ export class RevTurbineServer {
     if (data === undefined) {
       throw new RevTurbineSeatAssignmentError(response.status, requestId, errorCode(error));
     }
-    return data;
+    return { ...data, builtin_dimensions: readBuiltinDimensions(data.builtin_dimensions) };
   }
 
   /**
@@ -405,14 +407,14 @@ export class RevTurbineServer {
     const requestId = generateRequestId();
     // @revturbine-graph source:revturbine-sdk-internal:server-node/client.ts#setBuiltinDimensions
     const { data, error, response } = await this.api.POST('/api/sdk/user-contexts', {
-      body: { user_id: userId, builtin_dimensions: dimensions, override: options.override === true },
+      body: { user_id: userId, builtin_dimensions: writeBuiltinDimensions(dimensions), override: options.override === true },
       headers: { 'x-request-id': requestId },
     });
 
     if (data === undefined) {
       throw new RevTurbineDimensionWriteError(response.status, requestId, errorCode(error));
     }
-    return data;
+    return { ...data, builtin_dimensions: readBuiltinDimensions(data.builtin_dimensions) };
   }
 
   /**
@@ -463,7 +465,7 @@ export class RevTurbineServer {
     if (data === undefined) {
       throw new RevTurbineBuiltinDimensionsError(response.status, requestId, errorCode(error));
     }
-    return data;
+    return { ...data, builtin_dimensions: readBuiltinDimensions(data.builtin_dimensions) };
   }
 
   // ---------------------------------------------------------------------------

@@ -426,6 +426,10 @@ export class PlacementController {
    * Called when the placement's visual root renders (plan 144 TASK-11). Emits
    * `placement_rendered` once, and under `placementExposure: 'render'` credits
    * the presentation now. Idempotent.
+   *
+   * For a controller whose decision the app draws itself, this is also the
+   * render report: with `placementBehavior.enableRenderReporting` on, the
+   * decision counts toward frequency limits here and not before.
    */
   markRendered(): void {
     if (this._rendered) return;
@@ -460,6 +464,10 @@ export class PlacementController {
         }
         this._renderAdmissionRetry = undefined;
       }
+    } else if (this._decision?.visible) {
+      // The app draws this decision. With render reporting on, this is its
+      // render report, and where the presentation is counted (DEC-11935).
+      this.sdk.reportAppDrawnRender(this._decision.output?.output_id, this._decision.output?.rule_id, this._placementId);
     }
     this._rendered = true;
     this.emitPlacementLifecycle('placement_rendered', null);

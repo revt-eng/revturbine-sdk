@@ -64,10 +64,11 @@ Returned in `decision.reasonCodes[]` to explain why a placement was or wasn't sh
 <!-- END GENERATED: placement-reason-codes -->
 
 :::note[Client-side cap enforcement]
-When `enableClientCapsEnforcement` is on, the SDK also ticks `cap.v1`
+When `enableClientCapsEnforcement` is on, the SDK also counts `cap.v1`
 presentation-cap policies locally and can add `cap_exceeded` to
-`reasonCodes` on a cache-hit re-evaluation once the local budget is
-consumed. This is a client-side fallback default distinct from the
+`reasonCodes` on the next presentation once the local budget is
+consumed. A repeat decision for a slot that keeps its offer is not a new
+presentation (see [When a presentation counts](/guides/placements/#when-a-presentation-counts)). This is a client-side fallback default distinct from the
 `suppressed_by_payload_cap_*` family above (which come from the evaluated
 Playbook itself) and from the protected reason contract, so it is called out
 here rather than generated into the table.

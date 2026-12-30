@@ -47,6 +47,42 @@ also require a changelog entry.
 
 ## Unreleased
 
+- **Behaviour change: Email Type is `business` or `personal`; `unknown` is
+  retired and your own value wins over the classifier** (ST-1810).
+  - **What changed:** the built-in Email Type vocabulary was `business`,
+    `personal` or `unknown`. It is now `business` or `personal`, and an address
+    nobody classified as personal reads as `business`. In the browser SDK,
+    `email_type` passed to `init`, `identify()`, `setUserContext()` or
+    `update()` used to lose to the SDK's own classification of `email`; now
+    your `business` or `personal` wins, the address is classified only when
+    you pass no value, and the result is never `unknown` (a missing or
+    malformed address reads as `business`). Email Type is a segmentation trait:
+    it decides which `rt.email_type.*` built-in segment a user is in.
+  - **Old values keep working.** An `unknown` from a stored row, an older
+    control plane or browser storage is read as `business` by all four SDKs:
+    the browser SDK's client-context delivery, server-node
+    `getBuiltinDimensions()`, `setBuiltinDimensions()` and `assignSeatType()`
+    results, and the Python and Rust `derive_builtin_dimension_traits` /
+    `build_targeting_state`. No SDK sends `unknown`: server-node sends
+    `business` in its place. A Playbook that still names the
+    `rt.email_type.unknown` segment loads; that segment matches nobody.
+  - **Check your integration if** it passes `email_type` together with an
+    `email` and relied on the address deciding, or targets
+    `rt.email_type.unknown`. Users who were `unknown` are now `business`.
+  - Python and Rust: `BUILTIN_DIMENSION_VOCABULARIES["email_type"]` lists two
+    values. Generated types (`web-sdk/generated`, `revturbine.types`,
+    `types.rs`) still list `unknown` until the SDK takes the next schema
+    version; code that compiles today compiles then if it does not name
+    `unknown`.
+  - **Landed in / Fail-closed in:** the next release.
+  - **Proving tests:** `web-sdk/legacy-email-type.test.ts`,
+    `web-sdk/identify-guardrails.test.ts`,
+    `web-sdk/customer-side-client-context.test.ts`,
+    `tests/server-node-set-builtin-dimensions.test.ts`,
+    `tests/server-node-get-builtin-dimensions.test.ts`,
+    `server-python/tests/test_builtin_dimension_traits.py`,
+    `server-rust/src/user_context.rs`, and the `builtin_dimension_traits`
+    parity fixture.
 - A button with the `open_rt_placement` path can open its authored follow-on in
   the React modal lane. Headless apps can call `dispatchChainedPlacement` for
   the decision. Registered CTA resolvers take precedence. Follow-on decisions
@@ -54,6 +90,39 @@ also require a changelog entry.
 - SDK-rendered React slots charge a placement cap when the placement's visual
   root renders. A discarded decision uses no budget, and refreshing a slot
   that retains the same placement does not charge it again.
+- **Behaviour change: a decision your app draws itself counts once for each
+  new winner in a slot, not on every call** (ST-557).
+  - **What changed:** `getPlacementDecision()` and a headless
+    `PlacementController` used to count a presentation on every resolver pass,
+    so a second call for the same slot met the offer's own limit and returned
+    the next candidate, or `visible: false` with a cap or cooldown reason. Now
+    the first decision that returns a new winner for a slot counts it once.
+    While the slot keeps that winner, further calls and passive re-evaluations
+    return it again, count nothing and are not held back by its own record.
+    The slot keeps its winner until a decision for the slot returns a
+    different offer or none, or the user changes. The same offer in another
+    slot, or after a page load, is a new presentation and meets the limit.
+    A decision served from the persisted decision cache after a page load is
+    now counted too.
+  - **Check your integration if** it relied on the second call returning
+    `visible: false` to show an offer once per page (for example a one-time
+    milestone toast re-requested on each route change). Show it when the
+    decision's `output_id` changes, or report a dismissal when it closes.
+  - `preloadPlacementDecisions()` and `bootstrapPlacementDecisions()` count
+    nothing. They used to use one presentation per preloaded decision.
+  - New init option `placementBehavior.enableRenderReporting` (default
+    `false`). With it on, an app-drawn decision counts nothing until the app
+    reports the render: `recordImpression(rule_id, output_id)`, an
+    `impression` through `trackTreatmentInteraction()`, or
+    `PlacementController.markRendered()`. SDK-drawn slots are unaffected.
+    `getPolicy().placementBehavior` now includes the flag.
+  - Two tabs on the same storage share one count. A tab reads the other tab's
+    presentations before it counts its own and no longer overwrites them.
+  - Server SDKs (Node, Python, Rust) apply no per-payload frequency limits in
+    this version. Their behaviour is unchanged.
+  - **Landed in / Fail-closed in:** the next release.
+  - **Proving tests:** `web-sdk/presentation-counting-app-drawn.test.ts`,
+    `web-sdk/placements/MountedSlots.presentation-counting.test.tsx`.
 
 - React adds `<Protected>` to pause the root overlay during critical flows. Gate responses remain available, and the overlay can show again at the next safe moment after the flow ends.
 - A payload with a non-empty slot list is eligible only in its listed slots,

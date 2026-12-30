@@ -291,6 +291,49 @@ const capPolicy = {
 
 Authoring a cap in the Playbook enables client-side cap enforcement for that placement. The decision API returns `visible: false` with a `cap_exceeded` reason when capped; the convenience `getPlacement()` API returns `null`.
 
+### When a presentation counts
+
+A frequency limit counts presentations, not decisions.
+
+| Who draws the offer | When it counts |
+|---|---|
+| The SDK: `Gate`, `InlineSlot`, `OverlaySlot`, `Slot` | When the offer renders. A decision that never renders counts nothing: one discarded, or an overlay held back by a Gate modal or a `<Protected>` flow. |
+| Your app, from `getPlacementDecision()` or a headless `PlacementController` (default) | When it is decided, once for each new winner in a slot. |
+| Your app, with render reporting on | When your app reports the render. |
+
+In every case an offer that stays in its slot counts once. Re-rendering it, asking for the decision again or a passive re-evaluation (a context or usage update) does not count it again, and its own record never takes it off the screen. An offer the user dismisses at once has still been shown, and counts. Two tabs share one count: each tab's presentation counts once.
+
+For a decision your app draws, the slot keeps its winner until a decision for that slot returns a different offer or none, or the user changes. The same offer in another slot, or after a page load, is a new presentation. `preloadPlacementDecisions()` and `bootstrapPlacementDecisions()` only warm the cache and count nothing.
+
+The default for app-drawn offers is the safe one: the SDK cannot see your app render, so it counts when it hands you the decision. A decision you fetch and never show still uses one presentation. To count only what the user saw, turn on render reporting at init and report each render:
+
+```ts
+import { initRevTurbine } from '@revturbine/sdk/headless';
+
+const session = await initRevTurbine({
+  tenantId: 'tenant_abc',
+  publicKey: 'rtk_…',
+  user: { id: 'user_123', plan_handle: 'pro' },
+  placementBehavior: { enableRenderReporting: true },
+});
+
+const banner = session.placement({
+  surfaceSlot: { id: 'pricing_banner', surfaceTemplateIds: ['banner'] },
+});
+await banner.load();
+if (banner.visible) {
+  renderBanner(banner.content);
+  // The render report: this is when the presentation counts.
+  banner.markRendered();
+}
+```
+
+If you call `getPlacementDecision()` yourself, report the render with `recordImpression(decision.output.rule_id, decision.output.output_id)`. An `impression` sent through `trackTreatmentInteraction()` is a render report too. With render reporting on, a decision you draw and never report counts nothing, so its limit never applies. Report every render.
+
+:::note[Server SDKs]
+The server SDKs (Node, Python, Rust) apply no per-payload frequency limits in this version: a server holds no presentation history between requests. Enforce a limit in the browser SDK, or in your own code, until server-held counting is available.
+:::
+
 ## Placement Chaining
 
 Set the opening button's action to `open_rt_placement` and select a separate Fixed placement on the overlay. Give the target a modal payload with its own title, body and buttons, and set its named Moment to the opening placement's CTA click.

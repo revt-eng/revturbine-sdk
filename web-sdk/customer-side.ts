@@ -1,4 +1,5 @@
 import { classifyEmailType, type EmailType } from '@revt-eng/core/user';
+import { readBuiltinDimensions, resolveEmailTypeValue } from './legacy-email-type';
 import {
   CLIENT_EMAIL_TYPE_CONTEXT_ACCEPT,
   isEmailTypeContextResponse,
@@ -96,6 +97,8 @@ import type {
   InteractionState,
   PresentationCapState,
   PresentationCapHistory,
+  CandidateGateHistory,
+  CandidateGateResult,
   PresentationCapSettings,
   EntitlementMergeOptions,
   AppEntitlementInputs,
@@ -188,7 +191,9 @@ import {
   normalizePlacementOutput as coreNormalizePlacementOutput,
   extractPlacementCapPolicies as coreExtractPlacementCapPolicies,
   checkPlacementCaps,
-  evaluatePresentationCapRules as coreEvaluatePresentationCapRules,
+  evaluateCandidateGate as coreEvaluateCandidateGate,
+  candidateGatePayloadKey as coreCandidateGatePayloadKey,
+  presentationCapCandidateForOutput as corePresentationCapCandidateForOutput,
   recordPresentationCapPresentation as coreRecordPresentationCapPresentation,
   presentationCapSettingsFromPlaybook as corePresentationCapSettingsFromPlaybook,
   emptyPresentationCapHistory as coreEmptyPresentationCapHistory,
@@ -702,13 +707,15 @@ function withoutServerAssignedKeys<T>(context: T): { accepted: T; dropped: strin
   return { accepted, dropped };
 }
 
+/**
+ * Sets a context's Email Type (ST-1810): the app's own `email_type` wins when
+ * it is `business` or `personal` (a retired `unknown` reads as `business`);
+ * otherwise the address is classified; otherwise `business`. Never `unknown`.
+ * A context with neither an address nor a value is left alone.
+ */
 function normalizeEmailType<T extends Pick<RevTurbineUserContext, 'email' | 'email_type'>>(context: T): T {
   if (context.email === undefined && context.email_type === undefined) return context;
-  const derived = classifyEmailType(context.email);
-  const hint = context.email_type;
-  const email_type = derived !== 'unknown' ? derived
-    : hint === 'personal' || hint === 'business' || hint === 'unknown' ? hint
-      : 'unknown';
+  const email_type = resolveEmailTypeValue(context.email_type, classifyEmailType(context.email));
   return { ...context, email_type };
 }
 
@@ -755,7 +762,12 @@ type IdentifyUnmergedUserContextKey =
  * client-context enrichment deliver them.
  */
 export type IdentifyContextInput = Partial<Omit<UserContextInput, ServerAssignedUserContextKey | IdentifyUnmergedUserContextKey | 'entitlements' | 'email_type'>> & {
-  /** Coarse email classification used when no usable address is supplied. */
+  /**
+   * Your own Email Type for the user: `business` or `personal`. It wins over
+   * the SDK's classification of `email`; leave it unset and the SDK classifies
+   * the address (a known consumer mailbox provider is `personal`, anything
+   * else, a missing address included, is `business`).
+   */
   email_type?: EmailType;
   /** THE plan matching identity — the plan's `unique_handle` (e.g. `'pro'`). */
   plan_handle?: string;
@@ -1054,7 +1066,12 @@ export interface RevTurbineUserContext
     | 'context_hash'
     | 'email_type'
   > {
-  /** Coarse email classification used when no usable address is supplied. */
+  /**
+   * Your own Email Type for the user: `business` or `personal`. It wins over
+   * the SDK's classification of `email`; leave it unset and the SDK classifies
+   * the address (a known consumer mailbox provider is `personal`, anything
+   * else, a missing address included, is `business`).
+   */
   email_type?: EmailType;
   /**
    * Authenticated user identifier — your stable internal user id.
@@ -1260,6 +1277,22 @@ export interface RevTurbinePlacementBehaviorFlags {
   enableAutoGatedPlacement: boolean;
   /** Enable automatic trial lifecycle trigger derivation in local-only mode. */
   enableTrialAutoTriggers: boolean;
+  /**
+   * Count a decision your app draws itself only when the app reports that it
+   * rendered. Defaults to `false`, and is never derived from the Playbook.
+   *
+   * By default a decision from `getPlacementDecision()` (or a headless
+   * `PlacementController`) counts toward frequency limits when it is decided:
+   * once for each new winner in a slot, never again while the slot keeps that
+   * winner. With this flag `true`, such a decision counts nothing until the app
+   * reports the render with `recordImpression(decision.output.rule_id,
+   * decision.output.output_id)`, an `impression` sent through
+   * `trackTreatmentInteraction()`, or `PlacementController.markRendered()`. A
+   * decision that is never reported then uses no allowance, so report every
+   * render. Surfaces the SDK draws (`Gate`, `InlineSlot`, `OverlaySlot`,
+   * `Slot`) always count when they render, whatever this flag says.
+   */
+  enableRenderReporting?: boolean;
 }
 
 /** Resolver function for a UI path action type. */
@@ -3257,6 +3290,22 @@ function matchesEntitlementRuleSegmentsForDiagnostics(
   return true;
 }
 
+/**
+ * Two instances' records of the same counter, merged: each timestamp is kept
+ * as often as the copy that holds it most. A record both copies share is not
+ * doubled, and two presentations in the same millisecond stay two.
+ */
+function mergePresentationStamps(mine: readonly number[], stored: readonly number[]): number[] {
+  const tally = (stamps: readonly number[]) => {
+    const counts = new Map<number, number>();
+    for (const stamp of stamps) counts.set(stamp, (counts.get(stamp) ?? 0) + 1);
+    return counts;
+  };
+  const merged = tally(mine);
+  for (const [stamp, count] of tally(stored)) merged.set(stamp, Math.max(merged.get(stamp) ?? 0, count));
+  return [...merged.entries()].sort(([a], [b]) => a - b).flatMap(([stamp, count]) => Array<number>(count).fill(stamp));
+}
+
 function errorMessage(error: unknown): string { // sdk-ok: boundary-parse
   return error instanceof Error ? error.message : String(error);
 }
@@ -4384,6 +4433,16 @@ export class RevTurbineCustomerSdk {
   private contextTrialWrittenAt = 0;
   private readonly qualifierEpisodes = new Map<string, { active: boolean; counts: Record<string, number>; startedAt?: number }>();
   private readonly presentationCapsByKey = new Map<string, PresentationCapState>();
+  /**
+   * The winner each slot holds for a caller that draws its own UI, keyed by
+   * registered placement id (DEC-11935). A winner in here has been counted
+   * once; the slot keeps it, uncounted and ungated by its own record, until a
+   * decision for the slot returns a different winner or none, or the user
+   * changes. In memory only: a page load is a new presentation.
+   */
+  private readonly appDrawnWinners = new Map<string, PlacementOutput>();
+  /** With render reporting on: visible app-drawn decisions not yet reported as rendered. */
+  private readonly unreportedAppDrawnDecisions = new Map<string, RevTurbinePlacementDecision>();
   private presentationCapHistory: { key: string; history: PresentationCapHistory } | null = null;
   private presentationCapSettingsMemo: { config: RevTurbineConfig | undefined; settings: PresentationCapSettings | null } | null = null;
   private sessionStartedAtMs: number | null = null;
@@ -4783,6 +4842,8 @@ export class RevTurbineCustomerSdk {
     this.outputPlacementIndex.clear();
     this.presentationCapsByKey.clear();
     this.qualifierEpisodes.clear();
+    this.appDrawnWinners.clear();
+    this.unreportedAppDrawnDecisions.clear();
     this.hydrateDecisionCache();
     this.hydrateInteractionState();
     this.hydrateOutputPlacementIndex();
@@ -5336,6 +5397,8 @@ export class RevTurbineCustomerSdk {
         this.placementBehaviorOverrides.enableAutoGatedPlacement ?? derived.enableAutoGatedPlacement,
       enableTrialAutoTriggers:
         this.placementBehaviorOverrides.enableTrialAutoTriggers ?? derived.enableTrialAutoTriggers,
+      // An integration choice (DEC-11935), fixed at init: never derived.
+      enableRenderReporting: this.placementBehaviorOverrides.enableRenderReporting === true,
     };
   }
 
@@ -5434,13 +5497,14 @@ export class RevTurbineCustomerSdk {
     excludeNewOverlays = false,
     chainedModal = false,
     excludedFollowOn?: string,
+    held?: PlacementOutput,
   ): NonNullable<RevTurbineLocalRuntimeResolvers['getPlacementDecision']> | undefined {
     if (this.localRuntime?.resolvers?.getPlacementDecision) {
       return this.localRuntime.resolvers.getPlacementDecision;
     }
     const playbook = this.getConfiguredPlaybook();
     if (!playbook) return undefined;
-    const cacheable = !current && !retainedOnly && !excludeNewOverlays && !chainedModal && !excludedFollowOn;
+    const cacheable = !current && !held && !retainedOnly && !excludeNewOverlays && !chainedModal && !excludedFollowOn;
     if (cacheable && this.cachedPlacementResolver && this.cachedPlacementResolverConfig === playbook) {
       return this.cachedPlacementResolver;
     }
@@ -5461,6 +5525,11 @@ export class RevTurbineCustomerSdk {
           return { allowed: false, reason: 'other_presentation' };
         }
         if (current && output.rule_id === current.rule_id && output.output_id === current.output_id) return { allowed: true };
+        // The winner an app-drawn slot already holds was counted when it
+        // arrived (DEC-11935): its own record cannot remove it, a dismissal can.
+        if (held && output.rule_id === held.rule_id && output.output_id === held.output_id) {
+          return this.candidateCapGate(output, slotId, false, true);
+        }
         if (retainedOnly || (excludeNewOverlays && isModalOrToast(output.surface.type))) {
           return { allowed: false, reason: 'other_presentation' };
         }
@@ -6660,7 +6729,14 @@ export class RevTurbineCustomerSdk {
     if (this.presentationCapHistory?.key === key) {
       return { ...this.presentationCapHistory.history, sessionStartedAt };
     }
-    let history = coreEmptyPresentationCapHistory(sessionStartedAt);
+    const history = this.storedPresentationCapHistory(key, sessionStartedAt)
+      ?? coreEmptyPresentationCapHistory(sessionStartedAt);
+    this.presentationCapHistory = { key, history };
+    return history;
+  }
+
+  /** The overall presentation history as stored, or `null` when none is readable. */
+  private storedPresentationCapHistory(key: string, sessionStartedAt: number): PresentationCapHistory | null {
     try {
       const raw = this.persistentStore.getItem(key);
       const parsed: unknown = raw ? JSON.parse(raw) : null; // sdk-ok: boundary-parse
@@ -6672,57 +6748,109 @@ export class RevTurbineCustomerSdk {
           }
         }
         const last = typeof parsed.lastDiscretionaryAt === 'number' ? parsed.lastDiscretionaryAt : null;
-        history = { presentations, lastDiscretionaryAt: last, sessionStartedAt };
+        return { presentations, lastDiscretionaryAt: last, sessionStartedAt };
       }
     } catch {
       this.persistentStore.removeItem(key);
     }
-    this.presentationCapHistory = { key, history };
-    return history;
-  }
-
-  private presentationCapCandidate(output: PlacementOutput, slotId: string | undefined) {
-    return {
-      category: output.category,
-      templateId: output.surface.template ?? undefined,
-      surfaceType: output.surface.type,
-      ...(slotId ? { slotId } : {}),
-    };
+    return null;
   }
 
   /**
-   * Pre-pick presentation policy (D-59): per-payload caps, then the
-   * Playbook's overall presentation cap rules and session cooldown. Reads
+   * Fold in the presentations another SDK instance on the same storage (a
+   * second tab) has counted since this one last read them. Each instance keeps
+   * its counts in memory and writes the whole record back, so without this a
+   * tab would both miss the other's count and overwrite it. Called before a
+   * presentation is admitted, never on a kept winner's repeat decision.
+   * Nothing stored is dropped from memory: a failed write must not lift a cap.
+   */
+  private syncPresentationCountsFromStore(): void {
+    if (!this.placementBehavior.enableClientCapsEnforcement) return;
+    const capsKey = this.presentationCapsStorageKey();
+    if (capsKey !== undefined) {
+      try {
+        const raw = this.persistentStore.getItem(capsKey);
+        const parsed: unknown = raw ? JSON.parse(raw) : null; // sdk-ok: boundary-parse
+        if (isRecord(parsed)) {
+          for (const [key, value] of Object.entries(parsed)) {
+            if (!isRecord(value)) continue;
+            const stored = Array.isArray(value.seenAt)
+              ? value.seenAt.filter((ts): ts is number => typeof ts === 'number' && Number.isFinite(ts) && ts > 0)
+              : [];
+            const storedCooldown = typeof value.cooldownUntil === 'number' && Number.isFinite(value.cooldownUntil)
+              ? value.cooldownUntil : undefined;
+            const mine = this.presentationCapsByKey.get(key);
+            const cooldownUntil = mine?.cooldownUntil === undefined ? storedCooldown
+              : storedCooldown === undefined ? mine.cooldownUntil : Math.max(mine.cooldownUntil, storedCooldown);
+            this.presentationCapsByKey.set(key, {
+              ...mine,
+              seenAt: mergePresentationStamps(mine?.seenAt ?? [], stored),
+              ...(cooldownUntil === undefined ? {} : { cooldownUntil }),
+            });
+          }
+        }
+      } catch {
+        // An unreadable record leaves this instance's own counts in force.
+      }
+    }
+    if (!this.presentationCapSettings()) return;
+    const key = this.presentationCapHistoryKey();
+    const mine = this.currentPresentationCapHistory();
+    const stored = this.storedPresentationCapHistory(key, mine.sessionStartedAt);
+    if (!stored) return;
+    const presentations: Record<string, number[]> = { ...mine.presentations };
+    for (const [ruleId, stamps] of Object.entries(stored.presentations)) {
+      presentations[ruleId] = mergePresentationStamps(presentations[ruleId] ?? [], stamps);
+    }
+    const lastDiscretionaryAt = mine.lastDiscretionaryAt === null ? stored.lastDiscretionaryAt
+      : stored.lastDiscretionaryAt === null ? mine.lastDiscretionaryAt
+        : Math.max(mine.lastDiscretionaryAt, stored.lastDiscretionaryAt);
+    this.presentationCapHistory = { key, history: { ...mine, presentations, lastDiscretionaryAt } };
+  }
+
+  private presentationCapCandidate(output: PlacementOutput, slotId: string | undefined) {
+    return corePresentationCapCandidateForOutput(output, slotId);
+  }
+
+  /**
+   * Pre-pick presentation policy (D-59), decided by core's candidate gate
+   * (`evaluateCandidateGate`, the gate a hosted caller runs over its own
+   * store): dismissal suppression, then per-payload caps, then the Playbook's
+   * overall presentation cap rules and session cooldown. This method only
+   * turns the browser's stored state into the gate's plain history. Reads
    * state only — the presentation is recorded after the decision.
+   *
+   * One deliberate difference from a plain core call (ST-1772): a target a
+   * CTA chain asked for keeps its own per-payload caps but is not held back
+   * by the overall presentation cap rules or the session cooldown, so the
+   * gate is given no overall settings for it. Core alone would apply them to
+   * a chained discretionary payload.
    */
   private candidateCapGate(
     output: PlacementOutput,
     slotId: string | undefined,
     chained = false,
-  ): { allowed: true } | { allowed: false; reason: string } {
+    dismissalOnly = false,
+  ): CandidateGateResult {
     const userId = this.getUserContext().user_id;
-    if (userId && output.rule_id) {
-      const key = this.interactionStateKey({ placementId: output.rule_id, userId });
-      const state = coreSuppression(this.interactionState.get(key), Date.now(), output.category);
-      if (state.suppressed) return { allowed: false, reason: state.reason ?? 'suppressed_by_dismiss_cooldown' };
-    }
-    if (!this.placementBehavior.enableClientCapsEnforcement) return { allowed: true };
-    const perPayload = this.applyPlacementCapsIfNeeded(output, { tick: false, chained });
-    if (!perPayload.allowed) return { allowed: false, reason: perPayload.reason ?? 'cap_exceeded' };
-    if (chained) return { allowed: true };
-    const overall = coreEvaluatePresentationCapRules(
-      this.presentationCapSettings(),
-      this.presentationCapCandidate(output, slotId),
-      this.currentPresentationCapHistory(),
+    const dismissal = userId && output.rule_id
+      ? this.interactionState.get(this.interactionStateKey({ placementId: output.rule_id, userId }))
+      : undefined;
+    const enforceCaps = this.placementBehavior.enableClientCapsEnforcement && !dismissalOnly;
+    // Session start and the overall history are read (and the session start
+    // first written) only when the gate reaches that layer, as before.
+    const presentationCaps = (): PresentationCapHistory => this.currentPresentationCapHistory();
+    const history: CandidateGateHistory = {
+      dismissals: dismissal && output.rule_id ? { [output.rule_id]: dismissal } : {},
+      payloadCaps: enforceCaps ? { [coreCandidateGatePayloadKey(output)]: this.placementCapHistory(output).history } : {},
+      get presentationCaps() { return chained ? undefined : presentationCaps(); },
+    };
+    return coreEvaluateCandidateGate(
+      { output, chained, ...(slotId ? { slotId } : {}) },
+      { presentationCaps: enforceCaps && !chained ? this.presentationCapSettings() : null, enforceCaps },
+      history,
       Date.now(),
     );
-    if (!overall.allowed) {
-      return {
-        allowed: false,
-        reason: overall.reason === 'session_cooldown' ? 'suppressed_by_system_cooldown' : 'suppressed_by_presentation_cap',
-      };
-    }
-    return { allowed: true };
   }
 
   /** @internal Charge a newly displayed slot winner, after resolving the current render race. */
@@ -6738,6 +6866,7 @@ export class RevTurbineCustomerSdk {
             ? { origin_decision_id: decision.origin_decision_id } : {}),
         }
       : undefined;
+    this.syncPresentationCountsFromStore();
     if (!this.candidateCapGate(output, slotId, !!chain).allowed) return false;
     this.applyPlacementCapsIfNeeded(output, { chained: !!chain });
     if (!chain) this.recordPresentationCapRules(output, slotId);
@@ -10136,6 +10265,16 @@ export class RevTurbineCustomerSdk {
     return coreExtractPlacementCapPolicies(output);
   }
 
+  /** One payload's stored presentation state for the current user, as core's cap checks read it. */
+  private placementCapHistory(output: PlacementOutput) {
+    const key = this.placementCapKey(output);
+    const existing = this.presentationCapsByKey.get(key);
+    const episode = this.qualifierEpisodes.get(output.rule_id);
+    const episodeCount = episode?.counts[output.output_id] ?? 0;
+    const history: PresentationCapState = { seenAt: [], ...existing, episodeCount };
+    return { key, episode, episodeCount, history };
+  }
+
   private applyPlacementCapsIfNeeded(
     output: PlacementOutput,
     options: { tick?: boolean; chained?: boolean } = {},
@@ -10145,11 +10284,7 @@ export class RevTurbineCustomerSdk {
     }
     const tick = options.tick ?? true;
 
-    const key = this.placementCapKey(output);
-    const existing = this.presentationCapsByKey.get(key);
-    const episode = this.qualifierEpisodes.get(output.rule_id);
-    const episodeCount = episode?.counts[output.output_id] ?? 0;
-    const history = { seenAt: [], ...existing, episodeCount };
+    const { key, episode, episodeCount, history } = this.placementCapHistory(output);
     const result = checkPlacementCaps(output, key, history, Date.now(), 'impression', { chained: options.chained });
 
     if (result.updatedState && tick && result.allowed) {
@@ -10164,17 +10299,112 @@ export class RevTurbineCustomerSdk {
     return { allowed: result.allowed, reason: result.reason };
   }
 
+  private sameWinner(a: PlacementOutput | undefined, b: PlacementOutput | undefined): boolean {
+    return !!a && !!b && a.rule_id === b.rule_id && a.output_id === b.output_id;
+  }
+
+  /** Whether the app-drawn slot already holds this winner, counted (DEC-11935). */
+  private keepsAppDrawnWinner(placementId: string, output: PlacementOutput): boolean {
+    return this.sameWinner(this.appDrawnWinners.get(placementId), output);
+  }
+
+  /** The app-drawn slot shows nothing now: the next winner there, even the same one, is a new presentation. */
+  private releaseAppDrawnWinner(placementId: string): void {
+    this.appDrawnWinners.delete(placementId);
+    this.unreportedAppDrawnDecisions.delete(placementId);
+  }
+
+  /**
+   * Count a decision the app draws itself (DEC-11935, ST-557).
+   *
+   * A winner the slot already holds passes untouched: it was counted when it
+   * arrived, so it is neither charged again nor checked against a limit its
+   * own record has reached. A new winner is checked against its per-payload
+   * limits, then counted once, here, unless render reporting is on
+   * (`placementBehavior.enableRenderReporting`), in which case it waits,
+   * uncounted, for {@link reportAppDrawnRender}. A decision that shows nothing
+   * releases the slot. A prefetch (`preloadPlacementDecisions`,
+   * `bootstrapPlacementDecisions`) only warms the cache: the decision is
+   * counted when a later call hands it to the app.
+   */
+  private settleAppDrawnDecision(
+    decision: RevTurbinePlacementDecision,
+    placement: RevTurbinePlacementRecord,
+    prefetch = false,
+  ): RevTurbinePlacementDecision {
+    const placementId = decision.placementId;
+    const output = decision.visible ? decision.output : undefined;
+    // A prefetch shows nothing: it reads the limits, counts nothing and
+    // leaves whatever the slot holds as it is.
+    if (prefetch) {
+      return output && !this.keepsAppDrawnWinner(placementId, output)
+        ? this.gateDecisionByCaps(decision, { tick: false }) : decision;
+    }
+    if (!output) {
+      this.releaseAppDrawnWinner(placementId);
+      return decision;
+    }
+    if (this.keepsAppDrawnWinner(placementId, output)) return decision;
+    const reported = this.placementBehavior.enableRenderReporting === true;
+    const gated = this.gateDecisionByCaps(decision, { tick: !reported });
+    // The slot moved on from whatever it held, whether or not this winner is counted yet.
+    this.releaseAppDrawnWinner(placementId);
+    if (!gated.visible) return gated;
+    if (reported) {
+      this.unreportedAppDrawnDecisions.set(placementId, gated);
+      return gated;
+    }
+    this.recordPresentationCapRules(output, this.slotIdForRecord(placement));
+    this.appDrawnWinners.set(placementId, output);
+    return gated;
+  }
+
+  /**
+   * The app reports that it rendered a decision it drew itself. With render
+   * reporting on, this is where that decision is counted: once, for the slot
+   * it was decided for. A repeat report for a winner the slot keeps, a report
+   * with render reporting off, and a report naming no waiting decision all
+   * count nothing.
+   *
+   * A registered `placementId` limits the report to that slot; without one the
+   * first waiting decision for the payload (or, with no payload id, the rule)
+   * is taken, so one report is one presentation.
+   *
+   * @internal
+   */
+  reportAppDrawnRender(outputId: string | undefined, ruleId?: string, placementId?: string): void {
+    if ((!outputId && !ruleId) || this.unreportedAppDrawnDecisions.size === 0) return;
+    const matches = (decision: RevTurbinePlacementDecision | undefined): decision is RevTurbinePlacementDecision =>
+      !!decision?.output && (!outputId || decision.output.output_id === outputId)
+      && (!ruleId || decision.output.rule_id === ruleId);
+    // A report that names a registered slot is for that slot alone: an
+    // SDK-drawn slot's own impression must not count a decision waiting elsewhere.
+    const named = placementId ? this.unreportedAppDrawnDecisions.get(placementId) : undefined;
+    const decision = placementId && this.placements.has(placementId)
+      ? (matches(named) ? named : undefined)
+      : [...this.unreportedAppDrawnDecisions.values()].find(matches);
+    const output = decision?.output;
+    if (!decision || !output) return;
+    this.unreportedAppDrawnDecisions.delete(decision.placementId);
+    const placement = this.placements.get(decision.placementId);
+    const slotId = placement ? this.slotIdForRecord(placement) : undefined;
+    // Another tab may have used the allowance between the decision and the
+    // render. The app has drawn it already, so nothing more is counted.
+    this.syncPresentationCountsFromStore();
+    if (!this.candidateCapGate(output, slotId).allowed) return;
+    this.applyPlacementCapsIfNeeded(output);
+    this.recordPresentationCapRules(output, slotId);
+    this.appDrawnWinners.set(decision.placementId, output);
+  }
+
   /**
    * Plan 43 TASK-14 — gate a getPlacementDecision result on `cap.v1` policies.
    *
-   * On the first decision pass (`tick: true`), the cap state is ticked when
-   * the cap allows firing — so a placement with
+   * With `tick: true` (the default) the cap state is ticked when the cap
+   * allows firing — so a placement with
    * `max_per_period: { count: 1, period: 'lifetime' }` is consumed once.
-   * On a cache-hit re-evaluation (`tick: false`), the cap state is only
-   * read, so subsequent identical inputs observe the consumed budget and
-   * the decision flips to `visible: false` with a `cap_exceeded` reason.
-   * Without this re-evaluation, the decision cache would return the
-   * stale `visible: true` from before the tick. When
+   * With `tick: false` the cap state is only read. A capped decision flips to
+   * `visible: false` with a `cap_exceeded` reason. When
    * `enableClientCapsEnforcement` is false, this helper is a no-op.
    */
   private gateDecisionByCaps(
@@ -10222,6 +10452,7 @@ export class RevTurbineCustomerSdk {
     legacyCtx: JsonObject | undefined,
     providerCtx: ResolvedProviderContext | undefined,
     inspect = false,
+    prefetch = false,
   ): Promise<RevTurbinePlacementDecision> {
     const ctx = {
       ...legacyCtx,
@@ -10246,11 +10477,11 @@ export class RevTurbineCustomerSdk {
     }
     // Interaction suppression is temporary; do not cache it as a resolver
     // result or consume presentation budget for a hidden decision.
-    if (resolved.visible && !interacting.visible) return interacting;
-    const decision = this.gateDecisionByCaps(interacting);
-    if (decision.visible && decision.output) {
-      this.recordPresentationCapRules(decision.output, this.slotIdForRecord(placement));
+    if (resolved.visible && !interacting.visible) {
+      if (!prefetch) this.releaseAppDrawnWinner(input.placementId);
+      return interacting;
     }
+    const decision = this.settleAppDrawnDecision(interacting, placement, prefetch);
     if (input.moment) {
       this.indexDecisionOutput(decision);
       return decision;
@@ -10313,6 +10544,7 @@ export class RevTurbineCustomerSdk {
     input: RevTurbinePlacementDecisionInput,
     inspection?: { current?: PlacementOutput; retainedOnly?: boolean; excludeNewOverlays?: boolean;
       placement?: RevTurbinePlacementRecord; chainedModal?: boolean; excludedFollowOn?: string; allowHydratedDecision?: boolean },
+    prefetch = false,
   ): Promise<RevTurbinePlacementDecision> {
     const placement = inspection?.placement ?? this.placements.get(input.placementId);
     const rid = requestId();
@@ -10376,18 +10608,42 @@ export class RevTurbineCustomerSdk {
       // `max_per_period: 1 lifetime` would stay visible on every subsequent
       // call because the cache short-circuits the resolver path.
       const interacted = this.gateDecisionByInteraction(cached, input);
-      // D-59: re-check the cached winner against the same pre-pick gate the
-      // resolver uses (per-payload caps + overall presentation cap rules). A
-      // winner that is now capped must not blank the slot — fall through and
-      // re-resolve, so the next-ranked candidate is considered.
-      if (!interacted.visible || !interacted.output) return interacted;
-      if (this.candidateCapGate(interacted.output, this.slotIdForRecord(placement)).allowed) return interacted;
+      if (prefetch) return interacted;
+      if (!interacted.visible || !interacted.output) {
+        this.releaseAppDrawnWinner(input.placementId);
+        return interacted;
+      }
+      const slotId = this.slotIdForRecord(placement);
+      if (this.keepsAppDrawnWinner(input.placementId, interacted.output)) {
+        // DEC-11935: the winner this slot already holds was counted when it
+        // arrived. A repeat call returns it as it is: no charge, and no limit
+        // its own record could fail. A dismissal still takes it away.
+        if (this.candidateCapGate(interacted.output, slotId, false, true).allowed) return interacted;
+      } else {
+        // D-59: a cached winner the slot does not hold yet is a new
+        // presentation, so it passes the same pre-pick gate the resolver uses
+        // (per-payload caps + overall presentation cap rules) and is counted.
+        this.syncPresentationCountsFromStore();
+        if (this.candidateCapGate(interacted.output, slotId).allowed) {
+          const settled = this.settleAppDrawnDecision(interacted, placement);
+          if (settled.visible) return settled;
+        }
+      }
+      // A winner that is capped or dismissed must not blank the slot — fall
+      // through and re-resolve, so the next-ranked candidate is considered.
     }
 
+    // A caller that draws its own UI passes no inspection: the winner its slot
+    // holds stands in for the mounted slot's on-screen payload, so its own
+    // record cannot push it out on a later pass (ST-557).
+    const direct = !inspection;
+    const held = direct ? this.appDrawnWinners.get(input.placementId) : undefined;
+    if (direct) this.syncPresentationCountsFromStore();
+
     {
-      const resolver = this.getOrBuildPlacementResolver(inspection?.current, inspection?.retainedOnly, inspection?.excludeNewOverlays, inspection?.chainedModal, inspection?.excludedFollowOn);
+      const resolver = this.getOrBuildPlacementResolver(inspection?.current, inspection?.retainedOnly, inspection?.excludeNewOverlays, inspection?.chainedModal, inspection?.excludedFollowOn, held);
       if (resolver) {
-        return this.resolveDecisionLocally(resolver, input, placement, key, legacyCtx, providerCtx, !!inspection);
+        return this.resolveDecisionLocally(resolver, input, placement, key, legacyCtx, providerCtx, !!inspection, prefetch);
       }
 
       const localDecision = (!inspection || inspection.allowHydratedDecision) && !input.moment
@@ -10396,8 +10652,12 @@ export class RevTurbineCustomerSdk {
         && !this.playbookAdmissionRefused && !this.configProvider?.hasUnreadablePayload?.()) {
         const resolved = { ...localDecision, decisionSource: 'fallback' as const };
         const interacting = this.gateDecisionByInteraction(resolved, input);
-        if (inspection || (resolved.visible && !interacting.visible)) return interacting;
-        const decision = this.gateDecisionByCaps(interacting);
+        if (inspection) return interacting;
+        if (resolved.visible && !interacting.visible) {
+          if (!prefetch) this.releaseAppDrawnWinner(input.placementId);
+          return interacting;
+        }
+        const decision = this.settleAppDrawnDecision(interacting, placement, prefetch);
         this.writeDecisionCache(key, decision, input.ttlMs);
         this.persistLocalRuntimeState();
         return decision;
@@ -10416,9 +10676,9 @@ export class RevTurbineCustomerSdk {
       await this.whenPlaybookSettled();
       const emailSlotDecision = this.scheduledEmailSlotDecision(placement, rid);
       if (emailSlotDecision) return emailSlotDecision;
-      const settledResolver = this.getOrBuildPlacementResolver(inspection?.current, inspection?.retainedOnly, inspection?.excludeNewOverlays, inspection?.chainedModal, inspection?.excludedFollowOn);
+      const settledResolver = this.getOrBuildPlacementResolver(inspection?.current, inspection?.retainedOnly, inspection?.excludeNewOverlays, inspection?.chainedModal, inspection?.excludedFollowOn, held);
       if (settledResolver) {
-        return this.resolveDecisionLocally(settledResolver, input, placement, key, legacyCtx, providerCtx, !!inspection);
+        return this.resolveDecisionLocally(settledResolver, input, placement, key, legacyCtx, providerCtx, !!inspection, prefetch);
       }
     }
 
@@ -10452,12 +10712,18 @@ export class RevTurbineCustomerSdk {
     return configUnavailable;
   }
 
+  /**
+   * Warm the decision cache for placements the app is about to ask for. A
+   * preloaded decision is not a presentation: it counts toward no frequency
+   * limit until `getPlacementDecision()` hands it to the app (or, with
+   * `placementBehavior.enableRenderReporting`, until the app reports the render).
+   */
   async preloadPlacementDecisions(inputs: RevTurbinePlacementDecisionInput[]): Promise<void> {
     const uniqueByKey = new Map<string, RevTurbinePlacementDecisionInput>();
     for (const input of inputs) {
       uniqueByKey.set(this.decisionCacheKey(input), input);
     }
-    await Promise.allSettled(Array.from(uniqueByKey.values()).map((input) => this.getPlacementDecision(input)));
+    await Promise.allSettled(Array.from(uniqueByKey.values()).map((input) => this.resolvePlacementDecision(input, undefined, true)));
   }
 
   async bootstrapPlacementDecisions(inputs: RevTurbinePlacementDecisionInput[]): Promise<void> {
@@ -10505,7 +10771,7 @@ export class RevTurbineCustomerSdk {
       const groupInputs = inputs.filter(
         (item) => group.placementIds.includes(item.placementId) && item.userId === group.userId,
       );
-      await Promise.allSettled(groupInputs.map((item) => this.getPlacementDecision(item)));
+      await Promise.allSettled(groupInputs.map((item) => this.resolvePlacementDecision(item, undefined, true)));
     }
   }
 
@@ -10799,6 +11065,12 @@ export class RevTurbineCustomerSdk {
     // reporting, and it inherits the clickstream gates.
     this.updateInteractionState(normalized);
     if (this.isLocalOnlyMode()) this.persistLocalRuntimeState();
+    // An impression is the app's render report for a decision it drew itself
+    // (DEC-11935). A controller's resolution-time impression is not a render:
+    // its `markRendered()` reports that.
+    if (normalized.interactionType === 'impression' && normalized.metadata?.exposure_basis !== 'legacy_resolution') {
+      this.reportAppDrawnRender(normalized.payloadId, normalized.ruleHandle, normalized.placementId);
+    }
 
     // Record interactions into the impression history (plan 167 Q-1):
     // - dismiss → time-boxed cooldown (re-shows after it); an explicit or
@@ -11956,8 +12228,10 @@ export class RevTurbineCustomerSdk {
     // the server evaluated nothing, so a context that never carried
     // `builtin_dimensions` keeps its exact shape.
     if (data.builtin_dimensions) {
+      // An older control plane may still deliver the retired Email Type
+      // `unknown`; it reads as `business` (ST-1810).
       const { email_type, ...otherDimensions } = data.builtin_dimensions;
-      const dimensions = acceptEmailType ? data.builtin_dimensions : otherDimensions;
+      const dimensions = acceptEmailType ? readBuiltinDimensions(data.builtin_dimensions) : otherDimensions;
       if (Object.keys(dimensions).length > 0) patch.builtin_dimensions = dimensions;
     }
 
@@ -12046,6 +12320,8 @@ export class RevTurbineCustomerSdk {
       this.applyPlacementCapsIfNeeded(pending, { chained: true });
       this.unpresentedChainedOutputs.delete(ref);
     }
+    // The render report for a decision the app drew itself (DEC-11935).
+    this.reportAppDrawnRender(payloadId, placementId);
     await this.impressionHistory.recordImpression(
       placementId,
       payloadId,
@@ -13111,6 +13387,8 @@ export class RevTurbineCustomerSdk {
     this.outputPlacementIndex.clear();
     this.presentationCapsByKey.clear();
     this.qualifierEpisodes.clear();
+    this.appDrawnWinners.clear();
+    this.unreportedAppDrawnDecisions.clear();
     this.persistDecisionCache();
     this.persistInteractionState();
     this.persistLocalRuntimeState();

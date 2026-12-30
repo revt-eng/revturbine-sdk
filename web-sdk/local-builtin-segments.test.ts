@@ -118,9 +118,13 @@ describe('local_only Playbook naming a built-in (BL-0365, BL-0381)', () => {
       id: 'offer_slot', surfaceTemplateIds: ['banner_placement'],
     });
     expect((await sdk.explainPlacementDecision({ placementId, userId: 'alpha' })).decision.visible).toBe(true);
-    sdk.update({ email: 'person@gmail.com', email_type: 'business' });
+    sdk.update({ email: 'person@gmail.com' });
     expect(sdk.getUserContext().email_type).toBe('personal');
     expect((await sdk.explainPlacementDecision({ placementId, userId: 'alpha' })).decision.visible).toBe(false);
+    // ST-1810: the customer's own value wins over the classifier.
+    sdk.update({ email_type: 'business' });
+    expect(sdk.getUserContext().email_type).toBe('business');
+    expect((await sdk.explainPlacementDecision({ placementId, userId: 'alpha' })).decision.visible).toBe(true);
     sdk.dispose();
   });
 

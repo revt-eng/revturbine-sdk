@@ -113,7 +113,7 @@ pub const BUILTIN_DIMENSION_VOCABULARIES: &[(&str, Option<&[&str]>)] = &[
     ("trial_type", Some(&["none", "free_trial", "reverse_trial"])),
     ("seat_type", None),
     ("buyer_role", Some(&["buyer", "non_buyer"])),
-    ("email_type", Some(&["business", "personal", "unknown"])),
+    ("email_type", Some(&["business", "personal"])),
     (
         "billing_health",
         Some(&[
@@ -132,6 +132,23 @@ pub const BUILTIN_DIMENSION_VOCABULARIES: &[(&str, Option<&[&str]>)] = &[
         Some(&["desktop", "mobile", "tablet", "unknown"]),
     ),
 ];
+
+/// Values a vocabulary no longer lists, as `(dimension, retired, reads as)`.
+/// Email Type is `business` or `personal` (ST-1810): a stored row or an older
+/// control plane may still deliver the retired `unknown`, which reads as
+/// `business`. Nothing emits a retired value.
+///
+/// Source: builtin-dimensions.ts (normalizeBuiltinDimensionValue)
+const RETIRED_BUILTIN_DIMENSION_VALUES: &[(&str, &str, &str)] =
+    &[("email_type", "unknown", "business")];
+
+/// A delivered value with a retired one replaced by what it reads as.
+fn normalize_builtin_dimension_value<'a>(key: &str, value: &'a str) -> &'a str {
+    RETIRED_BUILTIN_DIMENSION_VALUES
+        .iter()
+        .find(|(dimension, retired, _)| *dimension == key && *retired == value)
+        .map_or(value, |(_, _, replacement)| *replacement)
+}
 
 /// Whether a trait key falls under the reserved `rt_` prefix.
 ///
@@ -156,8 +173,10 @@ fn is_seat_type_value(value: &str) -> bool {
 /// `rt_registration_state` is always stamped: `registered` iff `id` is a
 /// non-empty string. Every other dimension is stamped only from
 /// `builtin_dimensions`, and only with an in-vocabulary string; an absent or
-/// out-of-vocabulary value stamps nothing (unknown is absence). A
-/// `registration_state` key inside `builtin_dimensions` is ignored.
+/// out-of-vocabulary value stamps nothing (unknown is absence). A retired
+/// value reads as its replacement first (Email Type `unknown` stamps
+/// `business`). A `registration_state` key inside `builtin_dimensions` is
+/// ignored.
 ///
 /// Source: user-context.ts (deriveBuiltinDimensionTraits)
 #[must_use]
@@ -179,9 +198,10 @@ pub fn derive_builtin_dimension_traits(context: &Value) -> Map<String, Value> {
         return traits;
     };
     for (key, vocabulary) in BUILTIN_DIMENSION_VOCABULARIES {
-        let Some(value) = delivered.get(*key).and_then(Value::as_str) else {
+        let Some(raw) = delivered.get(*key).and_then(Value::as_str) else {
             continue;
         };
+        let value = normalize_builtin_dimension_value(key, raw);
         let in_vocabulary = match vocabulary {
             Some(values) => values.contains(&value),
             None => is_seat_type_value(value),
@@ -438,6 +458,30 @@ mod builtin_dimension_tests {
                 assert_eq!(traits, expected, "{key}={value}");
             }
         }
+    }
+
+    #[test]
+    fn email_type_is_business_or_personal_and_retired_unknown_reads_as_business() {
+        // ST-1810: the vocabulary has two values; a stored row or an older
+        // control plane may still deliver `unknown`, which stamps `business`.
+        let vocabulary = BUILTIN_DIMENSION_VOCABULARIES
+            .iter()
+            .find(|(key, _)| *key == "email_type")
+            .and_then(|(_, values)| *values);
+        assert_eq!(vocabulary, Some(&["business", "personal"][..]));
+        let traits = derive_builtin_dimension_traits(
+            &json!({ "builtin_dimensions": { "email_type": "unknown" } }),
+        );
+        let mut expected = unregistered_only();
+        expected.insert("rt_email_type".into(), json!("business"));
+        assert_eq!(traits, expected);
+        // Only Email Type retired its `unknown`: Device Type still lists it.
+        let traits = derive_builtin_dimension_traits(
+            &json!({ "builtin_dimensions": { "device_type": "unknown" } }),
+        );
+        let mut expected = unregistered_only();
+        expected.insert("rt_device_type".into(), json!("unknown"));
+        assert_eq!(traits, expected);
     }
 
     #[test]

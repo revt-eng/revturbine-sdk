@@ -40,7 +40,7 @@ BUILTIN_DIMENSION_VOCABULARIES: dict[str, tuple[str, ...] | None] = {
     "trial_type": ("none", "free_trial", "reverse_trial"),
     "seat_type": None,
     "buyer_role": ("buyer", "non_buyer"),
-    "email_type": ("business", "personal", "unknown"),
+    "email_type": ("business", "personal"),
     "billing_health": (
         "no_billing",
         "good_standing",
@@ -52,6 +52,16 @@ BUILTIN_DIMENSION_VOCABULARIES: dict[str, tuple[str, ...] | None] = {
     ),
     "region": ("us_canada", "europe", "rest_of_world"),
     "device_type": ("desktop", "mobile", "tablet", "unknown"),
+}
+
+#: Values a vocabulary no longer lists, and what each reads as. Email Type is
+#: ``business`` or ``personal`` (ST-1810): a stored row or an older control
+#: plane may still deliver the retired ``unknown``, which reads as
+#: ``business``. Nothing emits a retired value.
+#:
+#: Source: builtin-dimensions.ts (normalizeBuiltinDimensionValue)
+_RETIRED_BUILTIN_DIMENSION_VALUES: dict[str, dict[str, str]] = {
+    "email_type": {"unknown": "business"},
 }
 
 # HANDLE_PATTERN (``^[a-z0-9._]{1,100}$``) capped at 87 characters, so that
@@ -80,8 +90,10 @@ def derive_builtin_dimension_traits(context: JsonObject) -> dict[str, str]:
     ``rt_registration_state`` is always stamped: ``registered`` iff ``id`` is
     a non-empty string. Every other dimension is stamped only from
     ``builtin_dimensions``, and only with an in-vocabulary string; an absent
-    or out-of-vocabulary value stamps nothing (unknown is absence). A
-    ``registration_state`` key inside ``builtin_dimensions`` is ignored.
+    or out-of-vocabulary value stamps nothing (unknown is absence). A retired
+    value reads as its replacement first (Email Type ``unknown`` stamps
+    ``business``). A ``registration_state`` key inside ``builtin_dimensions``
+    is ignored.
 
     Source: user-context.ts (deriveBuiltinDimensionTraits)
     """
@@ -95,8 +107,11 @@ def derive_builtin_dimension_traits(context: JsonObject) -> dict[str, str]:
     if not is_record(delivered):
         return traits
     for key in BUILTIN_DIMENSION_VOCABULARIES:
-        value = delivered.get(key)
-        if isinstance(value, str) and _is_builtin_dimension_value(key, value):
+        raw = delivered.get(key)
+        if not isinstance(raw, str):
+            continue
+        value = _RETIRED_BUILTIN_DIMENSION_VALUES.get(key, {}).get(raw, raw)
+        if _is_builtin_dimension_value(key, value):
             traits[f"{BUILTIN_TRAIT_KEY_PREFIX}{key}"] = value
     return traits
 
