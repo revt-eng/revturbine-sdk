@@ -132,8 +132,19 @@ jobs:
           npm pkg delete scripts
           npm version "${{ steps.version.outputs.version }}" --no-git-tag-version --allow-same-version
 
+      - name: Use an npm that supports trusted publishing
+        # npm trusted publishing (OIDC) needs npm 11.5.1 or newer; Node 22 ships
+        # npm 10. Upgraded here, after the build, so the build's npm is unchanged.
+        run: |
+          npm install --global npm@^11.5.1
+          npm --version
+
       - name: Publish to npm (public, with provenance)
         working-directory: web-sdk
+        # npm tries the trusted publisher (OIDC, `id-token: write` above) first and
+        # falls back to NPM_TOKEN. The trusted publisher for @revturbine/sdk names
+        # this file, release-npm.yml: renaming it breaks publishing. Drop the token
+        # once a trusted publish has succeeded.
         run: npm publish --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
