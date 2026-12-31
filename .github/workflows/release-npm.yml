@@ -8,9 +8,9 @@ name: Publish to npm
 # published package is self-contained — only react/react-dom are peers.
 #
 # Build-time deps (@revt-eng/*, tsup, typescript) come from GitHub Packages via
-# web-sdk/.npmrc + GITHUB_TOKEN. The publish itself targets npmjs with NPM_TOKEN.
+# web-sdk/.npmrc + GITHUB_TOKEN. The publish itself targets npmjs through npm trusted publishing (OIDC).
 #
-# Requires the NPM_TOKEN secret (an automation token for the @revturbine org).
+# Needs no npm token: the trusted publisher on @revturbine/sdk names this workflow file.
 
 on:
   push:
@@ -141,10 +141,8 @@ jobs:
 
       - name: Publish to npm (public, with provenance)
         working-directory: web-sdk
-        # npm tries the trusted publisher (OIDC, `id-token: write` above) first and
-        # falls back to NPM_TOKEN. The trusted publisher for @revturbine/sdk names
-        # this file, release-npm.yml: renaming it breaks publishing. Drop the token
-        # once a trusted publish has succeeded.
+        # Authenticates with npm trusted publishing (OIDC, `id-token: write`
+        # above); there is no npm token. The trusted publisher for @revturbine/sdk
+        # names this file, release-npm.yml: renaming it breaks publishing.
+        # v0.19.5 was the first trusted publish (run 52866872279).
         run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
