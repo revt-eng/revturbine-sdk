@@ -438,7 +438,7 @@ dependencies = [
 
 [[package]]
 name = "revturbine"
-version = "0.19.5"
+version = "0.19.6"
 dependencies = [
  "base64",
  "chrono",

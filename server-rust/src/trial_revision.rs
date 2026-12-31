@@ -21,6 +21,8 @@
 
 use serde_json::{json, Map, Value};
 
+use crate::email_type::resolve_email_type;
+
 /// Every revision an episode can undergo.
 pub const TRIAL_REVISION_KINDS: [&str; 6] = [
     "started",
@@ -314,6 +316,17 @@ pub fn record_account_created(payload: &Map<String, Value>) -> Value {
             out.insert("acquisition_source".into(), acq.clone());
         }
     }
+    // ST-1810: the creator's email type rides on the event, and only the type.
+    // It is stamped when the caller supplied its own `email_type` or an `email`
+    // to classify; the address itself never reaches the payload.
+    let supplied_type = payload.get("email_type").filter(|value| !value.is_null());
+    let email = payload.get("email").and_then(Value::as_str);
+    if supplied_type.is_some() || email.is_some() {
+        out.insert(
+            "email_type".into(),
+            Value::String(resolve_email_type(email, supplied_type).to_string()),
+        );
+    }
     json!({ "status": "payload_ready", "reason": Value::Null, "payload": Value::Object(out) })
 }
 
@@ -437,6 +450,43 @@ mod tests {
         let result = record_account_created(payload.as_object().unwrap());
         assert_eq!(result["status"], "payload_ready");
         assert_eq!(result["payload"]["acquisition_source"], "organic");
+    }
+
+    fn created(extra: Value) -> Value {
+        let mut payload = json!({
+            "account_id": "acct_1",
+            "created_at": "2026-09-01T00:00:00.000Z",
+            "source": "self_serve_signup",
+            "evidence": { "kind": "app_fact", "ref": "write_1" },
+        });
+        for (key, value) in extra.as_object().unwrap() {
+            payload[key] = value.clone();
+        }
+        record_account_created(payload.as_object().unwrap())["payload"].clone()
+    }
+
+    #[test]
+    fn account_creation_stamps_the_email_type_and_never_the_address() {
+        let classified = created(json!({ "email": "ada@gmail.com" }));
+        assert_eq!(classified["email_type"], "personal");
+        assert!(classified.get("email").is_none());
+        assert_eq!(
+            created(json!({ "email": "ada@acme.io" }))["email_type"],
+            "business"
+        );
+        // The customer's own value wins over the classifier.
+        let own = created(json!({ "email": "ada@gmail.com", "email_type": "business" }));
+        assert_eq!(own["email_type"], "business");
+        // The retired `unknown` reads as business.
+        assert_eq!(
+            created(json!({ "email_type": "unknown" }))["email_type"],
+            "business"
+        );
+        // Nothing supplied: nothing is stamped, and a reader takes business.
+        assert!(created(json!({})).get("email_type").is_none());
+        assert!(created(json!({ "email_type": null }))
+            .get("email_type")
+            .is_none());
     }
 
     #[test]

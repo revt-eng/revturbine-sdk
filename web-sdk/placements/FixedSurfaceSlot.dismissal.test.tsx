@@ -147,6 +147,40 @@ it.each([undefined, 0])('restores a Fixed Not now dismissal after reload (cooldo
   await waitForDom(() => expect(container?.textContent).toContain('More features'));
 });
 
+it('scopes a persisted Fixed dismissal to the user and resolved placement across slots', async () => {
+  const secondSlot = { ...refreshSlot, id: 'slot_upgrade_other_page', name: 'Upgrade on another page' };
+  const slotIds = [SLOT_ID, secondSlot.id];
+  const placement = PLAYBOOK.placements[0];
+  const payload = placement.payloads[0];
+  const playbook = {
+    ...PLAYBOOK,
+    placement_slots: slotIds.map(id => ({ id, label: id, surface_type: 'banner', template: 'banner_placement' })),
+    placements: [{
+      ...placement, category: 'fixed', trigger: { type: 'surface_render', slot_id: SLOT_ID },
+      payloads: [{
+        ...payload, surface_slot_ids: slotIds,
+        surfaces: [{ ...payload.surfaces[0], ctas: [{ label: 'Not now', path: 'dismiss', config: {} }] }],
+      }],
+    }],
+  };
+  const render = (key: number, userId: string, surfaceSlot: typeof refreshSlot) => (
+    <RevTurbineProvider key={key} options={{ ...OPTIONS, user: { id: userId }, localRuntime: { playbook } }}>
+      <RefreshableSlot surfaceSlot={surfaceSlot} />
+    </RevTurbineProvider>
+  );
+
+  await mount(render(1, 'u_test', refreshSlot));
+  await waitForDom(() => expect(container?.querySelector('output')?.textContent).toBe('visible'));
+  const notNow = Array.from(container?.querySelectorAll('button') ?? []).find(button => button.textContent === 'Not now');
+  expect(notNow).toBeInstanceOf(HTMLElement);
+  await act(async () => notNow!.click());
+
+  await act(async () => root!.render(render(2, 'u_second', secondSlot)));
+  await waitForDom(() => expect(container?.querySelector('output')?.textContent).toBe('visible'));
+  await act(async () => root!.render(render(3, 'u_test', secondSlot)));
+  await waitForDom(() => expect(container?.querySelector('output')?.textContent).toBe('dismissed'));
+});
+
 describe('AC-11 — dismissal renders neither the placement nor the fallback', () => {
   it('renders the fallback when no placement matches', async () => {
     // The behaviour that must be preserved: a fixed slot is "always present",
@@ -201,8 +235,8 @@ describe('AC-11 — dismissal renders neither the placement nor the fallback', (
 // clicking a real dismiss control and observing the callback fire.
 
 const refreshSlot = { id: SLOT_ID, name: SLOT_ID, surfaceTemplateIds: ['banner_placement'], metadata: { surface_slot_category: 'fixed' } };
-function RefreshableSlot() {
-  const result = useSurfaceSlot({ surfaceSlot: refreshSlot, autoLoad: true });
+function RefreshableSlot({ surfaceSlot = refreshSlot }: { surfaceSlot?: typeof refreshSlot }) {
+  const result = useSurfaceSlot({ surfaceSlot, autoLoad: true });
   return <>{result.element}<output>{result.isLoading || !result.decision ? 'loading' : result.hiddenReason ?? 'visible'}</output><button onClick={() => void result.refresh()}>Refresh</button></>;
 }
 

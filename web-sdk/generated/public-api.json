@@ -12,7 +12,7 @@
       "name": "AccountCreatedPayload",
       "kind": "interface",
       "file": "web-sdk/trial-revision.ts",
-      "signature": "export interface AccountCreatedPayload extends EventPayloadInput<'account_created'> { account_id: string; created_at: string; source: string; evidence: { kind: 'provider_fact' | 'app_fact' | 'usage_exhaustion'; ref: string }; acquisition_source?: string; }"
+      "signature": "export interface AccountCreatedPayload extends EventPayloadInput<'account_created'> { account_id: string; created_at: string; source: string; evidence: { kind: 'provider_fact' | 'app_fact' | 'usage_exhaustion'; ref: string }; acquisition_source?: string; email_type?: string; email?: string; }"
     },
     {
       "name": "baseThemeForScheme",

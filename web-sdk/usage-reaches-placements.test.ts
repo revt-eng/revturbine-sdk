@@ -322,6 +322,43 @@ describe('BL-0402: usage tokens in decision content read the same view', () => {
   });
 });
 
+describe('ST-11960: a usage value older than its variable allows is not written into decision content', () => {
+  const declared = (maxAgeSeconds: number): RevTurbineConfig => ({
+    ...playbook(),
+    personalization_tokens: [
+      { token: 'usage_current', label: 'Used', category: 'usage', fallback: 'your', max_age_seconds: maxAgeSeconds },
+    ],
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('writes a fresh value in, then leaves the variable for the renderer once it is too old', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-31T00:00:00Z'));
+    const sdk = makeSdk({ localRuntime: { playbook: declared(60) } });
+    sdk.identify('u_1', { plan_handle: 'starter' });
+    sdk.update({ usage: { api_calls: 500 } });
+    expect((await decide(sdk, 'pl_quota_meter')).content.body).toBe('500 / 1000 used (500 left)');
+
+    vi.advanceTimersByTime(61_000);
+    // Only the declared variable is held back; the others keep their values.
+    expect((await decide(sdk, 'pl_quota_meter')).content.body).toBe('{{usage_current}} / 1000 used (500 left)');
+
+    sdk.update({ usage: { api_calls: 510 } });
+    expect((await decide(sdk, 'pl_quota_meter')).content.body).toBe('510 / 1000 used (490 left)');
+  });
+
+  it('a variable with no max_age_seconds is written in however old the value is', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-31T00:00:00Z'));
+    const sdk = makeSdk();
+    sdk.identify('u_1', { plan_handle: 'starter' });
+    sdk.update({ usage: { api_calls: 500 } });
+    vi.advanceTimersByTime(86_400_000);
+    expect((await decide(sdk, 'pl_quota_meter')).content.body).toBe('500 / 1000 used (500 left)');
+  });
+});
+
 describe('BL-0402: getUsage() is unchanged', () => {
   it('reports the same current + plan-scoped limit before and after the fix', () => {
     const sdk = makeSdk();

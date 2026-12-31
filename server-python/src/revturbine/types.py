@@ -4140,7 +4140,6 @@ class BuyerRole(BaseModel):
 class Value8(Enum):
     business = "business"
     personal = "personal"
-    unknown = "unknown"
 
 
 class EmailType(BaseModel):
@@ -7883,6 +7882,22 @@ class RuntimePeriodCap(BaseModel):
     period: Period2
 
 
+class RuntimePersonalizationToken(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    token: constr(pattern=r"^[a-z][a-z0-9_]*$")
+    label: constr(min_length=1)
+    description: str | None = None
+    category: Category3
+    data_source: str | None = None
+    example_value: str | None = None
+    value_map: dict[str, str] | None = None
+    format: Format | None = None
+    fallback: constr(max_length=200) | None = None
+    max_age_seconds: conint(le=9007199254740991, gt=0) | None = None
+
+
 class Cta2(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -8505,7 +8520,6 @@ class BuyerRole1(Enum):
 class EmailType1(Enum):
     business = "business"
     personal = "personal"
-    unknown = "unknown"
 
 
 class BillingHealth1(Enum):
@@ -10448,7 +10462,6 @@ class BuyerRole7(BaseModel):
 class Value16(Enum):
     business = "business"
     personal = "personal"
-    unknown = "unknown"
 
 
 class EmailType7(BaseModel):
@@ -11035,6 +11048,14 @@ class RevTurbineConfigFreeTrialRuleItem(RootModel[Any]):
 
 
 class RevTurbineConfigReverseTrialRuleItem(RootModel[Any]):
+    root: Any
+
+
+class ServerHeldPlan(RootModel[Any]):
+    root: Any
+
+
+class ServerHeldUsageEntry(RootModel[Any]):
     root: Any
 
 
@@ -15234,6 +15255,24 @@ class ServerEvaluationPayloadTrialStatus(RootModel[UserTrialStatus]):
     root: UserTrialStatus
 
 
+class ServerHeldContextWrite(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    plan: ServerHeldPlan | None = None
+    usage: (
+        dict[constr(pattern=r"^[a-z0-9._]{1,100}$"), ServerHeldUsageEntry | None] | None
+    ) = None
+    custom: (
+        dict[
+            constr(pattern=r"^[a-z][a-z0-9_]*$"),
+            constr(max_length=500) | float | bool | None,
+        ]
+        | None
+    ) = None
+    observed_at: AwareDatetime | None = None
+
+
 class SignupCollectionRequest(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -17746,9 +17785,7 @@ class RuntimePlaybookBody(BaseModel):
     placement_payloads: list[RuntimeConfigStandalonePlacementPayload] | None = None
     placements: list[RuntimePlacementItem] | None = None
     content_promotions: list[ContentPromotion] | None = None
-    personalization_tokens: list[RevTurbineConfigPersonalizationTokensItem] | None = (
-        None
-    )
+    personalization_tokens: list[RuntimePersonalizationToken] | None = None
     surface_templates: list[RevTurbineConfigSurfaceTemplatesItem] | None = None
     free_trial_rules: list[RevTurbineConfigFreeTrialRuleItem] | None = None
     reverse_trial_rules: list[RevTurbineConfigReverseTrialRuleItem] | None = None
@@ -17797,9 +17834,7 @@ class RuntimePlaybook(BaseModel):
     placement_payloads: list[RuntimeConfigStandalonePlacementPayload] | None = None
     placements: list[RuntimePlacementItem] | None = None
     content_promotions: list[ContentPromotion] | None = None
-    personalization_tokens: list[RevTurbineConfigPersonalizationTokensItem] | None = (
-        None
-    )
+    personalization_tokens: list[RuntimePersonalizationToken] | None = None
     surface_templates: list[RevTurbineConfigSurfaceTemplatesItem] | None = None
     free_trial_rules: list[RevTurbineConfigFreeTrialRuleItem] | None = None
     reverse_trial_rules: list[RevTurbineConfigReverseTrialRuleItem] | None = None
@@ -18402,9 +18437,7 @@ class DeliveryPlaybook(BaseModel):
     placement_payloads: list[RuntimeConfigStandalonePlacementPayload] | None = None
     placements: list[RuntimePlacementItem] | None = None
     content_promotions: list[ContentPromotion] | None = None
-    personalization_tokens: list[RevTurbineConfigPersonalizationTokensItem] | None = (
-        None
-    )
+    personalization_tokens: list[RuntimePersonalizationToken] | None = None
     surface_templates: list[RevTurbineConfigSurfaceTemplatesItem] | None = None
     free_trial_rules: list[RevTurbineConfigFreeTrialRuleItem] | None = None
     reverse_trial_rules: list[RevTurbineConfigReverseTrialRuleItem] | None = None

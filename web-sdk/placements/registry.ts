@@ -1,4 +1,6 @@
 import { DEFAULT_TEMPLATE_COMPONENT_TYPES } from '@revt-eng/schema';
+import { resolveTokensOrWithhold } from '@revt-eng/core';
+import type { PersonalizationContext as CorePersonalizationContext } from '@revt-eng/core';
 import type { RevTurbineComponentType, PlacementOutput } from '../customer-side';
 import type {
   PlacementSlotType,
@@ -172,17 +174,19 @@ export class PlacementTypeRegistry {
   }
 }
 
-/**
- * Resolve personalization tokens in a string value.
- * Tokens use the `{{token_name}}` format.
- */
-export function resolveTokens(template: string, context: PersonalizationContext): string {
-  const tokenAliases: Record<string, string> = {
-    current_usage: 'usage_current',
-    current_limit: 'usage_limit',
-    remaining_usage: 'usage_remaining',
-  };
+const TOKEN_PATTERN = /\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g;
+const TOKEN_ALIASES: Record<string, string> = {
+  current_usage: 'usage_current',
+  current_limit: 'usage_limit',
+  remaining_usage: 'usage_remaining',
+};
 
+/**
+ * The values a template is resolved against: every value that is present
+ * (`null` counts as absent), plus the remaining amount for a usage variable
+ * the context can derive from a current amount and a limit.
+ */
+function renderableContext(template: string, context: PersonalizationContext): CorePersonalizationContext {
   const readToken = (key: string) =>
     Object.prototype.hasOwnProperty.call(context, key) ? context[key] : undefined;
 
@@ -219,14 +223,36 @@ export function resolveTokens(template: string, context: PersonalizationContext)
     return Math.max(0, limit - current);
   };
 
-  return template.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (match, token: string) => {
-    const canonicalToken = Object.prototype.hasOwnProperty.call(tokenAliases, token) ? tokenAliases[token] : token;
-    const value = readToken(canonicalToken);
-    if (value != null) return String(value);
-
+  const values: CorePersonalizationContext = {};
+  for (const [key, value] of Object.entries(context)) {
+    if (value != null) values[key] = value;
+  }
+  for (const [, token] of template.matchAll(TOKEN_PATTERN)) {
+    const canonicalToken = Object.prototype.hasOwnProperty.call(TOKEN_ALIASES, token) ? TOKEN_ALIASES[token] : token;
+    if (Object.prototype.hasOwnProperty.call(values, canonicalToken)) continue;
     const derived = deriveUsageRemaining(canonicalToken);
-    return derived != null ? String(derived) : match;
-  });
+    if (derived !== undefined) values[canonicalToken] = derived;
+  }
+  // An alias always reads its canonical variable, never a value that happens
+  // to be stored under the alias's own name.
+  for (const [alias, canonical] of Object.entries(TOKEN_ALIASES)) {
+    if (Object.prototype.hasOwnProperty.call(values, canonical)) values[alias] = values[canonical];
+    else delete values[alias];
+  }
+  return values;
+}
+
+/**
+ * Resolve personalization tokens in a string value.
+ * Tokens use the `{{token_name}}` format.
+ *
+ * Rendered by Scaffold's `resolveTokensOrWithhold`, the one renderer in-app
+ * and scheduled copy share (ST-11960). With no declared variables it never
+ * withholds: a variable with no value stays as written.
+ */
+export function resolveTokens(template: string, context: PersonalizationContext): string {
+  const resolution = resolveTokensOrWithhold(template, { context: renderableContext(template, context), tokens: [] });
+  return resolution.status === 'resolved' ? resolution.text : template;
 }
 
 /**
@@ -236,21 +262,78 @@ export function resolveContent(
   content: Record<string, unknown>, // sdk-ok: boundary-parse
   context: PersonalizationContext,
 ): ResolvedContent {
+  const resolution = resolveContentOrWithhold(content, { context, tokens: [] });
+  return resolution.status === 'resolved' ? resolution.content : {};
+}
+
+/** A variable the Playbook declares, as far as rendering needs it. */
+export type DeclaredPersonalizationToken = Parameters<typeof resolveTokensOrWithhold>[1]['tokens'][number];
+
+/** What rendering a content object came to (ST-11960). */
+export type ContentResolution =
+  | {
+    status: 'resolved';
+    content: ResolvedContent;
+    /** Declared variables that had no usable value and were filled by their authored fallback. Sorted, unique. */
+    fallbacks: string[];
+  }
+  | {
+    status: 'withheld';
+    /** Declared variables with no usable value and no authored fallback, and why. Sorted by variable. */
+    unavailable: Array<{ token: string; reason: 'missing' | 'stale' }>;
+  };
+
+/**
+ * Resolve every string in a content object against the variables the Playbook
+ * declares (ST-11960).
+ *
+ * Each string goes through Scaffold's `resolveTokensOrWithhold`: a usable
+ * value is written in; a declared variable with no usable value takes its
+ * authored `fallback`, or, with none, withholds the whole message; a variable
+ * the Playbook does not declare stays as written. `stale` names the variables
+ * whose value is older than their `max_age_seconds`; such a value is never
+ * shown. A withheld message must not be rendered.
+ */
+export function resolveContentOrWithhold(
+  content: Record<string, unknown>, // sdk-ok: boundary-parse
+  input: { context: PersonalizationContext; tokens: readonly DeclaredPersonalizationToken[]; stale?: Iterable<string> },
+): ContentResolution {
   const resolved: ResolvedContent = {};
+  const fallbacks = new Set<string>();
+  const unavailable = new Map<string, 'missing' | 'stale'>();
+  const stale = [...(input.stale ?? [])];
 
   for (const [key, value] of Object.entries(content)) {
-    if (typeof value === 'string') {
-      const text = resolveTokens(value, context);
-      if (key === 'duration') {
-        const seconds = Number(text);
-        if (text.trim() && Number.isFinite(seconds) && seconds >= 0) resolved.duration = seconds;
-      } else resolved[key] = text;
-    } else {
+    if (typeof value !== 'string') {
       resolved[key] = value;
+      continue;
     }
+    const resolution = resolveTokensOrWithhold(value, {
+      context: renderableContext(value, input.context),
+      tokens: input.tokens,
+      stale,
+    });
+    if (resolution.status === 'withheld') {
+      for (const entry of resolution.unavailable) unavailable.set(entry.token, entry.reason);
+      continue;
+    }
+    for (const token of resolution.fallbacks) fallbacks.add(token);
+    const text = resolution.text;
+    if (key === 'duration') {
+      const seconds = Number(text);
+      if (text.trim() && Number.isFinite(seconds) && seconds >= 0) resolved.duration = seconds;
+    } else resolved[key] = text;
   }
 
-  return resolved;
+  if (unavailable.size > 0) {
+    return {
+      status: 'withheld',
+      unavailable: [...unavailable]
+        .map(([token, reason]) => ({ token, reason }))
+        .sort((left, right) => (left.token < right.token ? -1 : left.token > right.token ? 1 : 0)),
+    };
+  }
+  return { status: 'resolved', content: resolved, fallbacks: [...fallbacks].sort() };
 }
 
 /**

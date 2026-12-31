@@ -620,7 +620,7 @@ export interface paths {
         put?: never;
         /**
          * Set a user's seat type and built-in dimension values — server key only
-         * @description Upserts the server-written state of one user by (token tenant, user_id): the seat assignment and/or built-in segment dimension values (D-46). Accepts ONLY a Bearer API token whose token_type is `server`; a session, `client`, `mcp` or `public` credential is refused with 401/403. The tenant comes from the token, never from the request. The body is strict: `user_id`, `seat_type_handle`, `builtin_dimensions`, `override`. `seat_type_handle` must be one of the tenant's current seat types (422 otherwise); `null` clears it; omitted leaves it unchanged. Each `builtin_dimensions` value must be in its dimension's vocabulary (422 otherwise); `null` clears it. `override: true` pins the written dimensions so RevTurbine enrichment does not replace them; without it the write is an update that a newer enrichment change supersedes (last writer wins), and a pinned dimension written without it is unpinned (D-47).
+         * @description Upserts the server-written state of one user by (token tenant, user_id): the seat assignment, built-in segment dimension values (D-46) and/or the server-held plan, usage and custom traits a scheduled channel slot reads while the user is away (ST-1818). Accepts ONLY a Bearer API token whose token_type is `server`; a session, `client`, `mcp` or `public` credential is refused with 401/403. The tenant comes from the token, never from the request. The body is strict: `user_id`, `seat_type_handle`, `builtin_dimensions`, `override`, `plan`, `usage`, `custom`, `observed_at`. `seat_type_handle` must be one of the tenant's current seat types (422 otherwise); `null` clears it; omitted leaves it unchanged. Each `builtin_dimensions` value must be in its dimension's vocabulary (422 otherwise); `null` clears it. `override: true` pins the written dimensions so RevTurbine enrichment does not replace them; without it the write is an update that a newer enrichment change supersedes (last writer wins), and a pinned dimension written without it is unpinned (D-47). `plan`, `usage` (by entitlement handle; a credit balance is the entry of a credits entitlement) and `custom` (approved traits only) are stored with the time RevTurbine received them; `null` clears one. `observed_at` may date them earlier, never later: a value in the future is refused (422). They do not overwrite billing-provider values and are not echoed in the response.
          */
         post: operations["upsertServerUserContext"];
         delete?: never;
@@ -952,12 +952,29 @@ export interface components {
         ClientEmailTypeHintWrite: {
             email_type: components["schemas"]["ClientEmailTypeHintValue"];
         };
-        ClientEmailTypeHintValue: components["schemas"]["Anon_2e475c2b8517"];
+        ClientEmailTypeHintValue: components["schemas"]["Anon_4dbcbd14b7fc"];
+        ServerHeldPlan: {
+            handle: components["schemas"]["Anon_57796118d046_19"];
+            name: components["schemas"]["Anon_57796118d046_20"];
+            price?: components["schemas"]["Anon_96f9066c2fdc_24"];
+            billing_period?: components["schemas"]["Anon_420b7fe77e22"];
+        };
+        ServerHeldUsageEntry: {
+            entitlement_handle: components["schemas"]["Anon_57796118d046_21"];
+            unit: components["schemas"]["Anon_57796118d046_22"];
+            amount: components["schemas"]["Anon_391e8f2f18f6_1"];
+            limit?: components["schemas"]["Anon_3d3fd40aec74"];
+            reset_date?: components["schemas"]["Anon_96f9066c2fdc_25"];
+        };
         ServerUserContextUpsert: {
             user_id: components["schemas"]["Anon_761f976a1da1_1"];
             seat_type_handle?: components["schemas"]["Anon_abb9584a79fc_1"];
-            builtin_dimensions?: components["schemas"]["Anon_7720c3584d94"];
+            builtin_dimensions?: components["schemas"]["Anon_015e6a5efcae"];
             override?: components["schemas"]["Anon_fb9ddeea992e_8"];
+            plan?: components["schemas"]["Anon_50dd6029d8f6"];
+            usage?: components["schemas"]["Anon_07c418209c2b"];
+            custom?: components["schemas"]["Anon_b1ec7f9f4fff"];
+            observed_at?: components["schemas"]["Anon_e077e17ea982_5"];
         };
         ServerContactCreateOrLink: {
             email: components["schemas"]["Anon_2edb4050532d"];
@@ -1449,8 +1466,23 @@ export interface components {
         Anon_e17de468dbc9_10: components["schemas"]["Anon_520c691f88f7_13"];
         Anon_520c691f88f7_13: string;
         /** @enum {string} */
-        Anon_2e475c2b8517: "business" | "personal" | "unknown";
+        Anon_6ae95ffbed5a: "business" | "personal";
+        Anon_4dbcbd14b7fc: components["schemas"]["Anon_6ae95ffbed5a"];
         Anon_761f976a1da1_1: string;
+        Anon_57796118d046_19: string;
+        Anon_57796118d046_20: string;
+        Anon_96f9066c2fdc_24: components["schemas"]["Anon_00404e686415_30"];
+        Anon_00404e686415_30: string;
+        Anon_420b7fe77e22: components["schemas"]["Anon_4b89646ddc87"];
+        /** @enum {string} */
+        Anon_4b89646ddc87: "monthly" | "annual" | "none";
+        Anon_57796118d046_21: string;
+        Anon_57796118d046_22: string;
+        Anon_391e8f2f18f6_1: number;
+        Anon_3d3fd40aec74: components["schemas"]["Anon_33527092b4d7"];
+        Anon_33527092b4d7: number;
+        Anon_96f9066c2fdc_25: components["schemas"]["Anon_00404e686415_31"];
+        Anon_00404e686415_31: string;
         /** @enum {string} */
         Anon_d1623b956533: "new" | "high" | "medium" | "low" | "inactive";
         /** @enum {string} */
@@ -1465,15 +1497,16 @@ export interface components {
         Anon_4304284c431c: "us_canada" | "europe" | "rest_of_world";
         /** @enum {string} */
         Anon_eca965e9cb3d: "desktop" | "mobile" | "tablet" | "unknown";
+        Anon_04a127451ac4: string | number | boolean;
         Anon_abb9584a79fc_1: components["schemas"]["Anon_97d5d0070850_1"];
         Anon_97d5d0070850_1: string | null;
-        Anon_7720c3584d94: components["schemas"]["Anon_4b790ef08790"];
-        Anon_4b790ef08790: {
+        Anon_015e6a5efcae: components["schemas"]["Anon_9188ce77db74"];
+        Anon_9188ce77db74: {
             activity_level?: components["schemas"]["Anon_8f515c161b83"];
             subscription_state?: components["schemas"]["Anon_ed91fb5f5619"];
             trial_type?: components["schemas"]["Anon_888d7176e40e"];
             buyer_role?: components["schemas"]["Anon_6bead9fc16d2"];
-            email_type?: components["schemas"]["Anon_e92ea640abba"];
+            email_type?: components["schemas"]["Anon_eda824b80e8a"];
             billing_health?: components["schemas"]["Anon_59a9cbd75a66"];
             region?: components["schemas"]["Anon_10d900d3a9e4"];
             device_type?: components["schemas"]["Anon_01efac8cdc3b"];
@@ -1482,12 +1515,29 @@ export interface components {
         Anon_ed91fb5f5619: components["schemas"]["Anon_a68601fc8ae6"] | null;
         Anon_888d7176e40e: components["schemas"]["Anon_2277a9ff20f2"] | null;
         Anon_6bead9fc16d2: components["schemas"]["Anon_36144f6ff1f7"] | null;
-        Anon_e92ea640abba: components["schemas"]["Anon_2e475c2b8517"] | null;
+        Anon_eda824b80e8a: components["schemas"]["Anon_4dbcbd14b7fc"] | null;
         Anon_59a9cbd75a66: components["schemas"]["Anon_ea3031eacbdb"] | null;
         Anon_10d900d3a9e4: components["schemas"]["Anon_4304284c431c"] | null;
         Anon_01efac8cdc3b: components["schemas"]["Anon_eca965e9cb3d"] | null;
         Anon_fb9ddeea992e_8: components["schemas"]["Anon_7cb541e84f22_43"];
         Anon_7cb541e84f22_43: boolean;
+        Anon_50dd6029d8f6: components["schemas"]["Anon_1b4f57ec232e"];
+        Anon_1b4f57ec232e: components["schemas"]["ServerHeldPlan"] | null;
+        Anon_07c418209c2b: components["schemas"]["Anon_7d21e1c42d0c"];
+        Anon_7d21e1c42d0c: {
+            [key: string]: components["schemas"]["Anon_d1dc1e36f322"];
+        };
+        Anon_0083ff3642e4_1: string;
+        Anon_d1dc1e36f322: components["schemas"]["ServerHeldUsageEntry"] | null;
+        Anon_b1ec7f9f4fff: components["schemas"]["Anon_6da80f6766bc"];
+        Anon_6da80f6766bc: {
+            [key: string]: components["schemas"]["Anon_518b3aeec1a8"];
+        };
+        Anon_e205d883e97c: string;
+        Anon_518b3aeec1a8: components["schemas"]["Anon_04a127451ac4"] | null;
+        Anon_e077e17ea982_5: components["schemas"]["Anon_02ecf48bed22_6"];
+        /** Format: date-time */
+        Anon_02ecf48bed22_6: string;
         Anon_2edb4050532d: string;
         Anon_4cf08ff29390: string;
         Anon_ae49e4311935: components["schemas"]["Anon_29ec966ad6b3"];
@@ -1783,8 +1833,8 @@ export interface components {
             trial_progress_percent?: components["schemas"]["Anon_b3e59c48ae6e_2"];
             days_before_end?: components["schemas"]["Anon_7e1e37293611_9"];
             qualifier?: components["schemas"]["Anon_bb9aa9536e5d_1"];
-            activation_window_start?: components["schemas"]["Anon_e077e17ea982_6"];
-            activation_window_end?: components["schemas"]["Anon_e077e17ea982_7"];
+            activation_window_start?: components["schemas"]["Anon_e077e17ea982_7"];
+            activation_window_end?: components["schemas"]["Anon_e077e17ea982_8"];
             slot_default: components["schemas"]["Anon_062d958a93c4_11"];
             metadata: components["schemas"]["Anon_f27cb44c32f6_17"];
         };
@@ -1817,8 +1867,8 @@ export interface components {
             trial_progress_percent?: components["schemas"]["Anon_b3e59c48ae6e_2"];
             days_before_end?: components["schemas"]["Anon_7e1e37293611_9"];
             qualifier?: components["schemas"]["Anon_bb9aa9536e5d_1"];
-            activation_window_start?: components["schemas"]["Anon_e077e17ea982_6"];
-            activation_window_end?: components["schemas"]["Anon_e077e17ea982_7"];
+            activation_window_start?: components["schemas"]["Anon_e077e17ea982_7"];
+            activation_window_end?: components["schemas"]["Anon_e077e17ea982_8"];
             slot_default: components["schemas"]["Anon_062d958a93c4_11"];
             metadata: components["schemas"]["Anon_f27cb44c32f6_17"];
             warnings?: components["schemas"]["Anon_deca7bd23776"];
@@ -1938,13 +1988,13 @@ export interface components {
             user_id: components["schemas"]["Anon_761f976a1da1_7"];
             updated_at: components["schemas"]["Anon_be3e2585472d_3"];
             seat_type_handle: components["schemas"]["Anon_c5d45818321f"];
-            builtin_dimensions: components["schemas"]["Anon_fc091757ffd3"];
+            builtin_dimensions: components["schemas"]["Anon_58f34cd8f9a8"];
             overrides: components["schemas"]["Anon_df4ebd6a2dc0"];
         };
         ServerUserBuiltinDimensions: {
             tenant_id: components["schemas"]["Anon_fb248bf5a9f7_9"];
             user_id: components["schemas"]["Anon_761f976a1da1_7"];
-            builtin_dimensions: components["schemas"]["Anon_ad3c35aa933d"];
+            builtin_dimensions: components["schemas"]["Anon_162a33a96d9c"];
             resolved_at: components["schemas"]["Anon_3c179513a5d9_22"];
         };
         ContactCreateOrLinkResult: {
@@ -1960,7 +2010,8 @@ export interface components {
         ContactConflictReason: "contact_linked_to_other_user" | "user_linked_to_other_contact" | "email_held_by_other_contact";
         Anon_fb248bf5a9f7_9: string;
         /** @enum {string} */
-        Anon_2e475c2b8517_1: "business" | "personal" | "unknown";
+        Anon_6ae95ffbed5a_1: "business" | "personal";
+        Anon_4dbcbd14b7fc_1: components["schemas"]["Anon_6ae95ffbed5a_1"];
         Anon_0c93bbe9ae87_6: number;
         Anon_fb248bf5a9f7_10: string;
         /** Format: date-time */
@@ -2213,12 +2264,12 @@ export interface components {
         Anon_bb9aa9536e5d_1: components["schemas"]["Anon_367845c63b67_1"];
         /** @enum {string} */
         Anon_367845c63b67_1: "none_always_on" | "overage_vs_upgrade" | "time_bound" | "payment_failed" | "payment_at_risk" | "usage_threshold" | "credit_threshold" | "seat_threshold" | "trial_started" | "trial_progress" | "trial_ending" | "trial_ended" | "trial_converted";
-        Anon_e077e17ea982_6: components["schemas"]["Anon_02ecf48bed22_9"];
-        /** Format: date-time */
-        Anon_02ecf48bed22_9: string;
         Anon_e077e17ea982_7: components["schemas"]["Anon_02ecf48bed22_10"];
         /** Format: date-time */
         Anon_02ecf48bed22_10: string;
+        Anon_e077e17ea982_8: components["schemas"]["Anon_02ecf48bed22_11"];
+        /** Format: date-time */
+        Anon_02ecf48bed22_11: string;
         /** @default false */
         Anon_062d958a93c4_11: components["schemas"]["Anon_7cb541e84f22_86"];
         Anon_7cb541e84f22_86: boolean;
@@ -2467,13 +2518,13 @@ export interface components {
         /** @constant */
         Anon_8b184942dde0: "HINT_REVISION_CONFLICT";
         Anon_761f976a1da1_7: string;
-        Anon_a328336b75d6: {
+        Anon_a56c5db3ca86: {
             activity_level?: components["schemas"]["Anon_3b35bf76a160"];
             subscription_state?: components["schemas"]["Anon_dd3586a1ddbf"];
             trial_type?: components["schemas"]["Anon_a76d44f71d99"];
             seat_type?: components["schemas"]["Anon_4d82b9ae113d"];
             buyer_role?: components["schemas"]["Anon_e49ebf4157ee"];
-            email_type?: components["schemas"]["Anon_04c0f0c7b77f"];
+            email_type?: components["schemas"]["Anon_351712f428a1"];
             billing_health?: components["schemas"]["Anon_0da5f739d027"];
             region?: components["schemas"]["Anon_56e83e25debd"];
             device_type?: components["schemas"]["Anon_decf640c9996"];
@@ -2492,7 +2543,7 @@ export interface components {
         Anon_e49ebf4157ee: components["schemas"]["Anon_36144f6ff1f7_1"];
         /** @enum {string} */
         Anon_36144f6ff1f7_1: "buyer" | "non_buyer";
-        Anon_04c0f0c7b77f: components["schemas"]["Anon_2e475c2b8517_1"];
+        Anon_351712f428a1: components["schemas"]["Anon_4dbcbd14b7fc_1"];
         Anon_0da5f739d027: components["schemas"]["Anon_ea3031eacbdb_1"];
         /** @enum {string} */
         Anon_ea3031eacbdb_1: "no_billing" | "good_standing" | "trial_payment_method_attached" | "payment_method_missing" | "payment_failed" | "payment_overdue" | "cancelled";
@@ -2502,14 +2553,14 @@ export interface components {
         Anon_decf640c9996: components["schemas"]["Anon_eca965e9cb3d_1"];
         /** @enum {string} */
         Anon_eca965e9cb3d_1: "desktop" | "mobile" | "tablet" | "unknown";
-        Anon_c5d45818321f: components["schemas"]["Anon_0083ff3642e4_2"] | null;
-        Anon_0083ff3642e4_2: string;
-        Anon_fc091757ffd3: {
+        Anon_c5d45818321f: components["schemas"]["Anon_0083ff3642e4_3"] | null;
+        Anon_0083ff3642e4_3: string;
+        Anon_58f34cd8f9a8: {
             activity_level?: components["schemas"]["Anon_3b35bf76a160_1"];
             subscription_state?: components["schemas"]["Anon_dd3586a1ddbf_1"];
             trial_type?: components["schemas"]["Anon_a76d44f71d99_1"];
             buyer_role?: components["schemas"]["Anon_e49ebf4157ee_1"];
-            email_type?: components["schemas"]["Anon_04c0f0c7b77f_1"];
+            email_type?: components["schemas"]["Anon_351712f428a1_1"];
             billing_health?: components["schemas"]["Anon_0da5f739d027_1"];
             region?: components["schemas"]["Anon_56e83e25debd_1"];
             device_type?: components["schemas"]["Anon_decf640c9996_1"];
@@ -2518,14 +2569,14 @@ export interface components {
         Anon_dd3586a1ddbf_1: components["schemas"]["Anon_a68601fc8ae6_1"];
         Anon_a76d44f71d99_1: components["schemas"]["Anon_2277a9ff20f2_1"];
         Anon_e49ebf4157ee_1: components["schemas"]["Anon_36144f6ff1f7_1"];
-        Anon_04c0f0c7b77f_1: components["schemas"]["Anon_2e475c2b8517_1"];
+        Anon_351712f428a1_1: components["schemas"]["Anon_4dbcbd14b7fc_1"];
         Anon_0da5f739d027_1: components["schemas"]["Anon_ea3031eacbdb_1"];
         Anon_56e83e25debd_1: components["schemas"]["Anon_4304284c431c_1"];
         Anon_decf640c9996_1: components["schemas"]["Anon_eca965e9cb3d_1"];
         Anon_df4ebd6a2dc0: components["schemas"]["Anon_0375edee48c3"][];
         /** @enum {string} */
         Anon_0375edee48c3: "activity_level" | "subscription_state" | "trial_type" | "buyer_role" | "email_type" | "billing_health" | "region" | "device_type";
-        Anon_ad3c35aa933d: components["schemas"]["Anon_a328336b75d6"];
+        Anon_162a33a96d9c: components["schemas"]["Anon_a56c5db3ca86"];
         /** Format: date-time */
         Anon_3c179513a5d9_22: string;
         Anon_2985fe994e26_1: components["schemas"]["Anon_3271c9f09698"];
@@ -4789,7 +4840,7 @@ export interface operations {
                     "application/json": components["schemas"]["ServerUserContextAssignment"];
                 };
             };
-            /** @description Malformed body, an empty write, or a key outside user_id / seat_type_handle / builtin_dimensions / override */
+            /** @description Malformed body, an empty write, or a key outside user_id / seat_type_handle / builtin_dimensions / override / plan / usage / custom / observed_at */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4816,7 +4867,7 @@ export interface operations {
                     "application/json": components["schemas"]["Anon_2d1e250ac039"];
                 };
             };
-            /** @description seat_type_handle is not one of the tenant's current seat types, or a builtin_dimensions value is outside its vocabulary */
+            /** @description seat_type_handle is not one of the tenant's current seat types, a builtin_dimensions value is outside its vocabulary, a usage entry names no entitlement of the tenant, a custom trait is not approved, or observed_at is in the future */
             422: {
                 headers: {
                     [name: string]: unknown;

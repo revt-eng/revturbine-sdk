@@ -1,6 +1,5 @@
 'use client';
 
-import { useMemo } from 'react';
 import {
   BannerSlot,
   type BannerSlotProps,
@@ -13,9 +12,9 @@ import {
   ToastSlot,
   type ToastSlotProps,
 } from '../placements';
-import { resolveContent } from '../placements/registry';
 import type { PersonalizationContext, ResolvedContent } from '../placements/types';
 import { usePlacementPersonalization } from '../placements/usePlacementPersonalization';
+import { useResolvedContent } from '../placements/useResolvedContent';
 
 type SurfacePersonalizationProps = {
   userId?: string;
@@ -23,20 +22,22 @@ type SurfacePersonalizationProps = {
   personalizationRefreshKey?: string | number;
 };
 
+/**
+ * The surface's content with its variables written in, or `null` when a
+ * variable the Playbook declares has no usable value and no fallback: the
+ * message is then withheld and the surface renders nothing (ST-11960).
+ */
 function useResolvedSurfaceContent(
   content: ResolvedContent,
   options: SurfacePersonalizationProps,
-): ResolvedContent {
+): ResolvedContent | null {
   const personalization = usePlacementPersonalization({
     userId: options.userId,
     personalization: options.personalization,
     refreshKey: options.personalizationRefreshKey,
   });
-
-  return useMemo(
-    () => resolveContent(content, personalization),
-    [content, personalization],
-  );
+  const resolution = useResolvedContent(content, personalization);
+  return resolution.status === 'resolved' ? resolution.content : null;
 }
 
 export type ButtonSurfaceProps = ButtonSlotProps & SurfacePersonalizationProps;
@@ -52,7 +53,7 @@ export function ButtonSurface({
     personalization,
     personalizationRefreshKey,
   });
-  return <ButtonSlot {...props} content={content} />;
+  return content ? <ButtonSlot {...props} content={content} /> : null;
 }
 
 export type InPageSurfaceProps = InPageSlotProps & SurfacePersonalizationProps;
@@ -68,7 +69,7 @@ export function InPageSurface({
     personalization,
     personalizationRefreshKey,
   });
-  return <InPageSlot {...props} content={content} />;
+  return content ? <InPageSlot {...props} content={content} /> : null;
 }
 
 export type BannerSurfaceProps = BannerSlotProps & SurfacePersonalizationProps;
@@ -84,7 +85,7 @@ export function BannerSurface({
     personalization,
     personalizationRefreshKey,
   });
-  return <BannerSlot {...props} content={content} />;
+  return content ? <BannerSlot {...props} content={content} /> : null;
 }
 
 export type ModalSurfaceProps = ModalSlotProps & SurfacePersonalizationProps;
@@ -100,7 +101,7 @@ export function ModalSurface({
     personalization,
     personalizationRefreshKey,
   });
-  return <ModalSlot {...props} content={content} />;
+  return content ? <ModalSlot {...props} content={content} /> : null;
 }
 
 export type ToastSurfaceProps = ToastSlotProps & SurfacePersonalizationProps;
@@ -116,5 +117,5 @@ export function ToastSurface({
     personalization,
     personalizationRefreshKey,
   });
-  return <ToastSlot {...props} content={content} />;
+  return content ? <ToastSlot {...props} content={content} /> : null;
 }

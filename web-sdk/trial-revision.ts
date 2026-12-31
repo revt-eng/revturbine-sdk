@@ -21,6 +21,7 @@
  */
 
 import type { EventPayloadInput } from '@revt-eng/schema';
+import { resolveEmailType, type EmailType } from '@revt-eng/core/user';
 import {
   classifyTrialRevision,
   type TrialEpisodeFacts,
@@ -92,6 +93,33 @@ export interface AccountCreatedPayload extends EventPayloadInput<'account_create
   source: string;
   evidence: { kind: 'provider_fact' | 'app_fact' | 'usage_exhaustion'; ref: string };
   acquisition_source?: string;
+  /**
+   * Your own classification of the creating user's email: `business` or
+   * `personal`. It wins over the SDK's classification of `email`. The retired
+   * `unknown` is sent as `business`.
+   */
+  email_type?: string;
+  /**
+   * The creating user's email address, used only to work out `email_type`
+   * when you do not pass one. It is never sent: only the type is.
+   */
+  email?: string;
+}
+
+/**
+ * The `account_created` payload as it goes on the wire (ST-1810): the creating
+ * user's email type is stamped when the caller supplied its own `email_type`
+ * or an `email` to classify, and the address is removed. With neither, nothing
+ * is stamped and readers take `business`.
+ *
+ * The same rule as `record_account_created` in the Python and Rust SDKs.
+ */
+export function stampSignupEmailType<P extends { email_type?: string | null; email?: string | null }>(
+  payload: P,
+): Omit<P, 'email' | 'email_type'> & { email_type?: EmailType } {
+  const { email, email_type: supplied, ...rest } = payload;
+  if (supplied == null && typeof email !== 'string') return rest;
+  return { ...rest, email_type: resolveEmailType({ email, override: supplied }) };
 }
 
 /** Why a recording call did or did not put a fact on the wire. @public */

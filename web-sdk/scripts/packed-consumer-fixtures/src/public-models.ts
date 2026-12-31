@@ -9,9 +9,22 @@ import type { MrrSourceCalculationAuthority } from '@revturbine/sdk/headless';
 // @ts-expect-error private sandbox custody is not public
 import type { StripeSandboxConnection } from '@revturbine/sdk';
 
+// Email Type is `business | personal` from Scaffold 0.1.567 (ST-1810; Kent,
+// 2026-12-29: unknown is not allowed, the default is business). 0.19.0 also
+// listed the retired `unknown` in the two built-in dimension records. Dropping
+// that one value is the only difference from the published UserContext this
+// fixture accepts: every other field must still match 0.19.0 exactly.
+type RetireUnknown<T> = T extends { value: string }
+  ? { [K in keyof T]: K extends 'value' ? Exclude<T[K], 'unknown'> : T[K] } : Exclude<T, 'unknown'>;
+type WithTwoValueEmailType<T> = T extends object
+  ? { [K in keyof T]: K extends 'email_type' ? RetireUnknown<T[K]> : T[K] } : T;
+type TwoValueEmailType<T> = {
+  [K in keyof T]: K extends 'builtin_dimensions' | 'customer_builtin_dimensions' ? WithTwoValueEmailType<T[K]> : T[K]
+};
+
 type Models = {
   TrialInstance: [Current.TrialInstance, Legacy.TrialInstance, Root.TrialInstance];
-  UserContext: [Current.UserContext, Legacy.UserContext, Root.UserContext];
+  UserContext: [Current.UserContext, TwoValueEmailType<Legacy.UserContext>, Root.UserContext];
   Customer: [Current.Customer, Legacy.Customer, Root.Customer];
   CustomerAccount: [Current.CustomerAccount, Legacy.CustomerAccount, Root.CustomerAccount];
   WebhookEventLog: [Current.WebhookEventLog, Legacy.WebhookEventLog, Root.WebhookEventLog];

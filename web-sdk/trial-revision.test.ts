@@ -260,6 +260,35 @@ describe('recordAccountCreated', () => {
     expect(emit.mock.calls.filter((c) => c[0] === 'account_created')).toHaveLength(1);
   });
 
+  it('stamps the email type and never sends the address (ST-1810)', async () => {
+    const sdk = makeSdk({ playbook });
+    const emit = vi.spyOn(sdk, 'emitPlatformEvent').mockResolvedValue(undefined);
+    await sdk.recordAccountCreated({ ...evidenced, email: 'ada@gmail.com' });
+    const sent = emit.mock.calls.filter((c) => c[0] === 'account_created').map((c) => c[1]);
+    expect(sent).toEqual([{ ...evidenced, email_type: 'personal' }]);
+    expect(JSON.stringify(emit.mock.calls)).not.toContain('ada@gmail.com');
+  });
+
+  it("lets the customer's own email type win, and reads the retired unknown as business", async () => {
+    const sdk = makeSdk({ playbook });
+    const emit = vi.spyOn(sdk, 'emitPlatformEvent').mockResolvedValue(undefined);
+    await sdk.recordAccountCreated({ ...evidenced, email: 'ada@gmail.com', email_type: 'business' });
+    await sdk.recordAccountCreated({ ...evidenced, email_type: 'unknown' });
+    const sent = emit.mock.calls.filter((c) => c[0] === 'account_created').map((c) => c[1]);
+    expect(sent).toEqual([
+      { ...evidenced, email_type: 'business' },
+      { ...evidenced, email_type: 'business' },
+    ]);
+  });
+
+  it('stamps no email type when the app supplied neither a type nor an address', async () => {
+    const sdk = makeSdk({ playbook });
+    const emit = vi.spyOn(sdk, 'emitPlatformEvent').mockResolvedValue(undefined);
+    await sdk.recordAccountCreated(evidenced);
+    const sent = emit.mock.calls.filter((c) => c[0] === 'account_created').map((c) => c[1]);
+    expect(sent).toEqual([evidenced]);
+  });
+
   it('refuses a user-grain source and emits no account_created (R-2)', async () => {
     const sdk = makeSdk({ playbook });
     const emit = vi.spyOn(sdk, 'emitPlatformEvent').mockResolvedValue(undefined);

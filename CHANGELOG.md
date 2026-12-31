@@ -148,6 +148,62 @@ also require a changelog entry.
   trigger before opening a modal or toast. User-state updates can close a
   placement whose qualifier no longer holds.
 
+## 0.19.6
+
+- **Behaviour change: a message variable can carry a fallback and a maximum
+  age, and a message whose declared variable has no usable value is not
+  shown** (ST-11960).
+  - **What changed:** in-app copy is now rendered by the same function as
+    scheduled copy (Scaffold's `resolveTokensOrWithhold`). For a variable your
+    Playbook declares: a value is written in as before; with no usable value
+    the variable's authored `fallback` is written in; with no fallback the
+    whole message is withheld, so the slot renders nothing (its `fallback`
+    prop, if you pass one) and no impression is counted. Before, the message
+    was shown with the raw `{{variable}}` in it. A variable the Playbook does
+    not declare still stays as written, and a message with every value
+    present reads exactly as before.
+  - **`max_age_seconds`:** a declared variable with a maximum age is usable
+    only while the value your app supplied is that fresh. It applies to custom
+    traits and usage values (`<unit>_usage_current`, `_limit`, `_remaining`,
+    `_percent` and the unprefixed `usage_*` forms). The age is the time since
+    your app last passed the value to `init`, `identify()`, `setUserContext()`
+    or `update()` in this page session; supply it again to make it fresh. A
+    value the SDK restored from storage, or received from RevTurbine, that
+    your app has not supplied in this session has no known age and counts as
+    too old. Values the SDK works out itself (plan, price, trial,
+    recommendation) and values passed to a component's `personalization` prop
+    are never too old.
+  - **Check your integration if** your Playbook declares a variable that your
+    app supplies only sometimes: give it a fallback in Content Studio, or the
+    message is withheld when the value is absent. Nothing changes for a
+    Playbook whose variables carry neither field.
+  - **Not covered:** the headless `getPlacementDecision()` content keeps a
+    too-old or missing variable as written rather than withholding; apply
+    your own rule there. Python and Rust do not render in-app copy and are
+    unchanged.
+  - **Landed in / fail-closed in:** 0.19.6.
+  - **Proving test:** `web-sdk/placements/token-fallback.test.tsx`;
+    `web-sdk/usage-reaches-placements.test.ts` ("ST-11960").
+
+- **New: `recordAccountCreated` stamps the sign-up with an email type, and
+  never sends the address** (ST-1810).
+  - **What changed:** `AccountCreatedPayload` takes two new optional fields.
+    `email_type` is your own classification, `business` or `personal`. `email`
+    is the signing-up address, read only on the device to classify it by its
+    domain (a consumer mailbox such as `gmail.com` is `personal`, anything
+    else `business`). The `account_created` event carries the resulting
+    `email_type`; the address is removed before anything is sent.
+  - **Which value wins:** your `email_type` when you pass one, otherwise the
+    classification of `email`. The retired value `unknown` is read as
+    `business`. When you pass neither, nothing is stamped and the sign-up
+    reads as `business`.
+  - **Python and Rust:** `record_account_created` applies the same rule and
+    returns a payload with `email_type` and without `email`. The rule is in
+    `revturbine.core.email_type` (Python) and `revturbine::email_type`
+    (Rust), and a shared fixture checks that all three give the same answer.
+  - **What you need to do:** nothing. Existing calls are unchanged. To
+    segment sign-ups by email type, pass `email` or `email_type`.
+
 ## 0.19.4
 
 ### Fixed

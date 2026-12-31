@@ -14,13 +14,13 @@ import type {
 import {
   PlacementTypeRegistry,
   getDefaultRegistry,
-  resolveContent,
   parseUiPath,
   parsePromotion,
 } from './registry';
 // Guarantees the default registry is seeded with builtins even when this
 // module is loaded without the package barrel (direct module imports, tests).
 import './install-builtins';
+import { useResolvedContent } from './useResolvedContent';
 import type { GateModalRenderer } from './gate-modal-presence';
 import { ModalSlot } from './slots/ModalSlot';
 import {
@@ -145,9 +145,14 @@ export function PlacementRenderer({
     [effectiveRegistry, placement],
   );
 
+  // A variable the Playbook declares, with no usable value and no fallback,
+  // withholds the message: nothing renders and no impression is counted
+  // (ST-11960).
+  const resolution = useResolvedContent(placement.content, personalization);
+  const withheld = resolution.status === 'withheld';
   const content = useMemo(
-    () => resolveContent(placement.content, personalization),
-    [placement.content, personalization],
+    () => (resolution.status === 'resolved' ? resolution.content : {}),
+    [resolution],
   );
 
   const uiPath = useMemo(
@@ -237,13 +242,13 @@ export function PlacementRenderer({
 
   // Fire impression event once when the placement is first rendered visible
   useEffect(() => {
-    if (visible && slotType && !gateFiltersAllCtas && !impressionFiredRef.current) {
+    if (visible && slotType && !gateFiltersAllCtas && !withheld && !impressionFiredRef.current) {
       impressionFiredRef.current = true;
       onImpression?.(placement.output_id);
     }
-  }, [visible, slotType, gateFiltersAllCtas, onImpression, placement.output_id]);
+  }, [visible, slotType, gateFiltersAllCtas, withheld, onImpression, placement.output_id]);
 
-  const renderable = !!slotType && !gateFiltersAllCtas
+  const renderable = !!slotType && !gateFiltersAllCtas && !withheld
     && (!acceptedComponentTypes || acceptedComponentTypes.includes(slotType.componentType));
   const gateRenderer = !renderable ? 'unavailable' : slotType.component === ModalSlot ? 'tracked' : 'custom';
   useLayoutEffect(() => { onGateModalRenderer?.(gateRenderer); }, [gateRenderer, onGateModalRenderer]);

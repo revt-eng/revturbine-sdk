@@ -22,6 +22,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, TypedDict
 
+from revturbine.core.email_type import resolve_email_type
+
 TRIAL_REVISION_KINDS: tuple[str, ...] = (
     "started",
     "extended",
@@ -255,6 +257,13 @@ def record_account_created(payload: Mapping[str, Any]) -> dict[str, Any]:
     }
     if payload.get("acquisition_source"):
         out["acquisition_source"] = payload["acquisition_source"]
+    # ST-1810: the creator's email type rides on the event, and only the type.
+    # It is stamped when the caller supplied its own ``email_type`` or an
+    # ``email`` to classify; the address itself never reaches the payload.
+    supplied_type = payload.get("email_type")
+    email = payload.get("email")
+    if supplied_type is not None or isinstance(email, str):
+        out["email_type"] = resolve_email_type(email, supplied_type)
     return {"status": "payload_ready", "reason": None, "payload": out}
 
 

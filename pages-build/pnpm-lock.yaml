@@ -18,14 +18,14 @@ importers:
         specifier: ^2.20.0
         version: 2.20.0(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@revt-eng/core':
-        specifier: 0.1.566
-        version: 0.1.566(drizzle-orm@0.45.2)(react@19.2.6)(tailwindcss@4.3.0)
+        specifier: 0.1.567
+        version: 0.1.567(drizzle-orm@0.45.2)(react@19.2.6)(tailwindcss@4.3.0)
       '@revt-eng/schema':
-        specifier: 0.1.566
-        version: 0.1.566(react@19.2.6)(tailwindcss@4.3.0)
+        specifier: 0.1.567
+        version: 0.1.567(react@19.2.6)(tailwindcss@4.3.0)
       '@revt-eng/schema-external':
-        specifier: 0.1.566
-        version: 0.1.566(zod@4.4.3)
+        specifier: 0.1.567
+        version: 0.1.567(zod@4.4.3)
       '@revturbine/sdk':
         specifier: 0.12.4
         version: 0.12.4(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -696,18 +696,18 @@ packages:
     peerDependencies:
       react: '>=16.8'
 
-  '@revt-eng/core@0.1.566':
-    resolution: {integrity: sha512-lqOIB5AThyxl+xoatmETt2Xoj/Pi5zK4ELJqUnkimJmVQFoDOxBc8eQ87zSyog3vPnDz5YM7CVDh0rgmFWM2Cw==, tarball: https://npm.pkg.github.com/download/@revt-eng/core/0.1.566/4a0f787e99442e520fd5d4d766fe0d4c8fe94634}
+  '@revt-eng/core@0.1.567':
+    resolution: {integrity: sha512-MPEsXHbxCqDGOxbxF1E74tkDit/BN1YHUjS4iw4jnJ04N04ER1ersBm16H5XlY3cz7bpNJ1eCH9TpuTN370Umw==, tarball: https://npm.pkg.github.com/download/@revt-eng/core/0.1.567/4feb8b37550c1c154626e32a98ac541571c01610}
     peerDependencies:
       drizzle-orm: '>=0.30.0'
 
-  '@revt-eng/schema-external@0.1.566':
-    resolution: {integrity: sha512-bKKVclGpm8UXWdWF273pJpKy2ZmvqdTU7KmlvWsmuO2j5SNp/1zOfP2NsLDULHWNNG8gi11nFVsohnJ6pe81Cg==, tarball: https://npm.pkg.github.com/download/@revt-eng/schema-external/0.1.566/ce571391fa8720f9db0ab9604b2498141f46f315}
+  '@revt-eng/schema-external@0.1.567':
+    resolution: {integrity: sha512-248kPsjbrupKgJB/nsOdPkuM5MqRdh7G3TM2TPNRCRCgqqkBbxoh7aqtvbpYas1/6Nvapo+is7s1HT+sglnUvw==, tarball: https://npm.pkg.github.com/download/@revt-eng/schema-external/0.1.567/ef31ca0952a1a509a38960f402c8c2be12f3e250}
     peerDependencies:
       zod: ^4.0.0
 
-  '@revt-eng/schema@0.1.566':
-    resolution: {integrity: sha512-6YE+fOaVwlupjF31rQL3pc+IcgOmOOnDy2BpnSeBA8Itef+WuKDTC4BXLKvW/cBzGWhBHe7u+7MOZIu6R5lO+A==, tarball: https://npm.pkg.github.com/download/@revt-eng/schema/0.1.566/5276abbfb701d97301f3cdde7a924b779cf5f391}
+  '@revt-eng/schema@0.1.567':
+    resolution: {integrity: sha512-LcD3KPLEGAHXGr7Cjc7jDRnFCauHCBzoPHG3ph31Nd+n57mvYP7N5HqJO8WmTsMVfxzo2AqA2rFVbwYMBMUk6Q==, tarball: https://npm.pkg.github.com/download/@revt-eng/schema/0.1.567/bd7b1fe51b8041db610e238286ccbf309cd45270}
     peerDependencies:
       react: '>=19'
       tailwindcss: '>=4'
@@ -3435,20 +3435,20 @@ snapshots:
     dependencies:
       react: 19.2.6
 
-  '@revt-eng/core@0.1.566(drizzle-orm@0.45.2)(react@19.2.6)(tailwindcss@4.3.0)':
+  '@revt-eng/core@0.1.567(drizzle-orm@0.45.2)(react@19.2.6)(tailwindcss@4.3.0)':
     dependencies:
-      '@revt-eng/schema': 0.1.566(react@19.2.6)(tailwindcss@4.3.0)
+      '@revt-eng/schema': 0.1.567(react@19.2.6)(tailwindcss@4.3.0)
       drizzle-orm: 0.45.2
       zod: 4.4.3
     transitivePeerDependencies:
       - react
       - tailwindcss
 
-  '@revt-eng/schema-external@0.1.566(zod@4.4.3)':
+  '@revt-eng/schema-external@0.1.567(zod@4.4.3)':
     dependencies:
       zod: 4.4.3
 
-  '@revt-eng/schema@0.1.566(react@19.2.6)(tailwindcss@4.3.0)':
+  '@revt-eng/schema@0.1.567(react@19.2.6)(tailwindcss@4.3.0)':
     dependencies:
       pure-rand: 8.4.2
       react: 19.2.6

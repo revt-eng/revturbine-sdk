@@ -149886,8 +149886,7 @@ impl ::std::convert::TryFrom<::std::string::String> for ClientContextBillingIssu
 #[doc = "      \"type\": \"string\","]
 #[doc = "      \"enum\": ["]
 #[doc = "        \"business\","]
-#[doc = "        \"personal\","]
-#[doc = "        \"unknown\""]
+#[doc = "        \"personal\""]
 #[doc = "      ],"]
 #[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
 #[doc = "      \"x-revturbine-schema-exposure\": \"external\""]
@@ -150336,8 +150335,7 @@ impl ::std::convert::TryFrom<::std::string::String> for ClientContextBuiltinDime
 #[doc = "  \"type\": \"string\","]
 #[doc = "  \"enum\": ["]
 #[doc = "    \"business\","]
-#[doc = "    \"personal\","]
-#[doc = "    \"unknown\""]
+#[doc = "    \"personal\""]
 #[doc = "  ],"]
 #[doc = "  \"x-revturbine-data-classification\": \"unrestricted\","]
 #[doc = "  \"x-revturbine-schema-exposure\": \"external\""]
@@ -150361,15 +150359,12 @@ pub enum ClientContextBuiltinDimensionsEmailType {
     Business,
     #[serde(rename = "personal")]
     Personal,
-    #[serde(rename = "unknown")]
-    Unknown,
 }
 impl ::std::fmt::Display for ClientContextBuiltinDimensionsEmailType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
             Self::Business => f.write_str("business"),
             Self::Personal => f.write_str("personal"),
-            Self::Unknown => f.write_str("unknown"),
         }
     }
 }
@@ -150379,7 +150374,6 @@ impl ::std::str::FromStr for ClientContextBuiltinDimensionsEmailType {
         match value {
             "business" => Ok(Self::Business),
             "personal" => Ok(Self::Personal),
-            "unknown" => Ok(Self::Unknown),
             _ => Err("invalid value".into()),
         }
     }
@@ -151492,8 +151486,7 @@ pub struct ClientEmailTypeHintState {
 #[doc = "  \"type\": \"string\","]
 #[doc = "  \"enum\": ["]
 #[doc = "    \"business\","]
-#[doc = "    \"personal\","]
-#[doc = "    \"unknown\""]
+#[doc = "    \"personal\""]
 #[doc = "  ],"]
 #[doc = "  \"x-revturbine-data-classification\": \"unrestricted\","]
 #[doc = "  \"x-revturbine-schema-exposure\": \"external\""]
@@ -151517,15 +151510,12 @@ pub enum ClientEmailTypeHintValue {
     Business,
     #[serde(rename = "personal")]
     Personal,
-    #[serde(rename = "unknown")]
-    Unknown,
 }
 impl ::std::fmt::Display for ClientEmailTypeHintValue {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
             Self::Business => f.write_str("business"),
             Self::Personal => f.write_str("personal"),
-            Self::Unknown => f.write_str("unknown"),
         }
     }
 }
@@ -151535,7 +151525,6 @@ impl ::std::str::FromStr for ClientEmailTypeHintValue {
         match value {
             "business" => Ok(Self::Business),
             "personal" => Ok(Self::Personal),
-            "unknown" => Ok(Self::Unknown),
             _ => Err("invalid value".into()),
         }
     }
@@ -156570,8 +156559,7 @@ impl ::std::convert::TryFrom<::std::string::String> for CustomerBillingHealthIss
 #[doc = "          \"type\": \"string\","]
 #[doc = "          \"enum\": ["]
 #[doc = "            \"business\","]
-#[doc = "            \"personal\","]
-#[doc = "            \"unknown\""]
+#[doc = "            \"personal\""]
 #[doc = "          ]"]
 #[doc = "        }"]
 #[doc = "      },"]
@@ -157251,8 +157239,7 @@ impl ::std::convert::TryFrom<::std::string::String> for CustomerBuiltinDimension
 #[doc = "      \"type\": \"string\","]
 #[doc = "      \"enum\": ["]
 #[doc = "        \"business\","]
-#[doc = "        \"personal\","]
-#[doc = "        \"unknown\""]
+#[doc = "        \"personal\""]
 #[doc = "      ]"]
 #[doc = "    }"]
 #[doc = "  },"]
@@ -157278,8 +157265,7 @@ pub struct CustomerBuiltinDimensionsEmailType {
 #[doc = "  \"type\": \"string\","]
 #[doc = "  \"enum\": ["]
 #[doc = "    \"business\","]
-#[doc = "    \"personal\","]
-#[doc = "    \"unknown\""]
+#[doc = "    \"personal\""]
 #[doc = "  ]"]
 #[doc = "}"]
 #[doc = r" ```"]
@@ -157301,15 +157287,12 @@ pub enum CustomerBuiltinDimensionsEmailTypeValue {
     Business,
     #[serde(rename = "personal")]
     Personal,
-    #[serde(rename = "unknown")]
-    Unknown,
 }
 impl ::std::fmt::Display for CustomerBuiltinDimensionsEmailTypeValue {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
             Self::Business => f.write_str("business"),
             Self::Personal => f.write_str("personal"),
-            Self::Unknown => f.write_str("unknown"),
         }
     }
 }
@@ -157319,7 +157302,6 @@ impl ::std::str::FromStr for CustomerBuiltinDimensionsEmailTypeValue {
         match value {
             "business" => Ok(Self::Business),
             "personal" => Ok(Self::Personal),
-            "unknown" => Ok(Self::Unknown),
             _ => Err("invalid value".into()),
         }
     }
@@ -164213,7 +164195,7 @@ impl<'de> ::serde::Deserialize<'de> for DeleteProtectionDecisionProtectedSubscri
 #[doc = "    \"personalization_tokens\": {"]
 #[doc = "      \"type\": \"array\","]
 #[doc = "      \"items\": {"]
-#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigPersonalizationTokensItem\""]
+#[doc = "        \"$ref\": \"#/$defs/RuntimePersonalizationToken\""]
 #[doc = "      },"]
 #[doc = "      \"x-revturbine-context\": \"playbook\","]
 #[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
@@ -164480,7 +164462,7 @@ pub struct DeliveryPlaybook {
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub objectives: ::std::vec::Vec<RevTurbineConfigObjectivesItem>,
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
-    pub personalization_tokens: ::std::vec::Vec<RevTurbineConfigPersonalizationTokensItem>,
+    pub personalization_tokens: ::std::vec::Vec<RuntimePersonalizationToken>,
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub placement_payloads: ::std::vec::Vec<RuntimeConfigStandalonePlacementPayload>,
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
@@ -222735,16 +222717,8 @@ impl ::std::convert::TryFrom<::std::string::String> for PermissionResource {
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"playbook\","]
-#[doc = "  \"x-revturbine-in-config\": false,"]
-#[doc = "  \"x-revturbine-schema-exposure\": \"internal\","]
-#[doc = "  \"x-revturbine-schema-identity\": {"]
-#[doc = "    \"handleField\": \"handle\","]
-#[doc = "    \"kind\": \"named\""]
-#[doc = "  },"]
-#[doc = "  \"x-revturbine-schema-persistence\": \"persisted\","]
-#[doc = "  \"x-revturbine-sdk-input\": false,"]
-#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -248581,12 +248555,8 @@ impl ::std::convert::TryFrom<::std::string::String> for RevTurbineConfigPeriodCa
 #[doc = "    }"]
 #[doc = "  },"]
 #[doc = "  \"additionalProperties\": false,"]
-#[doc = "  \"x-revturbine-context\": \"playbook\","]
-#[doc = "  \"x-revturbine-in-config\": true,"]
 #[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
-#[doc = "  \"x-revturbine-schema-persistence\": \"transient\","]
-#[doc = "  \"x-revturbine-sdk-input\": true,"]
-#[doc = "  \"x-revturbine-source\": \"customer\""]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
 #[doc = "}"]
 #[doc = r" ```"]
 #[doc = r" </details>"]
@@ -277279,6 +277249,512 @@ impl ::std::convert::TryFrom<::std::string::String> for RuntimePeriodCapPeriod {
         value.parse()
     }
 }
+#[doc = "`RuntimePersonalizationToken`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"category\","]
+#[doc = "    \"label\","]
+#[doc = "    \"token\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"category\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"enum\": ["]
+#[doc = "        \"user\","]
+#[doc = "        \"plan\","]
+#[doc = "        \"usage\","]
+#[doc = "        \"trial\","]
+#[doc = "        \"billing\","]
+#[doc = "        \"promotion\","]
+#[doc = "        \"custom\""]
+#[doc = "      ],"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"data_source\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"description\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"example_value\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"fallback\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"maxLength\": 200,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"format\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"enum\": ["]
+#[doc = "        \"string\","]
+#[doc = "        \"number\","]
+#[doc = "        \"currency\","]
+#[doc = "        \"percentage\","]
+#[doc = "        \"date\""]
+#[doc = "      ],"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"label\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"max_age_seconds\": {"]
+#[doc = "      \"type\": \"integer\","]
+#[doc = "      \"maximum\": 9007199254740991.0,"]
+#[doc = "      \"exclusiveMinimum\": 0.0,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"token\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"pattern\": \"^[a-z][a-z0-9_]*$\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"value_map\": {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"additionalProperties\": {"]
+#[doc = "        \"type\": \"string\""]
+#[doc = "      },"]
+#[doc = "      \"propertyNames\": {"]
+#[doc = "        \"type\": \"string\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RuntimePersonalizationToken {
+    pub category: RuntimePersonalizationTokenCategory,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub data_source: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub description: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub example_value: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub fallback: ::std::option::Option<RuntimePersonalizationTokenFallback>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub format: ::std::option::Option<RuntimePersonalizationTokenFormat>,
+    pub label: RuntimePersonalizationTokenLabel,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub max_age_seconds: ::std::option::Option<::std::num::NonZeroU64>,
+    pub token: RuntimePersonalizationTokenToken,
+    #[serde(
+        default,
+        skip_serializing_if = ":: std :: collections :: HashMap::is_empty"
+    )]
+    pub value_map: ::std::collections::HashMap<::std::string::String, ::std::string::String>,
+}
+#[doc = "`RuntimePersonalizationTokenCategory`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"enum\": ["]
+#[doc = "    \"user\","]
+#[doc = "    \"plan\","]
+#[doc = "    \"usage\","]
+#[doc = "    \"trial\","]
+#[doc = "    \"billing\","]
+#[doc = "    \"promotion\","]
+#[doc = "    \"custom\""]
+#[doc = "  ],"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(
+    :: serde :: Deserialize,
+    :: serde :: Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum RuntimePersonalizationTokenCategory {
+    #[serde(rename = "user")]
+    User,
+    #[serde(rename = "plan")]
+    Plan,
+    #[serde(rename = "usage")]
+    Usage,
+    #[serde(rename = "trial")]
+    Trial,
+    #[serde(rename = "billing")]
+    Billing,
+    #[serde(rename = "promotion")]
+    Promotion,
+    #[serde(rename = "custom")]
+    Custom,
+}
+impl ::std::fmt::Display for RuntimePersonalizationTokenCategory {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::User => f.write_str("user"),
+            Self::Plan => f.write_str("plan"),
+            Self::Usage => f.write_str("usage"),
+            Self::Trial => f.write_str("trial"),
+            Self::Billing => f.write_str("billing"),
+            Self::Promotion => f.write_str("promotion"),
+            Self::Custom => f.write_str("custom"),
+        }
+    }
+}
+impl ::std::str::FromStr for RuntimePersonalizationTokenCategory {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "user" => Ok(Self::User),
+            "plan" => Ok(Self::Plan),
+            "usage" => Ok(Self::Usage),
+            "trial" => Ok(Self::Trial),
+            "billing" => Ok(Self::Billing),
+            "promotion" => Ok(Self::Promotion),
+            "custom" => Ok(Self::Custom),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePersonalizationTokenCategory {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for RuntimePersonalizationTokenCategory {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RuntimePersonalizationTokenCategory {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[doc = "`RuntimePersonalizationTokenFallback`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"maxLength\": 200,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RuntimePersonalizationTokenFallback(::std::string::String);
+impl ::std::ops::Deref for RuntimePersonalizationTokenFallback {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RuntimePersonalizationTokenFallback> for ::std::string::String {
+    fn from(value: RuntimePersonalizationTokenFallback) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for RuntimePersonalizationTokenFallback {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 200usize {
+            return Err("longer than 200 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePersonalizationTokenFallback {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for RuntimePersonalizationTokenFallback {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RuntimePersonalizationTokenFallback {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RuntimePersonalizationTokenFallback {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`RuntimePersonalizationTokenFormat`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"enum\": ["]
+#[doc = "    \"string\","]
+#[doc = "    \"number\","]
+#[doc = "    \"currency\","]
+#[doc = "    \"percentage\","]
+#[doc = "    \"date\""]
+#[doc = "  ],"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(
+    :: serde :: Deserialize,
+    :: serde :: Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum RuntimePersonalizationTokenFormat {
+    #[serde(rename = "string")]
+    String,
+    #[serde(rename = "number")]
+    Number,
+    #[serde(rename = "currency")]
+    Currency,
+    #[serde(rename = "percentage")]
+    Percentage,
+    #[serde(rename = "date")]
+    Date,
+}
+impl ::std::fmt::Display for RuntimePersonalizationTokenFormat {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::String => f.write_str("string"),
+            Self::Number => f.write_str("number"),
+            Self::Currency => f.write_str("currency"),
+            Self::Percentage => f.write_str("percentage"),
+            Self::Date => f.write_str("date"),
+        }
+    }
+}
+impl ::std::str::FromStr for RuntimePersonalizationTokenFormat {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "string" => Ok(Self::String),
+            "number" => Ok(Self::Number),
+            "currency" => Ok(Self::Currency),
+            "percentage" => Ok(Self::Percentage),
+            "date" => Ok(Self::Date),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePersonalizationTokenFormat {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for RuntimePersonalizationTokenFormat {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RuntimePersonalizationTokenFormat {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[doc = "`RuntimePersonalizationTokenLabel`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RuntimePersonalizationTokenLabel(::std::string::String);
+impl ::std::ops::Deref for RuntimePersonalizationTokenLabel {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RuntimePersonalizationTokenLabel> for ::std::string::String {
+    fn from(value: RuntimePersonalizationTokenLabel) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for RuntimePersonalizationTokenLabel {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePersonalizationTokenLabel {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for RuntimePersonalizationTokenLabel {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RuntimePersonalizationTokenLabel {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RuntimePersonalizationTokenLabel {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`RuntimePersonalizationTokenToken`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"pattern\": \"^[a-z][a-z0-9_]*$\","]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RuntimePersonalizationTokenToken(::std::string::String);
+impl ::std::ops::Deref for RuntimePersonalizationTokenToken {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RuntimePersonalizationTokenToken> for ::std::string::String {
+    fn from(value: RuntimePersonalizationTokenToken) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for RuntimePersonalizationTokenToken {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| ::regress::Regex::new("^[a-z][a-z0-9_]*$").unwrap());
+        if PATTERN.find(value).is_none() {
+            return Err("doesn't match pattern \"^[a-z][a-z0-9_]*$\"".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RuntimePersonalizationTokenToken {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for RuntimePersonalizationTokenToken {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RuntimePersonalizationTokenToken {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RuntimePersonalizationTokenToken {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 #[doc = "`RuntimePlacementDecisionOutput`"]
 #[doc = r""]
 #[doc = r" <details><summary>JSON schema</summary>"]
@@ -279157,7 +279633,7 @@ impl ::std::convert::TryFrom<::std::string::String> for RuntimePlacementSlotSlot
 #[doc = "    \"personalization_tokens\": {"]
 #[doc = "      \"type\": \"array\","]
 #[doc = "      \"items\": {"]
-#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigPersonalizationTokensItem\""]
+#[doc = "        \"$ref\": \"#/$defs/RuntimePersonalizationToken\""]
 #[doc = "      },"]
 #[doc = "      \"x-revturbine-context\": \"playbook\","]
 #[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
@@ -279446,7 +279922,7 @@ pub struct RuntimePlaybook {
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub objectives: ::std::vec::Vec<RevTurbineConfigObjectivesItem>,
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
-    pub personalization_tokens: ::std::vec::Vec<RevTurbineConfigPersonalizationTokensItem>,
+    pub personalization_tokens: ::std::vec::Vec<RuntimePersonalizationToken>,
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub placement_payloads: ::std::vec::Vec<RuntimeConfigStandalonePlacementPayload>,
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
@@ -279689,7 +280165,7 @@ pub struct RuntimePlaybook {
 #[doc = "    \"personalization_tokens\": {"]
 #[doc = "      \"type\": \"array\","]
 #[doc = "      \"items\": {"]
-#[doc = "        \"$ref\": \"#/$defs/RevTurbineConfigPersonalizationTokensItem\""]
+#[doc = "        \"$ref\": \"#/$defs/RuntimePersonalizationToken\""]
 #[doc = "      },"]
 #[doc = "      \"x-revturbine-context\": \"playbook\","]
 #[doc = "      \"x-revturbine-data-classification\": \"unrestricted\","]
@@ -279911,7 +280387,7 @@ pub struct RuntimePlaybookBody {
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub objectives: ::std::vec::Vec<RevTurbineConfigObjectivesItem>,
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
-    pub personalization_tokens: ::std::vec::Vec<RevTurbineConfigPersonalizationTokensItem>,
+    pub personalization_tokens: ::std::vec::Vec<RuntimePersonalizationToken>,
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub placement_payloads: ::std::vec::Vec<RuntimeConfigStandalonePlacementPayload>,
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
@@ -301928,8 +302404,7 @@ impl<'de> ::serde::Deserialize<'de> for SemanticEventEventType {
 #[doc = "          \"type\": \"string\","]
 #[doc = "          \"enum\": ["]
 #[doc = "            \"business\","]
-#[doc = "            \"personal\","]
-#[doc = "            \"unknown\""]
+#[doc = "            \"personal\""]
 #[doc = "          ]"]
 #[doc = "        },"]
 #[doc = "        {"]
@@ -302373,8 +302848,7 @@ impl ::std::convert::TryFrom<::std::string::String> for ServerBuiltinDimensionsW
 #[doc = "  \"type\": \"string\","]
 #[doc = "  \"enum\": ["]
 #[doc = "    \"business\","]
-#[doc = "    \"personal\","]
-#[doc = "    \"unknown\""]
+#[doc = "    \"personal\""]
 #[doc = "  ]"]
 #[doc = "}"]
 #[doc = r" ```"]
@@ -302396,15 +302870,12 @@ pub enum ServerBuiltinDimensionsWriteEmailType {
     Business,
     #[serde(rename = "personal")]
     Personal,
-    #[serde(rename = "unknown")]
-    Unknown,
 }
 impl ::std::fmt::Display for ServerBuiltinDimensionsWriteEmailType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
             Self::Business => f.write_str("business"),
             Self::Personal => f.write_str("personal"),
-            Self::Unknown => f.write_str("unknown"),
         }
     }
 }
@@ -302414,7 +302885,6 @@ impl ::std::str::FromStr for ServerBuiltinDimensionsWriteEmailType {
         match value {
             "business" => Ok(Self::Business),
             "personal" => Ok(Self::Personal),
-            "unknown" => Ok(Self::Unknown),
             _ => Err("invalid value".into()),
         }
     }
@@ -303423,6 +303893,878 @@ impl ::std::default::Default for ServerEvaluationPayloadUserContext {
         }
     }
 }
+#[doc = "`ServerHeldContextWrite`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"custom\": {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"additionalProperties\": {"]
+#[doc = "        \"anyOf\": ["]
+#[doc = "          {"]
+#[doc = "            \"anyOf\": ["]
+#[doc = "              {"]
+#[doc = "                \"type\": \"string\","]
+#[doc = "                \"maxLength\": 500"]
+#[doc = "              },"]
+#[doc = "              {"]
+#[doc = "                \"type\": \"number\""]
+#[doc = "              },"]
+#[doc = "              {"]
+#[doc = "                \"type\": \"boolean\""]
+#[doc = "              }"]
+#[doc = "            ]"]
+#[doc = "          },"]
+#[doc = "          {"]
+#[doc = "            \"type\": \"null\""]
+#[doc = "          }"]
+#[doc = "        ]"]
+#[doc = "      },"]
+#[doc = "      \"propertyNames\": {"]
+#[doc = "        \"type\": \"string\","]
+#[doc = "        \"pattern\": \"^[a-z][a-z0-9_]*$\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-data-classification\": \"pii\""]
+#[doc = "    },"]
+#[doc = "    \"observed_at\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"format\": \"date-time\","]
+#[doc = "      \"pattern\": \"^(?:(?:\\\\d\\\\d[2468][048]|\\\\d\\\\d[13579][26]|\\\\d\\\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\\\d|30)|(?:02)-(?:0[1-9]|1\\\\d|2[0-8])))T(?:(?:[01]\\\\d|2[0-3]):[0-5]\\\\d(?::[0-5]\\\\d(?:\\\\.\\\\d+)?)?(?:Z))$\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"plan\": {"]
+#[doc = "      \"anyOf\": ["]
+#[doc = "        {"]
+#[doc = "          \"$ref\": \"#/$defs/ServerHeldPlan\""]
+#[doc = "        },"]
+#[doc = "        {"]
+#[doc = "          \"type\": \"null\""]
+#[doc = "        }"]
+#[doc = "      ],"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"usage\": {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"additionalProperties\": {"]
+#[doc = "        \"anyOf\": ["]
+#[doc = "          {"]
+#[doc = "            \"$ref\": \"#/$defs/ServerHeldUsageEntry\""]
+#[doc = "          },"]
+#[doc = "          {"]
+#[doc = "            \"type\": \"null\""]
+#[doc = "          }"]
+#[doc = "        ]"]
+#[doc = "      },"]
+#[doc = "      \"propertyNames\": {"]
+#[doc = "        \"type\": \"string\","]
+#[doc = "        \"pattern\": \"^[a-z0-9._]{1,100}$\""]
+#[doc = "      },"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct ServerHeldContextWrite {
+    #[serde(
+        default,
+        skip_serializing_if = ":: std :: collections :: HashMap::is_empty"
+    )]
+    pub custom: ::std::collections::HashMap<
+        ServerHeldContextWriteCustomKey,
+        ::std::option::Option<ServerHeldContextWriteCustomValue>,
+    >,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub observed_at: ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub plan: ::std::option::Option<ServerHeldPlan>,
+    #[serde(
+        default,
+        skip_serializing_if = ":: std :: collections :: HashMap::is_empty"
+    )]
+    pub usage: ::std::collections::HashMap<
+        ServerHeldContextWriteUsageKey,
+        ::std::option::Option<ServerHeldUsageEntry>,
+    >,
+}
+impl ::std::default::Default for ServerHeldContextWrite {
+    fn default() -> Self {
+        Self {
+            custom: Default::default(),
+            observed_at: Default::default(),
+            plan: Default::default(),
+            usage: Default::default(),
+        }
+    }
+}
+#[doc = "`ServerHeldContextWriteCustomKey`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"pattern\": \"^[a-z][a-z0-9_]*$\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct ServerHeldContextWriteCustomKey(::std::string::String);
+impl ::std::ops::Deref for ServerHeldContextWriteCustomKey {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<ServerHeldContextWriteCustomKey> for ::std::string::String {
+    fn from(value: ServerHeldContextWriteCustomKey) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for ServerHeldContextWriteCustomKey {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| ::regress::Regex::new("^[a-z][a-z0-9_]*$").unwrap());
+        if PATTERN.find(value).is_none() {
+            return Err("doesn't match pattern \"^[a-z][a-z0-9_]*$\"".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for ServerHeldContextWriteCustomKey {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for ServerHeldContextWriteCustomKey {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ServerHeldContextWriteCustomKey {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for ServerHeldContextWriteCustomKey {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`ServerHeldContextWriteCustomValue`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"anyOf\": ["]
+#[doc = "    {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"maxLength\": 500"]
+#[doc = "    },"]
+#[doc = "    {"]
+#[doc = "      \"type\": \"number\""]
+#[doc = "    },"]
+#[doc = "    {"]
+#[doc = "      \"type\": \"boolean\""]
+#[doc = "    }"]
+#[doc = "  ]"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum ServerHeldContextWriteCustomValue {
+    String(ServerHeldContextWriteCustomValueString),
+    Number(f64),
+    Boolean(bool),
+}
+impl ::std::str::FromStr for ServerHeldContextWriteCustomValue {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if let Ok(v) = value.parse() {
+            Ok(Self::String(v))
+        } else if let Ok(v) = value.parse() {
+            Ok(Self::Number(v))
+        } else if let Ok(v) = value.parse() {
+            Ok(Self::Boolean(v))
+        } else {
+            Err("string conversion failed for all variants".into())
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for ServerHeldContextWriteCustomValue {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for ServerHeldContextWriteCustomValue {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ServerHeldContextWriteCustomValue {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::fmt::Display for ServerHeldContextWriteCustomValue {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match self {
+            Self::String(x) => x.fmt(f),
+            Self::Number(x) => x.fmt(f),
+            Self::Boolean(x) => x.fmt(f),
+        }
+    }
+}
+impl ::std::convert::From<ServerHeldContextWriteCustomValueString>
+    for ServerHeldContextWriteCustomValue
+{
+    fn from(value: ServerHeldContextWriteCustomValueString) -> Self {
+        Self::String(value)
+    }
+}
+impl ::std::convert::From<f64> for ServerHeldContextWriteCustomValue {
+    fn from(value: f64) -> Self {
+        Self::Number(value)
+    }
+}
+impl ::std::convert::From<bool> for ServerHeldContextWriteCustomValue {
+    fn from(value: bool) -> Self {
+        Self::Boolean(value)
+    }
+}
+#[doc = "`ServerHeldContextWriteCustomValueString`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"maxLength\": 500"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct ServerHeldContextWriteCustomValueString(::std::string::String);
+impl ::std::ops::Deref for ServerHeldContextWriteCustomValueString {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<ServerHeldContextWriteCustomValueString> for ::std::string::String {
+    fn from(value: ServerHeldContextWriteCustomValueString) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for ServerHeldContextWriteCustomValueString {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 500usize {
+            return Err("longer than 500 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for ServerHeldContextWriteCustomValueString {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for ServerHeldContextWriteCustomValueString {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ServerHeldContextWriteCustomValueString {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for ServerHeldContextWriteCustomValueString {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`ServerHeldContextWriteUsageKey`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"pattern\": \"^[a-z0-9._]{1,100}$\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct ServerHeldContextWriteUsageKey(::std::string::String);
+impl ::std::ops::Deref for ServerHeldContextWriteUsageKey {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<ServerHeldContextWriteUsageKey> for ::std::string::String {
+    fn from(value: ServerHeldContextWriteUsageKey) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for ServerHeldContextWriteUsageKey {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| ::regress::Regex::new("^[a-z0-9._]{1,100}$").unwrap());
+        if PATTERN.find(value).is_none() {
+            return Err("doesn't match pattern \"^[a-z0-9._]{1,100}$\"".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for ServerHeldContextWriteUsageKey {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for ServerHeldContextWriteUsageKey {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ServerHeldContextWriteUsageKey {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for ServerHeldContextWriteUsageKey {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`ServerHeldPlan`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"handle\","]
+#[doc = "    \"name\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"billing_period\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"enum\": ["]
+#[doc = "        \"monthly\","]
+#[doc = "        \"annual\","]
+#[doc = "        \"none\""]
+#[doc = "      ],"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"handle\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"name\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"price\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct ServerHeldPlan {
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub billing_period: ::std::option::Option<ServerHeldPlanBillingPeriod>,
+    pub handle: ServerHeldPlanHandle,
+    pub name: ServerHeldPlanName,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub price: ::std::option::Option<::std::string::String>,
+}
+#[doc = "`ServerHeldPlanBillingPeriod`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"enum\": ["]
+#[doc = "    \"monthly\","]
+#[doc = "    \"annual\","]
+#[doc = "    \"none\""]
+#[doc = "  ],"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(
+    :: serde :: Deserialize,
+    :: serde :: Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum ServerHeldPlanBillingPeriod {
+    #[serde(rename = "monthly")]
+    Monthly,
+    #[serde(rename = "annual")]
+    Annual,
+    #[serde(rename = "none")]
+    None,
+}
+impl ::std::fmt::Display for ServerHeldPlanBillingPeriod {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Monthly => f.write_str("monthly"),
+            Self::Annual => f.write_str("annual"),
+            Self::None => f.write_str("none"),
+        }
+    }
+}
+impl ::std::str::FromStr for ServerHeldPlanBillingPeriod {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "monthly" => Ok(Self::Monthly),
+            "annual" => Ok(Self::Annual),
+            "none" => Ok(Self::None),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for ServerHeldPlanBillingPeriod {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for ServerHeldPlanBillingPeriod {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ServerHeldPlanBillingPeriod {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[doc = "`ServerHeldPlanHandle`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct ServerHeldPlanHandle(::std::string::String);
+impl ::std::ops::Deref for ServerHeldPlanHandle {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<ServerHeldPlanHandle> for ::std::string::String {
+    fn from(value: ServerHeldPlanHandle) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for ServerHeldPlanHandle {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for ServerHeldPlanHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for ServerHeldPlanHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ServerHeldPlanHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for ServerHeldPlanHandle {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`ServerHeldPlanName`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct ServerHeldPlanName(::std::string::String);
+impl ::std::ops::Deref for ServerHeldPlanName {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<ServerHeldPlanName> for ::std::string::String {
+    fn from(value: ServerHeldPlanName) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for ServerHeldPlanName {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for ServerHeldPlanName {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for ServerHeldPlanName {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ServerHeldPlanName {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for ServerHeldPlanName {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`ServerHeldUsageEntry`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"amount\","]
+#[doc = "    \"entitlement_handle\","]
+#[doc = "    \"unit\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"amount\": {"]
+#[doc = "      \"type\": \"number\","]
+#[doc = "      \"minimum\": 0.0,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"entitlement_handle\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"limit\": {"]
+#[doc = "      \"type\": \"number\","]
+#[doc = "      \"minimum\": 0.0,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"reset_date\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    },"]
+#[doc = "    \"unit\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": false,"]
+#[doc = "  \"x-revturbine-schema-exposure\": \"external\","]
+#[doc = "  \"x-revturbine-schema-persistence\": \"transient\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct ServerHeldUsageEntry {
+    pub amount: f64,
+    pub entitlement_handle: ServerHeldUsageEntryEntitlementHandle,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub limit: ::std::option::Option<f64>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub reset_date: ::std::option::Option<::std::string::String>,
+    pub unit: ServerHeldUsageEntryUnit,
+}
+#[doc = "`ServerHeldUsageEntryEntitlementHandle`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct ServerHeldUsageEntryEntitlementHandle(::std::string::String);
+impl ::std::ops::Deref for ServerHeldUsageEntryEntitlementHandle {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<ServerHeldUsageEntryEntitlementHandle> for ::std::string::String {
+    fn from(value: ServerHeldUsageEntryEntitlementHandle) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for ServerHeldUsageEntryEntitlementHandle {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for ServerHeldUsageEntryEntitlementHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for ServerHeldUsageEntryEntitlementHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ServerHeldUsageEntryEntitlementHandle {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for ServerHeldUsageEntryEntitlementHandle {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`ServerHeldUsageEntryUnit`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct ServerHeldUsageEntryUnit(::std::string::String);
+impl ::std::ops::Deref for ServerHeldUsageEntryUnit {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<ServerHeldUsageEntryUnit> for ::std::string::String {
+    fn from(value: ServerHeldUsageEntryUnit) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for ServerHeldUsageEntryUnit {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for ServerHeldUsageEntryUnit {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for ServerHeldUsageEntryUnit {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ServerHeldUsageEntryUnit {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for ServerHeldUsageEntryUnit {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 #[doc = "`ServerUserBuiltinDimensions`"]
 #[doc = r""]
 #[doc = r" <details><summary>JSON schema</summary>"]
@@ -303486,8 +304828,7 @@ impl ::std::default::Default for ServerEvaluationPayloadUserContext {
 #[doc = "          \"type\": \"string\","]
 #[doc = "          \"enum\": ["]
 #[doc = "            \"business\","]
-#[doc = "            \"personal\","]
-#[doc = "            \"unknown\""]
+#[doc = "            \"personal\""]
 #[doc = "          ],"]
 #[doc = "          \"x-revturbine-data-classification\": \"unrestricted\""]
 #[doc = "        },"]
@@ -303614,8 +304955,7 @@ pub struct ServerUserBuiltinDimensions {
 #[doc = "      \"type\": \"string\","]
 #[doc = "      \"enum\": ["]
 #[doc = "        \"business\","]
-#[doc = "        \"personal\","]
-#[doc = "        \"unknown\""]
+#[doc = "        \"personal\""]
 #[doc = "      ],"]
 #[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
 #[doc = "    },"]
@@ -304065,8 +305405,7 @@ impl ::std::convert::TryFrom<::std::string::String>
 #[doc = "  \"type\": \"string\","]
 #[doc = "  \"enum\": ["]
 #[doc = "    \"business\","]
-#[doc = "    \"personal\","]
-#[doc = "    \"unknown\""]
+#[doc = "    \"personal\""]
 #[doc = "  ],"]
 #[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
 #[doc = "}"]
@@ -304089,15 +305428,12 @@ pub enum ServerUserBuiltinDimensionsBuiltinDimensionsEmailType {
     Business,
     #[serde(rename = "personal")]
     Personal,
-    #[serde(rename = "unknown")]
-    Unknown,
 }
 impl ::std::fmt::Display for ServerUserBuiltinDimensionsBuiltinDimensionsEmailType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
             Self::Business => f.write_str("business"),
             Self::Personal => f.write_str("personal"),
-            Self::Unknown => f.write_str("unknown"),
         }
     }
 }
@@ -304107,7 +305443,6 @@ impl ::std::str::FromStr for ServerUserBuiltinDimensionsBuiltinDimensionsEmailTy
         match value {
             "business" => Ok(Self::Business),
             "personal" => Ok(Self::Personal),
-            "unknown" => Ok(Self::Unknown),
             _ => Err("invalid value".into()),
         }
     }
@@ -304672,8 +306007,7 @@ impl<'de> ::serde::Deserialize<'de> for ServerUserBuiltinDimensionsUserId {
 #[doc = "          \"type\": \"string\","]
 #[doc = "          \"enum\": ["]
 #[doc = "            \"business\","]
-#[doc = "            \"personal\","]
-#[doc = "            \"unknown\""]
+#[doc = "            \"personal\""]
 #[doc = "          ],"]
 #[doc = "          \"x-revturbine-data-classification\": \"unrestricted\""]
 #[doc = "        },"]
@@ -304827,8 +306161,7 @@ pub struct ServerUserContextAssignment {
 #[doc = "      \"type\": \"string\","]
 #[doc = "      \"enum\": ["]
 #[doc = "        \"business\","]
-#[doc = "        \"personal\","]
-#[doc = "        \"unknown\""]
+#[doc = "        \"personal\""]
 #[doc = "      ],"]
 #[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
 #[doc = "    },"]
@@ -305270,8 +306603,7 @@ impl ::std::convert::TryFrom<::std::string::String>
 #[doc = "  \"type\": \"string\","]
 #[doc = "  \"enum\": ["]
 #[doc = "    \"business\","]
-#[doc = "    \"personal\","]
-#[doc = "    \"unknown\""]
+#[doc = "    \"personal\""]
 #[doc = "  ],"]
 #[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
 #[doc = "}"]
@@ -305294,15 +306626,12 @@ pub enum ServerUserContextAssignmentBuiltinDimensionsEmailType {
     Business,
     #[serde(rename = "personal")]
     Personal,
-    #[serde(rename = "unknown")]
-    Unknown,
 }
 impl ::std::fmt::Display for ServerUserContextAssignmentBuiltinDimensionsEmailType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
             Self::Business => f.write_str("business"),
             Self::Personal => f.write_str("personal"),
-            Self::Unknown => f.write_str("unknown"),
         }
     }
 }
@@ -305312,7 +306641,6 @@ impl ::std::str::FromStr for ServerUserContextAssignmentBuiltinDimensionsEmailTy
         match value {
             "business" => Ok(Self::Business),
             "personal" => Ok(Self::Personal),
-            "unknown" => Ok(Self::Unknown),
             _ => Err("invalid value".into()),
         }
     }
@@ -305997,8 +307325,7 @@ impl<'de> ::serde::Deserialize<'de> for ServerUserContextAssignmentUserId {
 #[doc = "              \"type\": \"string\","]
 #[doc = "              \"enum\": ["]
 #[doc = "                \"business\","]
-#[doc = "                \"personal\","]
-#[doc = "                \"unknown\""]
+#[doc = "                \"personal\""]
 #[doc = "              ]"]
 #[doc = "            },"]
 #[doc = "            {"]
@@ -306187,8 +307514,7 @@ pub struct ServerUserContextUpsert {
 #[doc = "          \"type\": \"string\","]
 #[doc = "          \"enum\": ["]
 #[doc = "            \"business\","]
-#[doc = "            \"personal\","]
-#[doc = "            \"unknown\""]
+#[doc = "            \"personal\""]
 #[doc = "          ]"]
 #[doc = "        },"]
 #[doc = "        {"]
@@ -306652,8 +307978,7 @@ impl ::std::convert::TryFrom<::std::string::String>
 #[doc = "  \"type\": \"string\","]
 #[doc = "  \"enum\": ["]
 #[doc = "    \"business\","]
-#[doc = "    \"personal\","]
-#[doc = "    \"unknown\""]
+#[doc = "    \"personal\""]
 #[doc = "  ]"]
 #[doc = "}"]
 #[doc = r" ```"]
@@ -306675,15 +308000,12 @@ pub enum ServerUserContextUpsertBuiltinDimensionsEmailType {
     Business,
     #[serde(rename = "personal")]
     Personal,
-    #[serde(rename = "unknown")]
-    Unknown,
 }
 impl ::std::fmt::Display for ServerUserContextUpsertBuiltinDimensionsEmailType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
             Self::Business => f.write_str("business"),
             Self::Personal => f.write_str("personal"),
-            Self::Unknown => f.write_str("unknown"),
         }
     }
 }
@@ -306693,7 +308015,6 @@ impl ::std::str::FromStr for ServerUserContextUpsertBuiltinDimensionsEmailType {
         match value {
             "business" => Ok(Self::Business),
             "personal" => Ok(Self::Personal),
-            "unknown" => Ok(Self::Unknown),
             _ => Err("invalid value".into()),
         }
     }
@@ -352122,8 +353443,7 @@ impl ::std::default::Default for UsageTriggerPayload {
 #[doc = "      \"type\": \"string\","]
 #[doc = "      \"enum\": ["]
 #[doc = "        \"business\","]
-#[doc = "        \"personal\","]
-#[doc = "        \"unknown\""]
+#[doc = "        \"personal\""]
 #[doc = "      ],"]
 #[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
 #[doc = "    },"]
@@ -352553,8 +353873,7 @@ impl ::std::convert::TryFrom<::std::string::String> for UserBuiltinDimensionsDev
 #[doc = "  \"type\": \"string\","]
 #[doc = "  \"enum\": ["]
 #[doc = "    \"business\","]
-#[doc = "    \"personal\","]
-#[doc = "    \"unknown\""]
+#[doc = "    \"personal\""]
 #[doc = "  ],"]
 #[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
 #[doc = "}"]
@@ -352577,15 +353896,12 @@ pub enum UserBuiltinDimensionsEmailType {
     Business,
     #[serde(rename = "personal")]
     Personal,
-    #[serde(rename = "unknown")]
-    Unknown,
 }
 impl ::std::fmt::Display for UserBuiltinDimensionsEmailType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
             Self::Business => f.write_str("business"),
             Self::Personal => f.write_str("personal"),
-            Self::Unknown => f.write_str("unknown"),
         }
     }
 }
@@ -352595,7 +353911,6 @@ impl ::std::str::FromStr for UserBuiltinDimensionsEmailType {
         match value {
             "business" => Ok(Self::Business),
             "personal" => Ok(Self::Personal),
-            "unknown" => Ok(Self::Unknown),
             _ => Err("invalid value".into()),
         }
     }
@@ -353042,8 +354357,7 @@ impl ::std::convert::TryFrom<::std::string::String> for UserBuiltinDimensionsTri
 #[doc = "          \"type\": \"string\","]
 #[doc = "          \"enum\": ["]
 #[doc = "            \"business\","]
-#[doc = "            \"personal\","]
-#[doc = "            \"unknown\""]
+#[doc = "            \"personal\""]
 #[doc = "          ],"]
 #[doc = "          \"x-revturbine-data-classification\": \"unrestricted\""]
 #[doc = "        },"]
@@ -353270,8 +354584,7 @@ impl ::std::convert::TryFrom<::std::string::String> for UserBuiltinDimensionsTri
 #[doc = "                  \"type\": \"string\","]
 #[doc = "                  \"enum\": ["]
 #[doc = "                    \"business\","]
-#[doc = "                    \"personal\","]
-#[doc = "                    \"unknown\""]
+#[doc = "                    \"personal\""]
 #[doc = "                  ]"]
 #[doc = "                }"]
 #[doc = "              },"]
@@ -353800,8 +355113,7 @@ impl<'de> ::serde::Deserialize<'de> for UserContextAccountId {
 #[doc = "      \"type\": \"string\","]
 #[doc = "      \"enum\": ["]
 #[doc = "        \"business\","]
-#[doc = "        \"personal\","]
-#[doc = "        \"unknown\""]
+#[doc = "        \"personal\""]
 #[doc = "      ],"]
 #[doc = "      \"x-revturbine-data-classification\": \"unrestricted\""]
 #[doc = "    },"]
@@ -354233,8 +355545,7 @@ impl ::std::convert::TryFrom<::std::string::String> for UserContextBuiltinDimens
 #[doc = "  \"type\": \"string\","]
 #[doc = "  \"enum\": ["]
 #[doc = "    \"business\","]
-#[doc = "    \"personal\","]
-#[doc = "    \"unknown\""]
+#[doc = "    \"personal\""]
 #[doc = "  ],"]
 #[doc = "  \"x-revturbine-data-classification\": \"unrestricted\""]
 #[doc = "}"]
@@ -354257,15 +355568,12 @@ pub enum UserContextBuiltinDimensionsEmailType {
     Business,
     #[serde(rename = "personal")]
     Personal,
-    #[serde(rename = "unknown")]
-    Unknown,
 }
 impl ::std::fmt::Display for UserContextBuiltinDimensionsEmailType {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
             Self::Business => f.write_str("business"),
             Self::Personal => f.write_str("personal"),
-            Self::Unknown => f.write_str("unknown"),
         }
     }
 }
@@ -354275,7 +355583,6 @@ impl ::std::str::FromStr for UserContextBuiltinDimensionsEmailType {
         match value {
             "business" => Ok(Self::Business),
             "personal" => Ok(Self::Personal),
-            "unknown" => Ok(Self::Unknown),
             _ => Err("invalid value".into()),
         }
     }
@@ -354803,8 +356110,7 @@ impl ::std::convert::From<bool> for UserContextCustomValue {
 #[doc = "          \"type\": \"string\","]
 #[doc = "          \"enum\": ["]
 #[doc = "            \"business\","]
-#[doc = "            \"personal\","]
-#[doc = "            \"unknown\""]
+#[doc = "            \"personal\""]
 #[doc = "          ]"]
 #[doc = "        }"]
 #[doc = "      },"]
@@ -355493,8 +356799,7 @@ impl ::std::convert::TryFrom<::std::string::String>
 #[doc = "      \"type\": \"string\","]
 #[doc = "      \"enum\": ["]
 #[doc = "        \"business\","]
-#[doc = "        \"personal\","]
-#[doc = "        \"unknown\""]
+#[doc = "        \"personal\""]
 #[doc = "      ]"]
 #[doc = "    }"]
 #[doc = "  },"]
@@ -355520,8 +356825,7 @@ pub struct UserContextCustomerBuiltinDimensionsEmailType {
 #[doc = "  \"type\": \"string\","]
 #[doc = "  \"enum\": ["]
 #[doc = "    \"business\","]
-#[doc = "    \"personal\","]
-#[doc = "    \"unknown\""]
+#[doc = "    \"personal\""]
 #[doc = "  ]"]
 #[doc = "}"]
 #[doc = r" ```"]
@@ -355543,15 +356847,12 @@ pub enum UserContextCustomerBuiltinDimensionsEmailTypeValue {
     Business,
     #[serde(rename = "personal")]
     Personal,
-    #[serde(rename = "unknown")]
-    Unknown,
 }
 impl ::std::fmt::Display for UserContextCustomerBuiltinDimensionsEmailTypeValue {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
             Self::Business => f.write_str("business"),
             Self::Personal => f.write_str("personal"),
-            Self::Unknown => f.write_str("unknown"),
         }
     }
 }
@@ -355561,7 +356862,6 @@ impl ::std::str::FromStr for UserContextCustomerBuiltinDimensionsEmailTypeValue 
         match value {
             "business" => Ok(Self::Business),
             "personal" => Ok(Self::Personal),
-            "unknown" => Ok(Self::Unknown),
             _ => Err("invalid value".into()),
         }
     }

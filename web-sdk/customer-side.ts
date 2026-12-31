@@ -13,7 +13,7 @@ import { warnUnboundPrices, selectedCheckoutUnavailable, type RevTurbineCheckout
 export { RevTurbineCheckoutUnavailableError } from './checkout-availability';
 export type { RevTurbineCheckoutSelection } from './checkout-availability';
 import { DomainProviderRegistry } from './providers/registry';
-import { registerPlacementProviderReader } from './placements/provider-access';
+import { registerPlacementProviderReader, registerStaleTokenReader } from './placements/provider-access';
 import { ServerUserContextProvider } from './providers/server-user-context-provider';
 import {
   composeEffectiveExperimentContext,
@@ -215,6 +215,7 @@ import {
   NO_TRIAL_PROVIDER_NOTICE,
   USER_GRAIN_SIGNUP_SOURCES,
   resolveTrialRevision,
+  stampSignupEmailType,
   type AccountCreatedPayload,
   type TrialEpisodeFacts,
   type TrialRevisionLabels,
@@ -4448,6 +4449,13 @@ export class RevTurbineCustomerSdk {
   private sessionStartedAtMs: number | null = null;
   private readonly usageLimitByEntitlement = new Map<string, { limit: number; warningPercent: number }>();
   private readonly usageTokenPrefixByEntitlement = new Map<string, string>();
+  /**
+   * When the app last supplied each value in this session, by `custom:<key>`
+   * or `usage:<entitlement handle>` (ST-11960). The clock is this SDK's own at
+   * receipt; a value restored from storage or delivered by the control plane
+   * has no entry, so its age is unknown.
+   */
+  private readonly appValueReceivedAt = new Map<string, number>();
   private readonly segmentIdsByPredicateField = new Map<string, Set<string>>();
   private readonly configuredSegmentsById = new Map<string, RevTurbineConfigSegmentsItem>();
   private readonly dirtySegmentIds = new Set<string>();
@@ -4625,6 +4633,8 @@ export class RevTurbineCustomerSdk {
     this.reportServerAssignedContextKeys('init', initUser.dropped);
     this.sessionId = requestId();
     this.providerRegistry = new DomainProviderRegistry();
+    registerStaleTokenReader(this, () => this.staleContentTokens());
+    this.noteAppSuppliedValues(initUser.accepted);
     registerPlacementProviderReader(this, async () => {
       const input = this.providerResolutionInput();
       const providers = await this.providerRegistry.resolveAll(input);
@@ -5689,6 +5699,7 @@ export class RevTurbineCustomerSdk {
    */
   private dropPreviousUserState(): void {
     this.resetEmailTypeSync();
+    this.appValueReceivedAt.clear();
     this.clearTrialState();
     this.usageBalances = {};
     this.captureAppProviderState(undefined);
@@ -7542,6 +7553,68 @@ export class RevTurbineCustomerSdk {
     return tokens;
   }
 
+  /** Record that the app has just supplied these custom traits and usage values (ST-11960). */
+  private noteAppSuppliedValues(input: {
+    custom?: object | null;
+    usage?: Parameters<typeof usageAmountsFromEntries>[0] | null;
+  }): void {
+    const now = Date.now();
+    if (input.custom) {
+      for (const key of Object.keys(input.custom)) this.appValueReceivedAt.set(`custom:${key}`, now);
+    }
+    if (input.usage) {
+      for (const handle of Object.keys(usageAmountsFromEntries(input.usage))) {
+        this.appValueReceivedAt.set(`usage:${handle}`, now);
+      }
+    }
+  }
+
+  /**
+   * The declared variables whose value is too old to show (ST-11960).
+   *
+   * Only a variable the Playbook declares with `max_age_seconds`, and whose
+   * value the app supplies, can be stale: a custom trait of the same name, or
+   * a usage variable (`<unit>_usage_current`, `_limit`, `_remaining`,
+   * `_percent`, and the unprefixed `usage_*` forms). Its age is the time since
+   * the app last supplied it in this session. A held value with no such record
+   * (restored from storage, or delivered by the control plane) has an unknown
+   * age and counts as stale: an unknown age is never read as fresh. Values the
+   * SDK works out itself (plan, price, trial, recommendation) and values
+   * passed to a component at render are not app-held and never stale.
+   */
+  private staleContentTokens(now: number = Date.now()): string[] {
+    const declared = this.getConfiguredPlaybook()?.personalization_tokens ?? [];
+    const stale: string[] = [];
+    for (const variable of declared) {
+      const maxAgeSeconds = variable.max_age_seconds;
+      if (typeof maxAgeSeconds !== 'number' || !(maxAgeSeconds > 0)) continue;
+      const sources = this.appValueSourcesForToken(variable.token);
+      if (sources.length === 0) continue;
+      const isStale = sources.some((source) => {
+        const receivedAt = this.appValueReceivedAt.get(source);
+        return receivedAt === undefined || now - receivedAt > maxAgeSeconds * 1000;
+      });
+      if (isStale) stale.push(variable.token);
+    }
+    return stale;
+  }
+
+  /** The app-supplied values a variable is read from; empty when it is not app-held. */
+  private appValueSourcesForToken(token: string): string[] {
+    const custom = this.userContext.custom;
+    if (isRecord(custom) && Object.prototype.hasOwnProperty.call(custom, token)) return [`custom:${token}`];
+    const usage = /^(?:(.+)_)?usage_(?:current|limit|remaining|percent)$/.exec(token);
+    if (!usage) return [];
+    const handles = Object.keys(this.usageBalances);
+    const unit = usage[1];
+    // The unprefixed forms read whichever entitlement the SDK prefers, so
+    // every held balance has to be fresh for them.
+    const matching = unit === undefined ? handles : handles.filter((handle) => (
+      (this.usageTokenPrefixByEntitlement.get(handle) ?? usageTokenPrefixFromEntitlementId(handle)) === unit
+    ));
+    return matching.map((handle) => `usage:${handle}`);
+  }
+
   /**
    * Substitute the SDK-resolved plan/price/recommendation tokens into a
    * decision's content.
@@ -7558,6 +7631,10 @@ export class RevTurbineCustomerSdk {
     providers?: Awaited<ReturnType<DomainProviderRegistry['resolveAll']>>,
   ): RevTurbinePlacementDecision {
     const tokens = this.derivedContentTokens(providers);
+    // A value older than its variable's `max_age_seconds` is not written in
+    // here (ST-11960): the variable stays as authored, and the renderer gives
+    // it its fallback or withholds the message.
+    for (const stale of this.staleContentTokens()) delete tokens[stale];
     const replace = (value: string | undefined): string => typeof value === 'string'
       ? value.replace(
         /\{\{\s*(\w+)\s*\}\}/g,
@@ -9584,6 +9661,7 @@ export class RevTurbineCustomerSdk {
   /** {@link setUserContext}'s merge, on a patch already cleared of server-assigned keys. */
   private mergeAcceptedUserContext(patch: RevTurbineUserContext): void {
     let userContext = patch;
+    this.noteAppSuppliedValues(patch);
     // ST-1416: a patch cannot blank the identity. An explicit blank / non-string
     // `id` is refused exactly as `identify('')` is — dropped from the patch,
     // one typed diagnostic — so the held user stays identified.
@@ -11638,6 +11716,7 @@ export class RevTurbineCustomerSdk {
     this.reportUnusableUsageValues(balances, normalized);
     this.reportUnmatchedUsageKeys(Object.keys(normalized));
     this.usageBalances = { ...this.usageBalances, ...normalized };
+    this.noteAppSuppliedValues({ usage: normalized });
     this.recalculateDerivedUsageTraits();
     this.markSegmentsDirtyFromContextChange(previousContext, this.userContext);
     this.persistLocalRuntimeState();
@@ -12610,6 +12689,12 @@ export class RevTurbineCustomerSdk {
    * (plan 276 R-2) — emit `user_signed_up` for that; a payload whose `source`
    * names a user-grain act is rejected without emitting, and the result says so.
    *
+   * Pass `email_type` (`business` or `personal`) to say what kind of address
+   * the creating user signed up with, or pass their `email` and the SDK works
+   * it out. Your own `email_type` wins. Only the type is sent; the address
+   * never is (ST-1810). With neither, the event carries no email type and
+   * analytics reads it as `business`.
+   *
    * @public
    */
   async recordAccountCreated(payload: AccountCreatedPayload): Promise<{ recorded: boolean; reason: string | null }> {
@@ -12620,7 +12705,8 @@ export class RevTurbineCustomerSdk {
       );
       return { recorded: false, reason: 'user_grain_signup_is_not_account_creation' };
     }
-    await this.emitPlatformEvent('account_created', payload);
+    // ST-1810: only the email type goes on the wire, never the address.
+    await this.emitPlatformEvent('account_created', stampSignupEmailType(payload));
     return { recorded: true, reason: null };
   }
 
@@ -13254,6 +13340,7 @@ export class RevTurbineCustomerSdk {
       );
     }
 
+    this.noteAppSuppliedValues(ctx);
     if (ctx.usage) {
       this.usageBalances = { ...this.usageBalances, ...usageAmountsFromEntries(ctx.usage) };
     }
@@ -13368,6 +13455,7 @@ export class RevTurbineCustomerSdk {
       personalization: {},
     };
     this.usageBalances = {};
+    this.appValueReceivedAt.clear();
     // BL-0417: so is the SDK-held trial status (server-derived / hydrated) and
     // which trial source was newest — the next user starts with no trial.
     this.clearTrialState();
