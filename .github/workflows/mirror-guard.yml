@@ -56,7 +56,10 @@ jobs:
       fetch-depth: 0
       command: |
         # Default-deny mirror. Directory prefixes (trailing slash) + exact files.
-        MIRRORED_DIRS="core/ web-sdk/ server-node/ server-python/ pages-build/ docs/guides/"
+        # .handover/ holds the records of the built artifacts the sync hands over with the source
+        # (which tarball release-npm.yml publishes, which site the docs workflows deploy): only a
+        # sync commit may change them.
+        MIRRORED_DIRS="core/ web-sdk/ server-node/ server-python/ pages-build/ docs/guides/ .handover/"
         MIRRORED_FILES="docs/README.md docs/sdk-integration-points.md"
         # Authorized sync identity (committer email) + allowed commit-subject prefixes.
         SYNC_COMMITTER_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
