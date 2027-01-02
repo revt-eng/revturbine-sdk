@@ -36,6 +36,23 @@ const webSdk = JSON.parse(readFileSync(webSdkPath, 'utf8'));
 const root = JSON.parse(readFileSync(rootPath, 'utf8'));
 const webDeps = { ...webSdk.dependencies, ...webSdk.devDependencies };
 
+// A published version is the only thing the root install can resolve. Once web-sdk links these
+// packages from revturbine-sdk-internal's workspace (`workspace:*`), there is no version to copy:
+// that source is not built in this repository at all (its builds are handed over prebuilt, see
+// scripts/fetch-handover.mjs), and a `workspace:*` in this root manifest would only break the
+// root install. Leave the root pins as they are.
+const LOCAL = /^(workspace|link|file|portal):/;
+const local = PINNED.filter((name) => LOCAL.test(String(webDeps[name] ?? '')));
+if (local.length > 0) {
+  const message = `web-sdk links ${local.join(', ')} from a workspace (${local.map((name) => webDeps[name]).join(', ')}): there is no published pin to sync.`;
+  if (check) {
+    console.log(`${message} Root pins are not compared.`);
+    process.exit(0);
+  }
+  console.log(`${message} Root pins left unchanged.`);
+  process.exit(0);
+}
+
 root.dependencies ??= {};
 const changes = [];
 for (const name of PINNED) {

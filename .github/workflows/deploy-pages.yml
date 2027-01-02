@@ -10,6 +10,10 @@ name: Deploy Pages
 # effectively rebuilds the docs once per release. workflow_dispatch allows a
 # manual rebuild.
 #
+# The site itself is built in revturbine-sdk-internal and handed over prebuilt
+# (.handover/docs.json; see the "Fetch and verify" step). The install and build
+# steps remain for a checkout with no hand-over record.
+#
 # Build and deploy are separate jobs: deploy-pages looks the artifact up right away,
 # and in the job that uploaded it GitHub's listing sometimes does not show it yet
 # (actions/deploy-pages#451).
@@ -24,6 +28,7 @@ on:
       - 'web-sdk/**'
       - 'core/**'
       - 'package.json'
+      - '.handover/docs.json'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 
@@ -44,9 +49,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -54,7 +56,23 @@ jobs:
           registry-url: https://npm.pkg.github.com
           scope: '@revt-eng'
 
+      # revturbine-sdk-internal builds the site from source and hands it over: the mirror's sync
+      # commit records the bundle in .handover/docs.json (file, sha256) and uploads it to this
+      # repository's `build-handover` release. This downloads that file, refuses it unless it is
+      # the recorded bytes, and unpacks it where the build would have written the site
+      # (scripts/fetch-handover.mjs). The install and build steps below then do not run, and no
+      # GitHub Packages token is read. With no record, the site is built here from the mirrored
+      # source, as before the hand-over (`mode == 'source'`).
+      - name: Fetch and verify the handed-over site
+        id: handover
+        run: node scripts/fetch-handover.mjs docs --bundle github-pages --out "$RUNNER_TEMP/handover" --extract pages-build/dist
+
+      - name: Setup pnpm
+        if: steps.handover.outputs.mode == 'source'
+        uses: pnpm/action-setup@v4
+
       - name: Sync root @revt-eng/* pins from web-sdk (prevents hoist drift)
+        if: steps.handover.outputs.mode == 'source'
         # web-sdk is mirror-synced from revturbine-sdk-internal; the root manifest
         # is public-owned and drifts. Derive the root pins from web-sdk before the
         # root install so the hoisted @revt-eng/* can never lag what the SDK builds
@@ -62,11 +80,13 @@ jobs:
         run: node scripts/sync-root-pins.mjs
 
       - name: Install root deps (hoists @revt-eng/* for web-sdk resolution)
+        if: steps.handover.outputs.mode == 'source'
         run: pnpm install --no-frozen-lockfile --ignore-scripts
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install pages-build deps
+        if: steps.handover.outputs.mode == 'source'
         working-directory: pages-build
         run: pnpm install --no-frozen-lockfile
         env:
@@ -76,6 +96,7 @@ jobs:
         uses: actions/configure-pages@v5
 
       - name: Build static site
+        if: steps.handover.outputs.mode == 'source'
         # astro.config derives base from GITHUB_REPOSITORY → /revturbine-sdk/ when
         # PAGES_BASE is unset, which matches the github.io project-pages URL.
         working-directory: pages-build

@@ -4,13 +4,28 @@ name: Publish to npm
 # @revturbine/sdk with build provenance, on a v* release tag (pushed here by the
 # source-mirror pipeline in revturbine-sdk-internal).
 #
-# The build bundles all @revt-eng/* deps (web-sdk tsup `noExternal`), so the
-# published package is self-contained — only react/react-dom are peers.
+# The package is self-contained: every @revt-eng/* dependency is bundled into it
+# (web-sdk tsup `noExternal`), and only react/react-dom are peers.
 #
-# Build-time deps (@revt-eng/*, tsup, typescript) come from GitHub Packages via
-# web-sdk/.npmrc + GITHUB_TOKEN. The publish itself targets npmjs through npm trusted publishing (OIDC).
+# WHAT IS PUBLISHED. revturbine-sdk-internal builds the tarball from source and
+# hands it over: the mirror's sync commit records it in .handover/npm.json
+# (release tag, file, sha256) and uploads the file to this repository's
+# `build-handover` release. The `resolve` job downloads that file and refuses it
+# unless it is the recorded bytes and is @revturbine/sdk at the tag's version
+# (scripts/fetch-handover.mjs); `publish-tarball` publishes exactly that file.
+# Nothing is installed or built here on that path and no GitHub Packages token
+# is read.
 #
-# Needs no npm token: the trusted publisher on @revturbine/sdk names this workflow file.
+# A tag with no handed-over tarball (its .handover/npm.json is absent or names
+# another tag) is built here from the mirrored source, as every release was
+# before the hand-over: `publish-source`. That path reads the @revt-eng/* build
+# dependencies from GitHub Packages, so it works only for source that still pins
+# published versions; for source that links them from a workspace the `resolve`
+# job fails and says to run the mirror again.
+#
+# The publish targets npmjs through npm trusted publishing (OIDC). It needs no
+# npm token: the trusted publisher on @revturbine/sdk names this workflow file,
+# so both publishing jobs live here. Renaming the file breaks publishing.
 
 on:
   push:
@@ -24,16 +39,124 @@ on:
 
 permissions:
   contents: read
-  packages: read # read @revt-eng/* build deps from GitHub Packages
-  id-token: write # npm provenance
 
 concurrency:
   group: npm-publish
   cancel-in-progress: false
 
 jobs:
-  publish:
+  # Which path this tag takes, and the verified tarball when one was handed over.
+  resolve:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      mode: ${{ steps.handover.outputs.mode }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Resolve version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "$EVENT" = "push" ]; then TAG="$GITHUB_REF_NAME"; else TAG="$INPUT_TAG"; fi
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$TAG' is not a release tag (v<x.y.z>)."
+            exit 1
+          fi
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "Resolved version: ${TAG#v}"
+
+      - name: Fetch and verify the handed-over tarball
+        id: handover
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: node scripts/fetch-handover.mjs npm --tag "v$VERSION" --out "$RUNNER_TEMP/handover"
+
+      - name: Keep the verified tarball for the publish job
+        if: steps.handover.outputs.mode == 'handover'
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-tarball
+          path: ${{ steps.handover.outputs.path }}
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0
+
+  # The handed-over tarball, as verified. No install, no build, no GitHub Packages.
+  publish-tarball:
+    needs: resolve
+    if: needs.resolve.outputs.mode == 'handover'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing and provenance
+    steps:
+      - name: Checkout (the record, to check the tarball once more)
+        uses: actions/checkout@v4
+
+      - name: Setup Node (npm registry for publish)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Download the verified tarball
+        uses: actions/download-artifact@v4
+        with:
+          name: npm-tarball
+          path: ${{ runner.temp }}/npm-tarball
+
+      - name: The tarball is the recorded one
+        id: tarball
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=("$RUNNER_TEMP"/npm-tarball/*.tgz)
+          [ "${#files[@]}" -eq 1 ] || { echo "::error::Expected one tarball, found ${#files[@]}."; exit 1; }
+          want="$(node -p "require('./.handover/npm.json').sha256")"
+          have="$(sha256sum "${files[0]}" | cut -d' ' -f1)"
+          [ "$want" = "$have" ] || { echo "::error::The tarball's sha256 is $have; .handover/npm.json records $want."; exit 1; }
+          [ "$(tar -xzOf "${files[0]}" package/package.json | node -p 'const m = JSON.parse(require("fs").readFileSync(0, "utf8")); m.name + "@" + m.version')" = "@revturbine/sdk@$VERSION" ] \
+            || { echo "::error::The tarball is not @revturbine/sdk@$VERSION."; exit 1; }
+          echo "path=${files[0]}" >> "$GITHUB_OUTPUT"
+          echo "Publishing @revturbine/sdk@$VERSION, sha256 $have."
+
+      - name: Use an npm that supports trusted publishing
+        # npm trusted publishing (OIDC) needs npm 11.5.1 or newer; Node 22 ships npm 10.
+        run: |
+          npm install --global npm@^11.5.1
+          npm --version
+
+      - name: Publish the handed-over tarball to npm (public, with provenance)
+        # Authenticates with npm trusted publishing (OIDC, `id-token: write`
+        # above); there is no npm token. The trusted publisher for @revturbine/sdk
+        # names this file, release-npm.yml: renaming it breaks publishing.
+        env:
+          TARBALL: ${{ steps.tarball.outputs.path }}
+        run: npm publish "$TARBALL" --provenance --access public
+
+  # A tag without a handed-over tarball: the build this workflow ran for every release before
+  # the hand-over, from the mirrored source and the @revt-eng/* versions it pins.
+  publish-source:
+    needs: resolve
+    if: needs.resolve.outputs.mode == 'source'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read # read @revt-eng/* build deps from GitHub Packages
+      id-token: write # npm provenance
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -62,17 +185,6 @@ jobs:
         run: |
           echo '@revt-eng:registry=https://npm.pkg.github.com' >> "$NPM_CONFIG_USERCONFIG"
           echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> "$NPM_CONFIG_USERCONFIG"
-
-      - name: Resolve version
-        id: version
-        run: |
-          if [ "${{ github.event_name }}" = "push" ]; then
-            TAG="${GITHUB_REF_NAME}"
-          else
-            TAG="${{ inputs.tag }}"
-          fi
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
-          echo "Resolved version: ${TAG#v}"
 
       - name: Sync root @revt-eng/* pins from web-sdk (prevents hoist drift)
         # web-sdk is mirror-synced from revturbine-sdk-internal; the root manifest
@@ -118,6 +230,8 @@ jobs:
 
       - name: Prepare public package manifest
         working-directory: web-sdk
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
         run: |
           npm pkg set name=@revturbine/sdk
           npm pkg set publishConfig.registry=https://registry.npmjs.org
@@ -130,7 +244,7 @@ jobs:
           # scripts reference internal-only ../scripts and ../revturbine-web; drop
           # them from the published manifest (the package ships built dist only).
           npm pkg delete scripts
-          npm version "${{ steps.version.outputs.version }}" --no-git-tag-version --allow-same-version
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
 
       - name: Use an npm that supports trusted publishing
         # npm trusted publishing (OIDC) needs npm 11.5.1 or newer; Node 22 ships
