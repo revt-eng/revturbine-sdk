@@ -23,6 +23,7 @@ import type {
   ServerUserContextAssignment,
   ServerUserBuiltinDimensions,
   ServerBuiltinDimensionsWrite,
+  ServerHeldContextWrite,
 } from '@revt-eng/schema';
 
 export type {
@@ -209,6 +210,74 @@ export type DimensionWriteErrorReason =
   | 'unauthorized'
   | 'forbidden'
   | 'unknown_dimension_value'
+  | 'request_failed';
+
+// ---------------------------------------------------------------------------
+// Server-held context for absent users (ST-1818) — server-only capability
+// ---------------------------------------------------------------------------
+
+/**
+ * What {@link RevTurbineServer.setServerHeldContext} writes for one user: the
+ * plan, usage and approved custom traits your backend holds, which a scheduled
+ * (out-of-app) slot reads while the user is away.
+ *
+ * Every field is optional, and a field you do not name is left as stored.
+ * The shapes are the control plane's (`ServerHeldContextWrite` in
+ * `@revt-eng/schema`); only `observedAt` is renamed and typed as a `Date`.
+ */
+export interface ServerHeldContextInput {
+  /** The user's plan, or `null` to clear the stored plan. */
+  plan?: ServerHeldContextWrite['plan'];
+  /**
+   * Usage by entitlement handle (a credit balance is the entry of a credits
+   * entitlement). `null` clears one entry; entries you do not name are kept.
+   * An empty map names nothing.
+   */
+  usage?: ServerHeldContextWrite['usage'];
+  /**
+   * Approved custom traits by trait handle. `null` clears one trait; traits
+   * you do not name are kept. An empty map names nothing.
+   */
+  custom?: ServerHeldContextWrite['custom'];
+  /**
+   * When your system observed these values. Omit it and RevTurbine uses the
+   * time it received the write. It may be earlier than now, never later.
+   */
+  observedAt?: Date;
+}
+
+/**
+ * Why a server-held context write
+ * ({@link RevTurbineServer.setServerHeldContext}) was refused:
+ *
+ * - `invalid_request` — the SDK refused the input before sending (no
+ *   `status`; `code` is one of the lower-case codes below), or the control
+ *   plane answered 400, or 422 with a code not listed here.
+ * - `unauthorized` (401) — missing or invalid credential.
+ * - `forbidden` (403) — the credential is not a **server** key.
+ * - `observed_at_in_future` (422, code `OBSERVED_AT_IN_FUTURE`).
+ * - `unknown_entitlement` (422, code `UNKNOWN_ENTITLEMENT`) — a usage entry
+ *   names no current entitlement of the tenant.
+ * - `unapproved_trait` (422, code `UNAPPROVED_TRAIT`) — a custom trait is not
+ *   an approved custom personalization variable.
+ * - `conflict` (409, code `SERVER_HELD_WRITE_CONFLICT`) — the stored values
+ *   changed while this write was merged. Send it again; a repeat is harmless.
+ * - `request_failed` — any other status, a transport failure (no `status`,
+ *   code `transport_failed`) or an unreadable success body (code
+ *   `invalid_response`).
+ *
+ * Codes the SDK sets itself when nothing was sent: `user_id_required`,
+ * `unknown_field`, `empty_write`, `observed_at_invalid`, `invalid_number`,
+ * `invalid_body`.
+ */
+export type ServerHeldContextErrorReason =
+  | 'invalid_request'
+  | 'unauthorized'
+  | 'forbidden'
+  | 'observed_at_in_future'
+  | 'unknown_entitlement'
+  | 'unapproved_trait'
+  | 'conflict'
   | 'request_failed';
 
 // ---------------------------------------------------------------------------

@@ -38,6 +38,13 @@
  * // RevTurbine enrichment may supersede, or pinned with { override: true }.
  * await server.setBuiltinDimensions('user_123', { subscription_state: 'paid' }, { override: true });
  *
+ * // Plan, usage and approved traits for users who are away (ST-1818): what a
+ * // scheduled slot reads. null clears a value.
+ * await server.setServerHeldContext('user_123', {
+ *   plan: { handle: 'pro', name: 'Pro' },
+ *   observedAt: new Date(),
+ * });
+ *
  * // The control plane's built-in dimensions for local evaluation (BL-0366):
  * // overlaid on the app's own values, the server value wins (PD-3).
  * const { builtin_dimensions } = await server.getBuiltinDimensions('user_123');
@@ -50,6 +57,7 @@ export {
   RevTurbineSeatAssignmentError,
   RevTurbineDimensionWriteError,
   RevTurbineBuiltinDimensionsError,
+  RevTurbineServerHeldContextError,
 } from './client';
 export type {
   RevTurbineServerOptions,
@@ -74,6 +82,8 @@ export type {
   DimensionWriteErrorReason,
   BuiltinDimensionsErrorReason,
   ServerUserBuiltinDimensions,
+  ServerHeldContextInput,
+  ServerHeldContextErrorReason,
 } from './types';
 
 // Local evaluation using core DecisionEngine

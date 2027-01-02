@@ -46,6 +46,14 @@ engine the client SDKs run, so it decides identically.
   browser. Throws `RevTurbineSeatAssignmentError` (`reason`:
   `unknown_seat_type` on 422, `forbidden` on 403, …).
 
+- `setServerHeldContext(userId, { plan?, usage?, custom?, observedAt? })` — Send
+  the plan, usage (by entitlement handle) and approved custom traits you hold
+  for a user, for scheduled slots to read while the user is away (ST-1818).
+  `null` clears a value; a value you do not name is kept. The body is sent as
+  canonical JSON, the same bytes the Python and Rust SDKs send. Throws
+  `RevTurbineServerHeldContextError` (`reason`: `observed_at_in_future`,
+  `unknown_entitlement`, `unapproved_trait` on 422, `conflict` on 409, …).
+
 ### `LocalEvaluationServer`
 
 - `evaluate(request)` — Evaluate placements and entitlements locally against a

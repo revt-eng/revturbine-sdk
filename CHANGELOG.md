@@ -47,6 +47,197 @@ also require a changelog entry.
 
 ## Unreleased
 
+- **Python and Rust `create_client_session` sends and returns the generated
+  client-session models** (ST-12122). The call was never in a published
+  version. Node's `createClientSession` is unchanged.
+  - **What changed.** The request is built as the generated
+    `ServerClientSessionCreate` and the answer is read as the generated
+    `ServerClientSession` (`revturbine.types` / `revturbine::types`, vendored
+    from Scaffold `358e44e1`, version 0.1.568). Python keeps
+    `create_client_session(subject, *, environment_id=None, surface=None,
+    capabilities=None)` and also takes a `ServerClientSessionCreate` in place
+    of the subject. Rust takes `impl TryInto<ServerClientSessionCreate>`: a
+    subject (`&str`, `String`), `serde_json::json!({ "subject": …,
+    "environment_id": …, "surface": …, "capabilities": […] })`, or the
+    generated type, owned or borrowed. Rust's hand-written
+    `CreateClientSessionInput` is removed.
+  - **The result keeps the token out of logs.** `ClientSessionResult` is now
+    the generated model with one difference: Python's is a subclass of
+    `ServerClientSession` whose `repr()` and `str()` leave `client_token` out;
+    Rust's wraps `ServerClientSession` with a `Debug` that leaves it out, and
+    gives `client_token()`, `expires_at()` and `into_inner()`. `expires_at` is
+    a date-time (`datetime` with a timezone, `chrono::DateTime<Utc>`), not
+    text. A field a newer control plane adds to the answer is ignored; an
+    answer without a token or with an `expires_at` that is not an RFC 3339
+    date-time with a zone is `ClientSessionError` with code
+    `invalid_response`.
+  - **Refused before sending.** A request the generated model does not accept
+    is `ClientSessionError` with no status and code `invalid_body`: a subject
+    that is empty or only white space, an `environment_id` outside
+    `^[a-z][a-z0-9-]{1,31}$`, and in Rust's JSON form an unknown field. Node
+    sends such a request and the control plane answers 400.
+  - **Same bytes as Node.** The body is the generated model written in Node's
+    key order (`subject`, `environment_id`, `surface`, `capabilities`), and
+    `capabilities` is always sent: `["context:read"]`
+    (`CLIENT_SESSION_DEFAULT_CAPABILITIES`, exported by both) when none is
+    named, an empty list as given.
+  - **Python typing.** The vendored models now write every optional field as
+    `Field(default=…)`, so mypy reads them as optional without pydantic's
+    mypy plugin. The SDK's own `plugins = ["pydantic.mypy"]` line is removed
+    and `mypy --strict` passes without it.
+  - **Proving tests.** `server-python/tests/test_server_key_calls.py`,
+    `server-rust/tests/server_key_calls.rs` (request bytes, an answer with
+    extra fields, the refusals before sending, formatting never prints the
+    token) and the parity corpus
+    `tests/parity/fixtures/server_key_calls_request.json` (ts ≡ py ≡ rs).
+
+- **The Python and Rust server-key calls take and return the generated models**
+  (ST-12122; Kent, 2026-12-31: "Not returning the correct generated types is
+  unacceptable. Fix it."). None of these calls was in a published version.
+  - **What changed.** `set_server_held_context`, `assign_seat_type` and
+    `set_builtin_dimensions` return `ServerUserContextAssignment`, and
+    `get_builtin_dimensions` returns `ServerUserBuiltinDimensions`, both from
+    `revturbine.types` / `revturbine::types`. They returned a `dict` and a
+    `serde_json::Map`. `set_server_held_context` takes the generated
+    `ServerHeldContextWrite`: Rust's hand-written `ServerHeldContextInput` is
+    removed, and Python validates a mapping into the model before sending.
+    `set_builtin_dimensions` and `assign_seat_type` also take a generated
+    `ServerBuiltinDimensionsWrite`.
+  - An answer that is not the generated model (a missing field, a value
+    outside the vocabulary) is the call's own error with code
+    `invalid_response`. The response models (`ServerUserContextAssignment`,
+    `ServerUserBuiltinDimensions`) are open: a field a control plane newer
+    than the SDK adds, at the root or nested, is ignored, so such an answer
+    still reads. Node returns an answer as it came. The request models stay
+    closed: an unknown field is refused before anything is sent.
+  - The body `set_server_held_context` sends is built as the generated
+    request model `ServerHeldContextUpsert` (the write plus `user_id`).
+  - Python refuses, before sending, a held-context mapping the generated model
+    refuses (`invalid_request`, code `invalid_body`).
+  - Still hand-written, because the generated models cannot express them:
+    Rust's `BuiltinDimensionsWrite` and Python's mapping form of the
+    dimension writes (a `null` clear, the caller's key order and a value the
+    control plane is left to refuse); the `user_id` / `seat_type_handle` /
+    `override` envelope of the seat and dimension writes to
+    `POST /api/sdk/user-contexts`; and the millisecond text of `observed_at`
+    (`…:00.000Z`, as JavaScript's `toISOString` writes it: the generated
+    serializers write `…:00Z`). The bytes sent are unchanged.
+  - **Proving tests:** `server-python/tests/test_server_held_context.py`,
+    `server-python/tests/test_server_key_calls.py`,
+    `server-rust/tests/server_held_context.rs`,
+    `server-rust/tests/server_key_calls.rs`, and the
+    `server_held_context_request` and `server_key_calls_request` parity
+    fixtures (the request half of every TypeScript snapshot is unchanged).
+
+- **Behaviour change (Python and Rust): a user in a trial with no plan gets
+  plan state, so trial placements fire** (ST-12122; Scaffold core
+  `trialStatusCarriesData`).
+  - **What changed.** For a user context with a `trial_status` and no plan
+    handle or add-ons, Python built no plan state, so no trial trigger could
+    fire; Rust built an empty plan for any trial status, including the
+    untouched `{ "in_trial": false }`. Both now do what Scaffold core and the
+    browser SDK do: when the trial carries data (`in_trial` is true, or any of
+    `trial_limit_type`, `progress_percent`, `days_remaining`, `day_number`,
+    `state`, `usage_entitlement_handle`, `usage_consumed`, `usage_limit` is
+    set), the user gets plan state with an empty plan handle plus the plan
+    name, billing period and payment signals the context carries, and the
+    trial fields on top. `{ "in_trial": false }` alone adds none.
+  - Rust: new `revturbine::overlay_trial_status_on_providers` and
+    `revturbine::trial_status_carries_data`.
+  - **Check your integration if** it evaluates trial placements in Python for
+    users with no plan (they now fire), or read an empty plan state in Rust for
+    a user whose trial status was only `{ "in_trial": false }`.
+  - **Landed in / Fail-closed in:** the next release.
+  - **Proving tests:** the `trial_only_user_time_mode`,
+    `trial_only_user_state_only` and `trial_only_user_untouched_default` parity
+    fixtures, `server-python/tests/test_trial_overlay_upsert.py` and
+    `server-rust/src/sdk.rs`.
+
+- The vendored generated types (`revturbine.types`, `revturbine::types`) are
+  copied from a revturbine-scaffold checkout, and
+  `scripts/vendored-types.record.json` records the Scaffold commit and the
+  sha256 of each file. They now carry `ServerHeldContextWrite` and the other
+  models above. `pnpm check:vendored-types` no longer reads the registry.
+
+- **New: the Python and Rust server clients make the four server-key calls the
+  Node client already had** (ST-12122; Kent, 2026-12-31: "SDKs must maintain
+  language parity"). On `RevTurbineServer` in `revturbine.server` (Python) and
+  `revturbine::server` (Rust), named as the Node methods are, in snake_case:
+
+  | Node | Python and Rust | Request | Error (Python and Rust) |
+  |---|---|---|---|
+  | `createClientSession` | `create_client_session` | `POST /api/sdk/client-sessions` | `ClientSessionError` |
+  | `assignSeatType` | `assign_seat_type` | `POST /api/sdk/user-contexts` | `SeatAssignmentError` |
+  | `setBuiltinDimensions` | `set_builtin_dimensions` | `POST /api/sdk/user-contexts` | `DimensionWriteError` |
+  | `getBuiltinDimensions` | `get_builtin_dimensions` | `GET /api/sdk/user-contexts/{userId}/builtin-dimensions` | `BuiltinDimensionsError` |
+
+  - Each sends the method, path and body bytes the Node client sends (the body
+    is `JSON.stringify` of Node's object, in Node's key order, not canonical
+    JSON) and reports the same `reason` values: `invalid_request`,
+    `unauthorized`, `forbidden`, `unknown_seat_type`,
+    `unknown_dimension_value`, `request_failed`. A refused mint carries the
+    status and no reason, as in Node.
+  - Python: `create_client_session(subject, *, environment_id=None,
+    surface=None, capabilities=None)` returns `ClientSessionResult` (the
+    generated `ServerClientSession`; see the first entry above);
+    `assign_seat_type(user_id, seat_type_handle, *, builtin_dimensions=None,
+    override=False)`, `set_builtin_dimensions(user_id, dimensions, *,
+    override=False)` return the generated `ServerUserContextAssignment`, and
+    `get_builtin_dimensions(user_id)` the generated
+    `ServerUserBuiltinDimensions` (see the generated-types entry above).
+  - Rust: `create_client_session(impl TryInto<ServerClientSessionCreate>)`
+    returns `ClientSessionResult` (see the first entry above); `assign_seat_type(user_id, Option<&str>,
+    &AssignSeatTypeOptions)`, `set_builtin_dimensions(user_id,
+    impl Into<BuiltinDimensionsWrite>, override_)` return the generated
+    `ServerUserContextAssignment`, and `get_builtin_dimensions(user_id)` the
+    generated `ServerUserBuiltinDimensions`.
+    `BuiltinDimensionsWrite::new().set(..).clear(..)` keeps the order you name
+    the dimensions in.
+  - Where Python and Rust differ from Node, on purpose: they send the key to an
+    `https` endpoint only and check its shape; they take the tenant from the
+    key and send no `x-tenant-id`; a success answer that is not a JSON object
+    (or not a session) is a typed error with code `invalid_response`, where
+    Node throws a `TypeError`; a transport failure is a typed error with code
+    `transport_failed`; and `get_builtin_dimensions` refuses the user ids `.`
+    and `..` (`user_id_invalid`), which Node's URL parser folds into the path.
+    Node's behaviour is unchanged.
+  - The transport seam of both clients now carries a method: Python's
+    `ServerRequest` gains `method` (default `"POST"`); Rust's `ServerRequest`
+    gains `method` and `headers()`, and `ServerTransport::post` is renamed
+    `send`. Neither was in a published version. No dependency was added.
+  - **Proving tests:** `server-python/tests/test_server_key_calls.py`,
+    `server-rust/tests/server_key_calls.rs`, and the
+    `server_key_calls_request` parity fixture, which drives the shipped client
+    of each language and compares method, URL, headers, body and outcome.
+
+- **New: the server SDKs send the plan, usage and traits you hold for users who
+  are away** (ST-1818). A scheduled, out-of-app slot can only use what your
+  server last sent. Node: `RevTurbineServer.setServerHeldContext(userId,
+  { plan?, usage?, custom?, observedAt? })`, error
+  `RevTurbineServerHeldContextError`, types `ServerHeldContextInput` and
+  `ServerHeldContextErrorReason`. Python: `revturbine.server.RevTurbineServer
+  .set_server_held_context(user_id, {...})`, error `ServerHeldContextError`.
+  Rust: `revturbine::server::RevTurbineServer::set_server_held_context(user_id,
+  &ServerHeldContextWrite)` (the generated `revturbine::types` model), error
+  `ServerHeldContextError`.
+  - Calls `POST /api/sdk/user-contexts` with the server key. `null` / `None`
+    clears a value; a value you do not name is kept. `usage` keys must be
+    current entitlements and `custom` traits must be approved custom
+    personalization variables.
+  - The three SDKs check the same things before sending, send the same
+    canonical JSON bytes and report the same `reason` values. Additive: no
+    existing export changed.
+  - Python and Rust gain their first server-key client. The other Node
+    server-key calls (`createClientSession`, `assignSeatType`,
+    `setBuiltinDimensions`, `getBuiltinDimensions`) follow in the entry above
+    (ST-12122). Both send the key to an `https` endpoint only. Rust's built-in transport is
+    behind the existing `connected-delivery` feature; no dependency was added
+    in any language.
+  - **Proving tests:** `tests/server-node-set-server-held-context.test.ts`,
+    `server-python/tests/test_server_held_context.py`,
+    `server-rust/tests/server_held_context.rs`, and the
+    `server_held_context_request` parity fixture.
+
 - **Behaviour change: Email Type is `business` or `personal`; `unknown` is
   retired and your own value wins over the classifier** (ST-1810).
   - **What changed:** the built-in Email Type vocabulary was `business`,

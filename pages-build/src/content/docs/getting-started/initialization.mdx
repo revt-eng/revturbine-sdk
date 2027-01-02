@@ -225,7 +225,10 @@ export const revturbineServer = new RevTurbineServer({
 `RevTurbineServer` does not evaluate anything. What it can do: mint client
 sessions (`clientSessions.create`), assign a seat type (`assignSeatType`),
 write built-in dimensions (`setBuiltinDimensions`) and read them back
-(`getBuiltinDimensions`). The server key stays in server code.
+(`getBuiltinDimensions`), and send the plan, usage and traits you hold for
+users who are away (`setServerHeldContext`, see
+[Server-Side Integration](/getting-started/server-side/#plan-usage-and-traits-for-users-who-are-away)).
+The server key stays in server code.
 
 <Aside type="caution" title="Keep the server key out of the browser">
 RevTurbine refuses a server key presented from a browser, and a key in a

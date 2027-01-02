@@ -65,6 +65,7 @@ pub mod rules;
 pub mod runtime;
 pub mod sdk;
 pub mod segments;
+pub mod server;
 pub mod state;
 pub mod trial_revision;
 pub mod trials;
@@ -91,7 +92,10 @@ pub use plans::format_currency_minor_units;
 /// applies. Python performs it inside the shipped package; BL-0153 closed the
 /// gap by making the crate's copy public rather than leaving it re-implemented
 /// harness-side.
-pub use sdk::overlay_trial_status_on_plan_provider;
+pub use sdk::{
+    overlay_trial_status_on_plan_provider, overlay_trial_status_on_providers,
+    trial_status_carries_data,
+};
 
 /// The crate version, kept in lockstep with the TypeScript and Python SDKs.
 ///

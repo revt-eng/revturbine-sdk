@@ -8,6 +8,7 @@ import {
   RevTurbineSeatAssignmentError,
   RevTurbineDimensionWriteError,
   RevTurbineBuiltinDimensionsError,
+  RevTurbineServerHeldContextError,
   initRevTurbine,
 } from '@revturbine/sdk/headless';
 import type {
@@ -19,6 +20,8 @@ import type {
   ServerBuiltinDimensionsWrite,
   ServerUserBuiltinDimensions,
   ServerUserContextAssignment,
+  ServerHeldContextInput,
+  ServerHeldContextErrorReason,
   ServerEntitlementResult,
   ServerEvaluationPayload,
   EntitlementResult,
@@ -38,7 +41,10 @@ export const notAny: [
   IsAny<ServerEvaluationPayload>,
   IsAny<EntitlementResult>,
   IsAny<RevTurbineServerOptions>,
-] = [false, false, false, false, false, false, false, false, false, false, false];
+  IsAny<ServerHeldContextInput>,
+  IsAny<NonNullable<ServerHeldContextInput['plan']>>,
+  IsAny<ServerHeldContextErrorReason>,
+] = [false, false, false, false, false, false, false, false, false, false, false, false, false, false];
 
 const options: RevTurbineServerOptions = {
   tenantId: 'tenant_1',
@@ -56,8 +62,17 @@ export async function positive(): Promise<string> {
   const write: ServerBuiltinDimensionsWrite = { subscription_state: null };
   await server.setBuiltinDimensions('user_1', write, dimensionOptions);
   const read: ServerUserBuiltinDimensions = await server.getBuiltinDimensions('user_1');
+  const held: ServerHeldContextInput = {
+    plan: { handle: 'pro', name: 'Pro', billing_period: 'monthly' },
+    usage: { ai_credits: { entitlement_handle: 'ai_credits', unit: 'credits', amount: 420 }, seats: null },
+    custom: { onboarding_stage: 'activated', nps: 9, churn_risk: false, legacy_flag: null },
+    observedAt: new Date(),
+  };
+  const afterHeld: ServerUserContextAssignment = await server.setServerHeldContext('user_1', held);
+  await server.setServerHeldContext('user_1', { plan: null });
   void assigned;
   void read;
+  void afterHeld;
   try {
     await server.createClientSession(input);
   } catch (error) {
@@ -68,6 +83,10 @@ export async function positive(): Promise<string> {
       || error instanceof RevTurbineBuiltinDimensionsError
     ) {
       return error.message;
+    }
+    if (error instanceof RevTurbineServerHeldContextError) {
+      const reason: ServerHeldContextErrorReason = error.reason;
+      return reason;
     }
   }
   return session.client_token;
@@ -85,6 +104,10 @@ export async function negative(sdk: RevTurbineCustomerSdk): Promise<void> {
   await sdk.can(123);
   // @ts-expect-error a built-in dimension value of the wrong type is rejected
   await server.setBuiltinDimensions('user_1', { subscription_state: 42 });
+  // @ts-expect-error a server-held plan needs its handle and name
+  await server.setServerHeldContext('user_1', { plan: { handle: 'pro' } });
+  // @ts-expect-error observedAt is a Date, not a string
+  await server.setServerHeldContext('user_1', { plan: null, observedAt: '2026-12-30T08:15:30Z' });
   // @ts-expect-error the server options require an apiKey
   void new RevTurbineServer({ tenantId: 'tenant_1', endpoint: 'https://revturbine.com/app' });
   // @ts-expect-error a malformed Playbook is rejected

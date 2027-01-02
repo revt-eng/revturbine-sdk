@@ -48,6 +48,7 @@ from typing import Any, TypedDict
 
 from revturbine.config import ConfigArtifact, parse_playbook_or_throw
 from revturbine.core.adapters import create_static_providers
+from revturbine.core.adapters.static import _StaticProvider
 from revturbine.core.decisions import (
     EntitlementCheckResult,
     PlacementDecision,
@@ -250,6 +251,14 @@ class RevTurbineCustomerSdk:
         # gating returns ``False`` for every trial-categorized placement.
         trial_status = user_context.get("trial_status")
         if isinstance(trial_status, dict):
+            # A user with trial data and no plan has no plan provider for the
+            # overlay to wrap, so no trial trigger could fire. Scaffold core
+            # (`createStaticProvidersFromUserContext`) and the browser SDK give
+            # that user plan state; so does this.
+            if _trial_status_carries_data(trial_status) and not any(
+                provider.domain == "plan" for provider in providers
+            ):
+                providers = [_plan_provider_without_plan(user_context), *providers]
             providers = _overlay_trial_status_on_plan_provider(providers, trial_status)
 
         # InMemoryStorage / InMemoryImpressionStore by default — no
@@ -522,6 +531,58 @@ class _TrialOverlayPlanProvider:
         return merged
 
 
+_TRIAL_DATA_FIELDS: tuple[str, ...] = (
+    "trial_limit_type",
+    "progress_percent",
+    "days_remaining",
+    "day_number",
+    "state",
+    "usage_entitlement_handle",
+    "usage_consumed",
+    "usage_limit",
+)
+
+
+def _trial_status_carries_data(trial_status: dict[str, Any]) -> bool:
+    """Whether a trial status carries data, as opposed to an untouched
+    ``{"in_trial": False}`` default (BL-0120).
+
+    The fields other than ``in_trial`` count too, so a usage-mode or
+    edge-state trial (only ``state`` or the usage fields set) is recognised.
+    Scaffold core's ``trialStatusCarriesData`` and the browser SDK's
+    ``carriesTrialData``, field for field. ``None`` is an absent field, as
+    everywhere in this port's trial overlay.
+    """
+    return trial_status.get("in_trial") is True or any(
+        trial_status.get(field) is not None for field in _TRIAL_DATA_FIELDS
+    )
+
+
+def _plan_provider_without_plan(user_context: UserContext) -> DomainProvider:
+    """The plan provider of a user who has trial data but no plan and no add-ons.
+
+    ``create_static_providers`` builds none for that user. The state is the
+    one Scaffold core's ``planProviderWithoutPlan`` and the browser SDK
+    synthesize: an empty plan handle, plus the plan name, billing period and
+    payment signals the context carries.
+    """
+
+    def _plan() -> dict[str, Any]:
+        state: dict[str, Any] = {"current_plan_handle": ""}
+        for source_key, target_key in (
+            ("plan_name", "current_plan_name"),
+            ("billing_period", "billing_period"),
+            ("payment_failed", "payment_failed"),
+            ("payment_at_risk", "payment_at_risk"),
+        ):
+            value = user_context.get(source_key)
+            if value is not None:
+                state[target_key] = value
+        return state
+
+    return _StaticProvider("plan", _plan, None)
+
+
 def _overlay_trial_status_on_plan_provider(
     providers: list[DomainProvider],
     trial_status: dict[str, Any],
@@ -530,9 +591,9 @@ def _overlay_trial_status_on_plan_provider(
     overlays ``trial_status`` fields onto the resolved PlanProviderState.
 
     Pure (returns a new list); no in-place mutation. Non-plan providers
-    are passed through untouched. If no plan provider is present (an
-    edge case), the input list is returned unchanged — the resolver
-    handles missing plan state gracefully.
+    are passed through untouched. If no plan provider is present the input
+    list is returned unchanged: the caller adds one first for a user whose
+    trial carries data (:func:`_plan_provider_without_plan`).
     """
     return [
         _TrialOverlayPlanProvider(p, trial_status) if p.domain == "plan" else p for p in providers

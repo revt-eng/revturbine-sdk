@@ -3,7 +3,8 @@
  *
  * Holds the customer's **server key** and mints short-lived, browser-safe
  * `rt_client_` session keys for one end user at a time, and writes server-only
- * user state such as a user's seat-type assignment. Evaluation does not happen
+ * user state such as a user's seat-type assignment and the plan, usage and
+ * traits held for users who are away. Evaluation does not happen
  * here (plan 192) — it runs in the customer SDKs.
  *
  * Designed for:
@@ -27,6 +28,7 @@
  */
 
 import createClient, { type Client } from 'openapi-fetch';
+import { canonicalizeJson } from '@revt-eng/core/bundle';
 import type { paths } from '../web-sdk/generated/openapi';
 import { readBuiltinDimensions, writeBuiltinDimensions } from '../web-sdk/legacy-email-type';
 import type {
@@ -39,6 +41,8 @@ import type {
   DimensionWriteErrorReason,
   SeatAssignmentErrorReason,
   ServerBuiltinDimensionsWrite,
+  ServerHeldContextErrorReason,
+  ServerHeldContextInput,
   SetBuiltinDimensionsOptions,
   ServerEvaluationPayload,
   ServerEvaluationPayloadDecisionsItem,
@@ -209,6 +213,124 @@ export class RevTurbineBuiltinDimensionsError extends Error {
     super(`RevTurbine built-in dimension read failed (status ${status})`);
     this.name = 'RevTurbineBuiltinDimensionsError';
     this.reason = builtinDimensionsReason(status);
+  }
+}
+
+/** The request body of `POST /api/sdk/user-contexts` (`upsertServerUserContext`). */
+type ServerUserContextUpsertBody = paths['/api/sdk/user-contexts']['post']['requestBody']['content']['application/json'];
+
+/** The keys {@link ServerHeldContextInput} may carry. Anything else is refused, never dropped. */
+const SERVER_HELD_INPUT_KEYS: readonly string[] = ['plan', 'usage', 'custom', 'observedAt'];
+
+/** A machine-readable code is short and has no free text; anything else is not surfaced. */
+const ERROR_CODE_PATTERN = /^[A-Za-z0-9_]{1,64}$/;
+
+function serverHeldContextReason(status: number | undefined, code: string | undefined): ServerHeldContextErrorReason {
+  switch (status) {
+    case undefined:
+      return code === 'transport_failed' ? 'request_failed' : 'invalid_request';
+    case 400:
+      return 'invalid_request';
+    case 401:
+      return 'unauthorized';
+    case 403:
+      return 'forbidden';
+    case 409:
+      return code === 'SERVER_HELD_WRITE_CONFLICT' ? 'conflict' : 'request_failed';
+    case 422:
+      if (code === 'OBSERVED_AT_IN_FUTURE') return 'observed_at_in_future';
+      if (code === 'UNKNOWN_ENTITLEMENT') return 'unknown_entitlement';
+      if (code === 'UNAPPROVED_TRAIT') return 'unapproved_trait';
+      return 'invalid_request';
+    default:
+      return 'request_failed';
+  }
+}
+
+/**
+ * Error thrown when a server-held context write
+ * ({@link RevTurbineServer.setServerHeldContext}) is refused, by the SDK before
+ * sending or by the control plane (ST-1818).
+ *
+ * It carries only a typed {@link ServerHeldContextErrorReason}, the HTTP status
+ * when a response arrived, a machine-readable `code` and a correlation id:
+ * never the server key, request headers, the values you sent or the free-text
+ * response message.
+ */
+export class RevTurbineServerHeldContextError extends Error {
+  /** Typed classification of the refusal. */
+  readonly reason: ServerHeldContextErrorReason;
+
+  constructor(
+    /** HTTP status returned by the control plane; `undefined` when no response arrived. */
+    readonly status: number | undefined,
+    /** Correlation id sent as `x-request-id` (generated even when nothing was sent). */
+    readonly requestId: string,
+    /**
+     * The control plane's machine-readable error code (upper case), or the
+     * SDK's own lower-case code when it refused the input or the transport failed.
+     */
+    readonly code?: string,
+  ) {
+    super(
+      status === undefined
+        ? `RevTurbine server-held context write failed (${code ?? 'not sent'})`
+        : `RevTurbine server-held context write failed (status ${status})`,
+    );
+    this.name = 'RevTurbineServerHeldContextError';
+    this.reason = serverHeldContextReason(status, code);
+  }
+}
+
+/** A JSON object, as opposed to an array, a scalar or `null`. Does not narrow: the response type is kept. */
+function isJsonObject(value: unknown): boolean { // sdk-ok: boundary-parse
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function hasNonFiniteNumber(input: ServerHeldContextInput): boolean {
+  const bad = (value: unknown): boolean => typeof value === 'number' && !Number.isFinite(value); // sdk-ok: boundary-parse
+  for (const entry of Object.values(input.usage ?? {})) {
+    if (entry && (bad(entry.amount) || bad(entry.limit))) return true;
+  }
+  return Object.values(input.custom ?? {}).some(bad);
+}
+
+/**
+ * Check the input and build the exact body sent. The same rules, in the same
+ * order, as `set_server_held_context` in the Python and Rust server SDKs
+ * (`tests/parity/fixtures/server_held_context_request.json`).
+ */
+function serverHeldContextBody(
+  userId: string,
+  input: ServerHeldContextInput,
+  requestId: string,
+): { body: ServerUserContextUpsertBody; serialized: string } {
+  const refuse = (code: string) => new RevTurbineServerHeldContextError(undefined, requestId, code);
+  if (typeof userId !== 'string' || userId.trim() === '') throw refuse('user_id_required');
+  if (!isJsonObject(input) || Object.keys(input).some((key) => !SERVER_HELD_INPUT_KEYS.includes(key))) {
+    throw refuse('unknown_field');
+  }
+  const usage = input.usage && Object.keys(input.usage).length > 0 ? input.usage : undefined;
+  const custom = input.custom && Object.keys(input.custom).length > 0 ? input.custom : undefined;
+  if (input.plan === undefined && usage === undefined && custom === undefined) throw refuse('empty_write');
+  const { observedAt } = input;
+  if (observedAt !== undefined && (!(observedAt instanceof Date) || Number.isNaN(observedAt.getTime()))) {
+    throw refuse('observed_at_invalid');
+  }
+  if (hasNonFiniteNumber(input)) throw refuse('invalid_number');
+  const body: ServerUserContextUpsertBody = {
+    user_id: userId,
+    ...(input.plan !== undefined ? { plan: input.plan } : {}),
+    ...(usage !== undefined ? { usage } : {}),
+    ...(custom !== undefined ? { custom } : {}),
+    ...(observedAt !== undefined ? { observed_at: observedAt.toISOString() } : {}),
+  };
+  try {
+    // Canonical JSON (RFC 8785): one byte sequence for the same values in
+    // every server SDK, whatever order the caller built the object in.
+    return { body, serialized: canonicalizeJson(body) };
+  } catch {
+    throw refuse('invalid_body');
   }
 }
 
@@ -415,6 +537,86 @@ export class RevTurbineServer {
       throw new RevTurbineDimensionWriteError(response.status, requestId, errorCode(error));
     }
     return { ...data, builtin_dimensions: readBuiltinDimensions(data.builtin_dimensions) };
+  }
+
+  /**
+   * Send the plan, usage and approved custom traits your backend holds for one
+   * user, for scheduled (out-of-app) slots to read while the user is away
+   * (ST-1818).
+   *
+   * Calls `POST /api/sdk/user-contexts` (`upsertServerUserContext`) with
+   * `{ user_id, plan?, usage?, custom?, observed_at? }`, authenticated by the
+   * server key this client holds. The tenant is taken from that key — never a
+   * parameter. The seat assignment and built-in dimensions are untouched (use
+   * {@link assignSeatType} and {@link setBuiltinDimensions}).
+   *
+   * - A field you do not name is left as stored; `plan: null`, a `null` usage
+   *   entry or a `null` trait clears that one value.
+   * - `usage` is keyed by entitlement handle, and every key must be one of the
+   *   tenant's current entitlements. `custom` holds approved traits only: a
+   *   trait is approved when the tenant has a custom personalization variable
+   *   with that handle.
+   * - Each value is stored with the time RevTurbine received it.
+   *   `observedAt` may date the values earlier, never later.
+   * - These values do not overwrite billing-provider values, and the response
+   *   does not echo them back.
+   *
+   * The SDK checks the input before sending (a blank user id, a write naming
+   * no value, an invalid `observedAt`, a non-finite number) and sends the body
+   * as canonical JSON, the same bytes the Python and Rust server SDKs send.
+   *
+   * @param userId - The tenant's own identifier for the user (non-empty) — the
+   *   same key `assignSeatType` and `createClientSession` use.
+   * @param context - `{ plan?, usage?, custom?, observedAt? }`; must name at
+   *   least one of `plan`, `usage` or `custom`.
+   * @returns The user's server-written state: `seat_type_handle`,
+   *   `builtin_dimensions`, `overrides` and `updated_at`. The server-held
+   *   values themselves are not returned.
+   * @throws {RevTurbineServerHeldContextError} when the SDK or the control plane
+   *   refuses the write. `reason` is `conflict` for a 409, which is safe to
+   *   send again. The error never carries the key or the values.
+   *
+   * @example
+   * ```ts
+   * await server.setServerHeldContext('user_123', {
+   *   plan: { handle: 'pro', name: 'Pro', billing_period: 'monthly' },
+   *   usage: { ai_credits: { entitlement_handle: 'ai_credits', unit: 'credits', amount: 420, limit: 1000 } },
+   *   custom: { onboarding_stage: 'activated' },
+   *   observedAt: new Date(),
+   * });
+   * await server.setServerHeldContext('user_123', { plan: null }); // clear the plan
+   * ```
+   */
+  async setServerHeldContext(userId: string, context: ServerHeldContextInput): Promise<ServerUserContextAssignment> {
+    const requestId = generateRequestId();
+    const { body, serialized } = serverHeldContextBody(userId, context, requestId);
+    let result;
+    try {
+      // @revturbine-graph source:revturbine-sdk-internal:server-node/client.ts#setServerHeldContext
+      result = await this.api.POST('/api/sdk/user-contexts', {
+        body,
+        // The canonical bytes of `body`, serialized once above so a value
+        // JSON cannot carry is refused before anything is sent.
+        bodySerializer: () => serialized,
+        headers: { 'x-request-id': requestId },
+      });
+    } catch {
+      // The cause is dropped on purpose: a transport error can quote the request.
+      throw new RevTurbineServerHeldContextError(undefined, requestId, 'transport_failed');
+    }
+    const { data, error, response } = result;
+    // A success must be a JSON object; anything else is not the stored state.
+    if (data === undefined || !isJsonObject(data)) {
+      const code = response.ok ? 'invalid_response' : errorCode(error);
+      throw new RevTurbineServerHeldContextError(
+        response.status,
+        requestId,
+        code !== undefined && ERROR_CODE_PATTERN.test(code) ? code : undefined,
+      );
+    }
+    return isJsonObject(data.builtin_dimensions)
+      ? { ...data, builtin_dimensions: readBuiltinDimensions(data.builtin_dimensions) }
+      : data;
   }
 
   /**

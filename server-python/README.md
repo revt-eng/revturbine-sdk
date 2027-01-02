@@ -66,6 +66,69 @@ and scope to read current content. A rejected refresh invalidates the session
 until a later refresh succeeds. A validated `draft_invalid` error includes
 the producer's structured findings, request ID when available, and HTTP status.
 
+`revturbine.server.RevTurbineServer(endpoint=..., api_key=...)` holds your server
+key and makes the server-key calls. It evaluates nothing. The calls are the
+ones the Node client (`RevTurbineServer` in `@revturbine/sdk/headless`) and the
+Rust crate make, with the same requests and the same `reason` values. The key
+is sent to an `https` endpoint only.
+
+- `create_client_session(subject, *, environment_id=None, surface=None,
+  capabilities=None)` mints a short-lived `rt_client_` token for one signed-in
+  user. The request is the generated `ServerClientSessionCreate` (you can also
+  pass one in place of the subject) and the result is the generated
+  `ServerClientSession`, returned as `ClientSessionResult`: the same model,
+  except that `repr()` and `str()` leave the token out. `session.client_token`
+  is the token to hand to your frontend, `session.expires_at` a timezone-aware
+  `datetime`. With no `capabilities`, `["context:read"]` is sent. It raises
+  `ClientSessionError` (the HTTP `status`, no `reason`); a blank subject or an
+  environment name the model does not accept is refused before anything is
+  sent, with no status and code `invalid_body`.
+- `assign_seat_type(user_id, seat_type_handle, *, builtin_dimensions=None,
+  override=False)` assigns a user's seat type; `None` clears it. It returns a
+  `ServerUserContextAssignment`. It raises
+  `SeatAssignmentError` with a `reason` (`invalid_request`, `unauthorized`,
+  `forbidden`, `unknown_seat_type`, `unknown_dimension_value`,
+  `request_failed`).
+- `set_builtin_dimensions(user_id, {"subscription_state": "paid"}, *,
+  override=False)` sets built-in dimension values; `None` clears one, and
+  `override=True` pins the values against RevTurbine enrichment. The values are
+  a mapping or a generated `ServerBuiltinDimensionsWrite`; it returns a
+  `ServerUserContextAssignment`. It raises
+  `DimensionWriteError` (`invalid_request`, `unauthorized`, `forbidden`,
+  `unknown_dimension_value`, `request_failed`).
+- `get_builtin_dimensions(user_id)` reads the control plane's built-in
+  dimensions for a user as a `ServerUserBuiltinDimensions`; pass
+  `result.builtin_dimensions.model_dump(mode="json", exclude_none=True)` to
+  local evaluation as `server_builtin_dimensions`. It raises
+  `BuiltinDimensionsError` (`invalid_request`, `unauthorized`, `forbidden`,
+  `request_failed`).
+- `set_server_held_context(user_id, {"plan", "usage", "custom", "observed_at"})`
+  sends the plan, usage (by entitlement handle) and approved custom traits you
+  hold for a user, for scheduled slots to read while the user is away
+  (ST-1818). The context is a generated `ServerHeldContextWrite` or a mapping
+  of the same shape, which is validated into one before anything is sent; it
+  returns a `ServerUserContextAssignment`. `None` clears a value; a key you
+  leave out is kept. It raises
+  `ServerHeldContextError` with a `reason` (`invalid_request`, `unauthorized`,
+  `forbidden`, `observed_at_in_future`, `unknown_entitlement`,
+  `unapproved_trait`, `conflict`, `request_failed`). The request is the one
+  the Node and Rust SDKs send, byte for byte. The key is sent to an `https`
+  endpoint only.
+
+The request and response models are the generated ones in `revturbine.types`
+(`ServerHeldContextWrite`, `ServerHeldPlan`, `ServerHeldUsageEntry`,
+`ServerBuiltinDimensionsWrite`, `ServerUserContextAssignment`,
+`ServerUserBuiltinDimensions`, `ServerClientSessionCreate`,
+`ServerClientSession`), and the body `set_server_held_context` sends
+is a generated `ServerHeldContextUpsert`. The request models are closed: an
+unknown field is refused before anything is sent. The response models are
+open: a field a newer control plane adds is ignored. An answer that lacks a
+required field or holds a value the model does not accept is refused as
+`request_failed` with code `invalid_response`, never returned as a plain
+`dict`. `ClientSessionResult` is a subclass of the generated
+`ServerClientSession` and adds no field: it exists so that a logged or printed
+session does not show the token.
+
 ## Project layout
 
 ```
@@ -97,20 +160,36 @@ node scripts/run-parity.mjs   # TS + Python runners, byte-diff (the gate)
 ### Regenerating vendored types
 
 `src/revturbine/types.py` is a copy of the Pydantic models revturbine-scaffold
-generates — never hand-edit it. `@revt-eng/schema` ships the generated file, so
-the copy comes from the installed package: after a pin change, run
-`pnpm install` and then `pnpm sync:python-types` (and `pnpm sync:rust-types`
-for the Rust copy) from the SDK repo root, and commit the result.
+generates, and `server-rust/src/types.rs` is the Rust copy. Never hand-edit
+either. Both come from one revturbine-scaffold checkout, the file under
+`published/v<VERSION>/sdk-python` (or `sdk-rust`), and
+`scripts/vendored-types.record.json` records which: the Scaffold commit, its
+`VERSION` and the sha256 of each source file and each copy.
 
-`pnpm check:vendored-types` (part of `pnpm verify`) compares both copies with
-the pinned package's files. A pin that leaves the types alone needs no commit
-here; one that changes them fails the check until the copies are refreshed.
+To refresh them, from the SDK repo root:
 
-To try types that are not published yet, set `REVTURBINE_SCAFFOLD_DIR` to a
-revturbine-scaffold checkout (after `npm run generate` there) and run the sync
-scripts; the check fails until the pin ships those types.
+```bash
+REVTURBINE_SCAFFOLD_DIR=../revturbine-scaffold pnpm sync:python-types
+REVTURBINE_SCAFFOLD_DIR=../revturbine-scaffold pnpm sync:rust-types
+```
+
+Without `REVTURBINE_SCAFFOLD_DIR`, the sync reads `@revt-eng/schema` where it
+is a workspace link to a checkout, and the installed registry package last. A
+registry package is used only when its version is later than the recorded one,
+so `pnpm revt:sync` on an older pin keeps the newer copies and says so. Commit
+the two copies and the record together.
+
+`pnpm check:vendored-types` (part of `pnpm verify`) reads no registry and does
+not compare versions with the pin. On its own it checks each copy against the
+record, so a hand edit or a copy from another source fails. With
+`REVTURBINE_SCAFFOLD_DIR` set, or `@revt-eng/schema` linked to a checkout, it
+also compares each copy with that checkout's generated file, byte for byte, and
+fails if the directory is named but cannot be read.
+`pnpm sync:python-types --check` and `pnpm sync:rust-types --check` run the
+same check for one language.
 
 ## Dependencies
 
 - Runtime: `pydantic>=2.0`.
-- Connected delivery uses the Python standard library for its HTTPS transport.
+- Connected delivery and `revturbine.server` use the Python standard library
+  for their HTTPS transport.

@@ -207,6 +207,9 @@ pub struct RevTurbineCustomerSdk {
 /// entry directly. The field mapping is the parity-relevant part and is
 /// identical.
 ///
+/// This writes onto plan state that exists. A user with trial data and no
+/// plan gets that plan state from [`overlay_trial_status_on_providers`].
+///
 /// Parity fixtures locking this: `tests/parity/fixtures/trial_ending_days_before_end.json`,
 /// `trial_ended_post_expiry.json` and `trial_progress_milestone_supersession.json`.
 ///
@@ -250,6 +253,73 @@ pub fn overlay_trial_status_on_plan_provider(
         } else if let Some((d, r)) = day_number.as_f64().zip(days_remaining.as_f64()) {
             plan.insert("trial_days_total".to_string(), json!(d + r));
         }
+    }
+}
+
+/// Whether a trial status carries data, as opposed to an untouched
+/// `{ "in_trial": false }` default (BL-0120). The fields other than `in_trial`
+/// count too, so a usage-mode or edge-state trial (only `state` or the usage
+/// fields set) is recognised.
+///
+/// Scaffold core's `trialStatusCarriesData` and the browser SDK's
+/// `carriesTrialData`, field for field. A `null` member is an absent one, as
+/// everywhere in this port's trial overlay.
+pub fn trial_status_carries_data(trial_status: &Map<String, Value>) -> bool {
+    trial_status.get("in_trial") == Some(&Value::Bool(true))
+        || [
+            "trial_limit_type",
+            "progress_percent",
+            "days_remaining",
+            "day_number",
+            "state",
+            "usage_entitlement_handle",
+            "usage_consumed",
+            "usage_limit",
+        ]
+        .iter()
+        .any(|key| trial_status.get(*key).is_some_and(|value| !value.is_null()))
+}
+
+/// Overlay a user's trial status onto the plan state of a provider context,
+/// building that plan state first for a user who has trial data and no plan.
+///
+/// [`create_static_providers`] builds no plan state for a user with no plan
+/// and no add-ons, so the overlay would have nothing to attach to and no trial
+/// trigger could fire for a trial-only user. Scaffold core's
+/// `createStaticProvidersFromUserContext` and the browser SDK give that user
+/// plan state when the trial carries data ([`trial_status_carries_data`]): an
+/// empty plan handle, plus the plan name, billing period and payment signals
+/// the context carries. A trial that is only `{ "in_trial": false }` adds
+/// none.
+///
+/// `opts` are the options the provider context was created from.
+///
+/// Parity fixtures locking this: `tests/parity/fixtures/trial_only_user_time_mode.json`,
+/// `trial_only_user_state_only.json` and `trial_only_user_untouched_default.json`.
+pub fn overlay_trial_status_on_providers(
+    providers: &mut Map<String, Value>,
+    trial_status: &Map<String, Value>,
+    opts: &StaticProviderOptions,
+) {
+    if !providers.contains_key("plan") && trial_status_carries_data(trial_status) {
+        let mut plan = Map::new();
+        plan.insert("current_plan_handle".into(), json!(""));
+        if let Some(name) = &opts.plan_name {
+            plan.insert("current_plan_name".into(), json!(name));
+        }
+        if let Some(period) = &opts.billing_period {
+            plan.insert("billing_period".into(), json!(period));
+        }
+        if let Some(failed) = opts.payment_failed {
+            plan.insert("payment_failed".into(), json!(failed));
+        }
+        if let Some(at_risk) = opts.payment_at_risk {
+            plan.insert("payment_at_risk".into(), json!(at_risk));
+        }
+        providers.insert("plan".into(), Value::Object(plan));
+    }
+    if let Some(plan) = providers.get_mut("plan").and_then(Value::as_object_mut) {
+        overlay_trial_status_on_plan_provider(plan, trial_status);
     }
 }
 
@@ -323,14 +393,10 @@ impl RevTurbineCustomerSdk {
             .as_ref()
             .and_then(Value::as_object)
         {
-            let plan = providers
+            let providers = providers
                 .as_object_mut()
-                .expect("provider context is an object")
-                .entry("plan")
-                .or_insert_with(|| json!({}));
-            if let Some(p) = plan.as_object_mut() {
-                overlay_trial_status_on_plan_provider(p, trial);
-            }
+                .expect("provider context is an object");
+            overlay_trial_status_on_providers(providers, trial, &opts);
         }
 
         // D-61: the same user-context entitlement data and trial status the
@@ -530,6 +596,101 @@ mod tests {
         assert_eq!(plan.get("trial_active"), Some(&json!(false)));
         assert!(!plan.contains_key("trial_state"));
         assert!(!plan.contains_key("trial_progress_percent"));
+    }
+
+    fn object(value: Value) -> Map<String, Value> {
+        value.as_object().cloned().expect("object")
+    }
+
+    /// Scaffold core's `trialStatusCarriesData`, field for field.
+    #[test]
+    fn a_trial_carries_data_by_in_trial_true_or_any_other_field() {
+        assert!(!trial_status_carries_data(&Map::new()));
+        assert!(!trial_status_carries_data(&object(
+            json!({ "in_trial": false })
+        )));
+        assert!(!trial_status_carries_data(&object(
+            json!({ "in_trial": false, "trial_type": "reverse", "state": null })
+        )));
+        assert!(trial_status_carries_data(&object(
+            json!({ "in_trial": true })
+        )));
+        for field in [
+            "trial_limit_type",
+            "progress_percent",
+            "days_remaining",
+            "day_number",
+            "state",
+            "usage_entitlement_handle",
+            "usage_consumed",
+            "usage_limit",
+        ] {
+            let mut trial = object(json!({ "in_trial": false }));
+            trial.insert(field.to_owned(), json!(0));
+            assert!(trial_status_carries_data(&trial), "{field}");
+        }
+    }
+
+    /// A trial-only user gets plan state to carry the trial; a plan that
+    /// exists is overlaid as before; an untouched default adds nothing.
+    #[test]
+    fn a_trial_only_user_gets_plan_state_when_the_trial_carries_data() {
+        let opts = StaticProviderOptions {
+            plan_name: Some("Free".to_owned()),
+            billing_period: Some("monthly".to_owned()),
+            payment_at_risk: Some(true),
+            ..Default::default()
+        };
+        let trial = object(json!({ "in_trial": true, "state": "active" }));
+
+        let mut providers = Map::new();
+        overlay_trial_status_on_providers(&mut providers, &trial, &opts);
+        assert_eq!(
+            providers.get("plan"),
+            Some(&json!({
+                "current_plan_handle": "",
+                "current_plan_name": "Free",
+                "billing_period": "monthly",
+                "payment_at_risk": true,
+                "trial_active": true,
+                "trial_state": "active",
+            }))
+        );
+
+        let mut providers = Map::new();
+        overlay_trial_status_on_providers(
+            &mut providers,
+            &trial,
+            &StaticProviderOptions::default(),
+        );
+        assert_eq!(
+            providers.get("plan"),
+            Some(
+                &json!({ "current_plan_handle": "", "trial_active": true, "trial_state": "active" })
+            )
+        );
+
+        let mut providers = Map::new();
+        overlay_trial_status_on_providers(
+            &mut providers,
+            &object(json!({ "in_trial": false })),
+            &opts,
+        );
+        assert!(
+            providers.is_empty(),
+            "an untouched default adds no plan state"
+        );
+
+        let mut providers = object(json!({ "plan": { "current_plan_handle": "pro" } }));
+        overlay_trial_status_on_providers(
+            &mut providers,
+            &object(json!({ "in_trial": false })),
+            &opts,
+        );
+        assert_eq!(
+            providers.get("plan"),
+            Some(&json!({ "current_plan_handle": "pro", "trial_active": false }))
+        );
     }
 
     /// Defined values DO overwrite / add, and unrelated base fields survive.

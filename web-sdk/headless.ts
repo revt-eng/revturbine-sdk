@@ -292,6 +292,7 @@ export {
   RevTurbineSeatAssignmentError,
   RevTurbineDimensionWriteError,
   RevTurbineBuiltinDimensionsError,
+  RevTurbineServerHeldContextError,
 } from '../server-node';
 export type {
   RevTurbineServerOptions,
@@ -316,6 +317,8 @@ export type {
   DimensionWriteErrorReason,
   BuiltinDimensionsErrorReason,
   ServerUserBuiltinDimensions,
+  ServerHeldContextInput,
+  ServerHeldContextErrorReason,
 } from '../server-node';
 
 // ── Isomorphic core re-exports ──────────────────────────────────────────────

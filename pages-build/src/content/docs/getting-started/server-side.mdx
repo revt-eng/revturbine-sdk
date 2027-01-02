@@ -321,6 +321,188 @@ export async function POST(): Promise<Response> {
 The browser half, an Express version, the failure behavior, and how the SDK
 refreshes the token are on [Client sessions](/guides/client-sessions/).
 
+## Plan, usage and traits for users who are away
+
+A scheduled, out-of-app slot (an email, for example) is chosen while the user is
+not in your app, so it can only use what your server last sent. Send the plan,
+usage and approved custom traits you hold for a user with your server key. The
+call is the same in the three server SDKs, and they send the same request.
+
+<Tabs>
+<TabItem label="Node.js">
+
+```ts
+import { RevTurbineServer } from '@revturbine/sdk/headless';
+
+const revturbine = new RevTurbineServer({
+  tenantId: process.env.REVTURBINE_TENANT_ID!,
+  apiKey: process.env.REVTURBINE_API_KEY!, // the server key
+  endpoint: process.env.REVTURBINE_ENDPOINT ?? 'https://revturbine.com/app',
+});
+
+await revturbine.setServerHeldContext('user_123', {
+  plan: { handle: 'pro', name: 'Pro', billing_period: 'monthly' },
+  usage: {
+    ai_credits: { entitlement_handle: 'ai_credits', unit: 'credits', amount: 420, limit: 1000 },
+  },
+  custom: { onboarding_stage: 'activated' },
+  observedAt: new Date(),
+});
+
+// null clears a value: the plan, one usage entry or one trait.
+await revturbine.setServerHeldContext('user_123', { plan: null });
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os
+from datetime import datetime, timezone
+
+from revturbine.server import RevTurbineServer
+
+revturbine = RevTurbineServer(
+    endpoint="https://revturbine.com/app",
+    api_key=os.environ["REVTURBINE_API_KEY"],  # the server key
+)
+
+revturbine.set_server_held_context(
+    "user_123",
+    {
+        "plan": {"handle": "pro", "name": "Pro", "billing_period": "monthly"},
+        "usage": {
+            "ai_credits": {
+                "entitlement_handle": "ai_credits",
+                "unit": "credits",
+                "amount": 420,
+                "limit": 1000,
+            },
+        },
+        "custom": {"onboarding_stage": "activated"},
+        "observed_at": datetime.now(timezone.utc),
+    },
+)
+
+# None clears a value: the plan, one usage entry or one trait.
+revturbine.set_server_held_context("user_123", {"plan": None})
+```
+
+The mapping is validated into the generated
+`revturbine.types.ServerHeldContextWrite` before anything is sent, and you can
+pass that model instead. The call returns a `ServerUserContextAssignment`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust docs-check=false reason="needs the connected-delivery feature, which the docs example crate does not enable"
+use std::collections::HashMap;
+
+use revturbine::server::RevTurbineServer;
+use revturbine::types::{ServerHeldContextWrite, ServerHeldContextWriteCustomValue};
+
+let revturbine = RevTurbineServer::new("https://revturbine.com/app", api_key); // the server key
+
+let mut custom = HashMap::new();
+custom.insert(
+    "onboarding_stage".parse()?,
+    Some(ServerHeldContextWriteCustomValue::String("activated".parse()?)),
+);
+revturbine.set_server_held_context(
+    "user_123",
+    &ServerHeldContextWrite {
+        custom,
+        observed_at: Some(chrono::Utc::now()),
+        ..Default::default()
+    },
+)?;
+
+// Some(None) clears the plan; a None entry clears one usage entry or one trait.
+let clear = ServerHeldContextWrite { plan: Some(None), ..Default::default() };
+revturbine.set_server_held_context("user_123", &clear)?;
+```
+
+</TabItem>
+</Tabs>
+
+- A value you do not name is left as stored.
+- `usage` is keyed by entitlement handle, and each key must be one of your
+  current entitlements. A credit balance is the entry of a credits entitlement.
+- `custom` takes approved traits only: add the trait as a custom
+  personalization variable first.
+- Each value is stored with the time RevTurbine received it. The observed time
+  may be earlier than now, never later. Each scheduled slot decides how fresh a
+  value must be.
+- These values do not replace what your billing provider reports, and the
+  response does not echo them back.
+
+A refusal is one error type in each SDK (`RevTurbineServerHeldContextError`,
+`ServerHeldContextError`), with the same `reason` values: `invalid_request`,
+`unauthorized`, `forbidden`, `observed_at_in_future`, `unknown_entitlement`,
+`unapproved_trait`, `conflict` and `request_failed`. A `conflict` means the
+stored values changed while the write was merged; send it again. The Python and
+Rust clients send the server key to an `https` endpoint only. The Rust
+built-in transport needs the crate's `connected-delivery` feature.
+
+## Server-key calls in every language
+
+The server client is the same in the three server SDKs: `RevTurbineServer`
+holds your server key, and each call sends the same request and reports the
+same `reason` values. Python and Rust name the calls in snake_case.
+
+| Call | Node.js | Python and Rust |
+|---|---|---|
+| Mint a client session for one user | `createClientSession` (`clientSessions.create`) | `create_client_session` |
+| Assign or clear a user's seat type | `assignSeatType` | `assign_seat_type` |
+| Set or clear built-in dimension values | `setBuiltinDimensions` | `set_builtin_dimensions` |
+| Read the control plane's built-in dimensions | `getBuiltinDimensions` | `get_builtin_dimensions` |
+| Send plan, usage and traits for users who are away | `setServerHeldContext` | `set_server_held_context` |
+
+<Tabs>
+<TabItem label="Node.js">
+
+```ts
+const { client_token } = await revturbine.createClientSession({ subject: user.id });
+await revturbine.assignSeatType(user.id, 'admin');
+await revturbine.setBuiltinDimensions(user.id, { subscription_state: 'paid' }, { override: true });
+const { builtin_dimensions } = await revturbine.getBuiltinDimensions(user.id);
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+session = revturbine.create_client_session(user.id)  # session.client_token, session.expires_at
+revturbine.assign_seat_type(user.id, "admin")
+revturbine.set_builtin_dimensions(user.id, {"subscription_state": "paid"}, override=True)
+dimensions = revturbine.get_builtin_dimensions(user.id).builtin_dimensions
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust docs-check=false reason="continues the client built in the example above, which needs the connected-delivery feature the docs example crate does not enable"
+use revturbine::server::{AssignSeatTypeOptions, BuiltinDimensionsWrite};
+
+let session = revturbine.create_client_session(user_id)?; // session.client_token()
+revturbine.assign_seat_type(user_id, Some("admin"), &AssignSeatTypeOptions::default())?;
+let paid = BuiltinDimensionsWrite::new().set("subscription_state", "paid");
+revturbine.set_builtin_dimensions(user_id, &paid, true)?;
+let resolved = revturbine.get_builtin_dimensions(user_id)?; // resolved.builtin_dimensions
+```
+
+</TabItem>
+</Tabs>
+
+Each call has its own error type. In Python and Rust they are
+`ClientSessionError`, `SeatAssignmentError`, `DimensionWriteError`,
+`BuiltinDimensionsError` and `ServerHeldContextError`; the Node names are the
+same with a `RevTurbine` prefix. A refused mint carries the HTTP status; the
+others also carry a `reason`. The Python and Rust clients take the tenant from
+the key, send the key to an `https` endpoint only, and report an unreadable
+answer or a failed connection as the same error type rather than raising
+something else.
+
 ## Server SDK languages
 
 TypeScript has both browser/React and headless entry points. Python and Rust are headless libraries for your backend; all three evaluate the same Playbook with parity-checked decisions.
@@ -331,7 +513,7 @@ TypeScript has both browser/React and headless entry points. Python and Rust are
 | Python | `revturbine` (PyPI) | [Python SDK](/getting-started/python/) |
 | Rust | `revturbine` (crates.io) | [Rust SDK](/getting-started/rust/) |
 
-TypeScript supports local mode everywhere and hosted Playbook delivery in both browsers and trusted backends. A backend uses its server `apiKey` for delivery and evaluates locally in a request-scoped session; the separate `RevTurbineServer` helper mints browser client sessions. Python and Rust evaluate a supplied Playbook locally; the application owns refreshing that snapshot. Their guides describe installation, input shapes and the supported surfaces.
+TypeScript supports local mode everywhere and hosted Playbook delivery in both browsers and trusted backends. A backend uses its server `apiKey` for delivery and evaluates locally in a request-scoped session; the separate `RevTurbineServer` client, which all three languages have, mints browser client sessions and makes the other server-key calls. Python and Rust evaluate a supplied Playbook locally; the application owns refreshing that snapshot. Their guides describe installation, input shapes and the supported surfaces.
 
 Python exposes the same re-check question as `can()`:
 
